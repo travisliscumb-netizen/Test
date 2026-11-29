@@ -1,0 +1,9 @@
+node_modules/
+dist/
+private/
+*.private.*
+*.sealed.json
+*.key
+.env*
+test-results/
+playwright-report/
