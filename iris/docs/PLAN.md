@@ -8,7 +8,8 @@ Size is relative: S, M, L or XL.
 ### Stage 0: audit and plan (this document set)
 - Exit gate: audit, architecture alternatives, plan, test matrix, risks and owner decisions
   delivered. Blocking questions asked. Baseline untouched.
-- Status: **complete pending owner decisions D1–D4**.
+- Status: **complete.** D1–D4 decided 2026-11-29. Stage 1 starts when the private repository
+  exists.
 
 ### Stage 1: foundation (XL)
 - **Scaffold:** `iris/` with Vite, strict TypeScript and Preact; a separate Vercel project with
@@ -142,12 +143,12 @@ Proposed numeric targets, to be replaced after baseline measurement on the devic
 
 ## Owner decisions
 
-| ID | Decision | Blocks | Recommendation |
+| ID | Decision | Blocks | Recommendation / outcome |
 |---|---|---|---|
-| D1 | Meaning of "all 3D, no 2D" | Stage 1 UI | 3D-first, 2D-safe |
-| D2 | Repository and route protection | Stage 1 import | Private repo plus passkey; route never in git |
-| D3 | Which ASTRA is the fallback | Field plan | Whatever is installed; rehearse export |
-| D4 | Create a separate Vercel project `iris` | Stage 1 preview | Yes, with deployment protection |
+| D1 | Meaning of "all 3D, no 2D" | Stage 1 UI | **Decided:** 3D-first, 2D-safe |
+| D2 | Repository and route protection | Stage 1 import | **Decided:** new private repository plus passkey; route never in git. Waiting for the owner to create the repository |
+| D3 | Which ASTRA is the fallback | Field plan | **Decided:** ASTRA 1.2 with effects OFF; rehearse export before the first storm |
+| D4 | Create a separate Vercel project `iris` | Stage 1 preview | **Approved:** created and linked once the private repository exists, with deployment protection |
 | D5 | Voice provider and budget cap | Stage 2 | Decide after the device spike |
 | D6 | Wake word | Stage 2+ | Defer; push-to-talk first |
 | D7 | Server-side City collector | Stage 4 | Phone-only until 3 storms show value |

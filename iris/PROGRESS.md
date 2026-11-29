@@ -34,12 +34,30 @@ Branch `claude/nice-dijkstra-doixbi` (based on `main` @ `e848eec`). Only `iris/`
 **Deliverables:** `docs/AUDIT.md`, `docs/ARCHITECTURE.md`, `docs/PLAN.md`, `IRIS-SPEC.md`
 (redacted copy), `CLAUDE.md`, `CHECKLIST.md`, audit tools.
 
-**Blocking owner decisions:**
-- D1: meaning of "all 3D, no 2D".
-- D2: repository and route protection.
-- D3: which ASTRA is the fallback.
-- D4: creating a separate Vercel project.
+**Owner decisions (answered 2026-11-29):**
+
+| Decision | Outcome |
+|---|---|
+| D1 | 3D-first, 2D-safe |
+| D2 | New private repository, passkey access, route never in git |
+| D3 | ASTRA 1.2 with effects OFF is the field fallback |
+| D4 | Create a separate Vercel project `iris` with deployment protection |
+
+**ASTRA 1.2 fallback check (`4ed8a14`, detached worktree, read-only):**
+- Typecheck: clean.
+- Unit tests: 64/64.
+- Build and privacy gate: pass.
+- Synthetic-fixture browser suite: 17/17. It includes GPS restart after a mid-shift reload,
+  foreground restart, the watchdog, UNDO and prompt buttons not rebuilt by the tick, effects OFF
+  persisting across reload, and landscape layout.
+- Limits: the suite runs Chromium, not WebKit. The real-route suite needs the private key. Not
+  tested on the phone.
 
 **Rollback:** delete `iris/` and the root `CLAUDE.md` on this branch. Nothing else changed.
 
-**Next action:** Stage 1 foundation once D1, D2 and D4 are answered.
+**Next actions:**
+1. Owner creates an empty **private** GitHub repository (suggested name `iris`).
+2. Attach the repository to the session and move these Stage 0 documents there. This public
+   folder is then reduced to a pointer, with the owner's OK.
+3. Create the Vercel project `iris`, linked to the private repository, with deployment protection.
+4. Begin Stage 1.

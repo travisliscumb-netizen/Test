@@ -1,7 +1,18 @@
 # IRIS architecture: alternatives, recommendations, decisions
 
-Status: **proposed, Stage 0.** Nothing here is built. Every decision marked *owner* waits for the
-owner. Evidence references point to `AUDIT.md` (F1–F9) or to cited research.
+Status: **Stage 0.** Nothing here is built. Evidence references point to `AUDIT.md` (F1–F9) or
+to cited research.
+
+**Owner decisions recorded 2026-11-29:**
+
+| Decision | Outcome |
+|---|---|
+| D1 | 3D-first, 2D-safe |
+| D2 | New private repository, passkey access, route never in git |
+| D3 | ASTRA 1.2 with effects OFF is the fallback |
+| D4 | Create a separate Vercel project `iris` with deployment protection, linked to the private repository once it exists |
+
+All other decisions marked *owner* are still open.
 
 ## 1. Principles that resolve conflicts
 
@@ -265,11 +276,12 @@ Proposed defaults:
 | ADR | Decision | Status |
 |---|---|---|
 | 001 | IRIS is a new app; ASTRA is reference and fallback only | accepted (spec) |
-| 002 | Route data never in a public repository | proposed (D2) |
+| 002 | IRIS lives in a new private repository; route data never in git; passkey access with offline PRF unlock | **accepted** 2026-11-29 (D2) |
 | 003 | Event envelope with monotonic seq, state version, idempotency, hash chain | proposed |
 | 004 | Verbatim speech via pre-rendered clip bank; models never speak notes | proposed |
-| 005 | 3D-first, 2D-safe rendering with DOM critical layer | proposed (D1) |
+| 005 | 3D-first, 2D-safe rendering with DOM critical layer | **accepted** 2026-11-29 (D1) |
 | 006 | Proximity as evidence with route-order prior; cluster mode | proposed |
 | 007 | Provider-agnostic voice gateway, push-to-talk-gated cloud audio | proposed (D5) |
 | 008 | City 2023 10 cm ortho at z20, no image darkening | proposed (D9) |
-| 009 | Separate Vercel project with deployment protection | proposed (D4) |
+| 009 | Separate Vercel project `iris` with deployment protection | **accepted** 2026-11-29 (D4) |
+| 010 | ASTRA 1.2 (`4ed8a14`, effects OFF) is the field fallback; IRIS never modifies it | **accepted** 2026-11-29 (D3) |

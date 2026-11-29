@@ -4,7 +4,8 @@ Evidence for each tick is in `PROGRESS.md`. Physical items are ticked only with 
 
 - [x] Audit source, screenshots, access and baseline (Stage 0; see `docs/AUDIT.md`)
 - [x] Verify 162 stops and 18 notes against the private November 28 backup (Stage 0; F9)
-- [ ] Owner decisions D1–D4 (blocking Stage 1)
+- [x] Owner decisions D1–D4 (2026-11-29: 3D-first/2D-safe, private repo + passkey, ASTRA 1.2 fallback, separate Vercel project)
+- [ ] Private IRIS repository created by the owner and attached to the session
 - [ ] Isolate branch and Vercel preview; rollback documented
 - [ ] Offline route/event engine and recovery
 - [ ] Universal voice commands and real AI
