@@ -1,37 +1,79 @@
 // Every screen and overlay. Built once; render() updates only what changed.
 //
+// Layout: the map is the whole screen. The HUD floats over it — a target card
+// and heading tape at the top, the controls at the bottom, a radar scope and
+// camera control at the edges — and reports its own size so the camera keeps
+// the tractor and the road ahead in the clear part of the map.
+//
 // Interactive controls are created once and updated in place: a gloved tap
 // that lands while a node is being replaced is lost, so nothing that can be
 // tapped is rebuilt on the 1-second tick.
 
 import { App, type FxEvent, type FeedItem } from './app.ts';
-import { createMap, type MapApi } from './map.ts';
+import { createMap, type MapApi, type CamPadding } from './map.ts';
 import { Fx } from './fx.ts';
+import { Scope, type Blip } from './scope.ts';
 import { h, setText, clock, duration, ago, metres } from './dom.ts';
 import { nextStop } from '../data/events.ts';
 import type { SegmentIntel } from '../intel/model.ts';
 import { describeRate } from '../intel/weather.ts';
-import { bearing, dist } from '../core/geo.ts';
-import { ACHIEVEMENTS, achievement, paceBuckets, COMBO_WINDOW_MS } from '../game/game.ts';
+import { bearing, dist, type LngLat } from '../core/geo.ts';
+import { ACHIEVEMENTS, achievement, paceBuckets, COMBO_WINDOW_MS, rankFor, RANKS } from '../game/game.ts';
 import { VERSION } from '../version.ts';
 
 const ICON = {
-  logo: `<svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22e4ff"/><stop offset="1" stop-color="#ff3dc8"/></linearGradient></defs><path d="M16 2 L29 28 L16 22 L3 28 Z" fill="none" stroke="url(#lg)" stroke-width="2.4" stroke-linejoin="round"/><path d="M16 9 L22 22 L16 19 L10 22 Z" fill="#ffe14d"/></svg>`,
+  logo: `<svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M16 2 L29 28 L16 22 L3 28 Z" fill="none" stroke="#3dff7a" stroke-width="2.4" stroke-linejoin="round"/><path d="M16 9 L22 22 L16 19 L10 22 Z" fill="#ffb000"/></svg>`,
   arrow: `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3 L19 20 L12 16 L5 20 Z" fill="currentColor"/></svg>`,
   warn: `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3 L22 20 H2 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10 v4.5 M12 17.2 v.3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`,
-  check: `<svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path d="M4 12.5 L9.5 18 L20 6.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  check: `<svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path d="M4 12.5 L9.5 18 L20 6.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="square" stroke-linejoin="miter"/></svg>`,
   city: `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M3 15 h12 l3-4 h3 v6 H3 Z M6 15 v-4 h6 v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`,
-  target: `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+  target: `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+  cam: `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v12H3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>`,
 };
 
-const FEED_ICON: Record<FeedItem['kind'], string> = { gps: '📡', city: '🚚', radar: '🌨', game: '★', work: '✓', system: '◆' };
+const FEED_TAG: Record<FeedItem['kind'], string> = { gps: 'GPS', city: 'CITY', radar: 'RDR', game: 'XP', work: 'OPS', system: 'SYS' };
+const CAM_LABEL = { chase: 'CHASE', top: 'TOP', tac: 'TAC' } as const;
+const CAM_NEXT = { chase: 'top', top: 'tac', tac: 'chase' } as const;
+const SCOPE_RANGE_M = 300;
+const TAPE_PX = 4; // pixels per degree on the heading tape
 
-type Tab = 'route' | 'intel' | 'plan' | 'night' | 'system';
+type Tab = 'map' | 'route' | 'intel' | 'plan' | 'night' | 'system';
+
+/** Rank insignia as a small SVG: chevrons, bars, leaf, eagle or stars. */
+export function insignia(level: number, size = 26): string {
+  const r = rankFor(level);
+  const c = '#ffb000';
+  let body = '';
+  if (r.kind === 'chev') {
+    if (r.n === 0) body = `<circle cx="16" cy="16" r="5" fill="none" stroke="${c}" stroke-width="2.4"/>`;
+    for (let i = 0; i < r.n; i++) {
+      const y = 9 + i * (r.n > 4 ? 3.2 : 4.4) - (r.n - 1) * (r.n > 4 ? 1.2 : 1.6);
+      body += `<path d="M6 ${y + 6} L16 ${y} L26 ${y + 6}" fill="none" stroke="${c}" stroke-width="2.4" stroke-linejoin="miter"/>`;
+    }
+  } else if (r.kind === 'bar') {
+    const fill = r.abbr === '2LT' ? '#c08a1a' : '#e8ecea';
+    for (let i = 0; i < r.n; i++) body += `<rect x="${r.n === 1 ? 12 : 7 + i * 11}" y="6" width="7" height="20" rx="1" fill="${fill}"/>`;
+  } else if (r.kind === 'leaf') {
+    const fill = r.abbr === 'MAJ' ? '#c08a1a' : '#e8ecea';
+    body = `<path d="M16 4 C24 10 24 20 16 28 C8 20 8 10 16 4 Z M16 8 V26" fill="${fill}" stroke="#0a0f0d" stroke-width="1"/>`;
+  } else if (r.kind === 'eagle') {
+    body = `<path d="M4 12 L12 14 L16 8 L20 14 L28 12 L22 18 L24 26 L16 21 L8 26 L10 18 Z" fill="#e8ecea"/>`;
+  } else {
+    const pts = (cx: number, cy: number, rr: number) => Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + (i * Math.PI) / 5; const q = i % 2 ? rr * 0.42 : rr; return `${(cx + Math.cos(a) * q).toFixed(1)},${(cy + Math.sin(a) * q).toFixed(1)}`; }).join(' ');
+    const rr = r.n > 2 ? 4.2 : 6;
+    for (let i = 0; i < r.n; i++) {
+      const cx = r.n === 1 ? 16 : 16 + (i - (r.n - 1) / 2) * (rr * 2.1);
+      body += `<polygon points="${pts(cx, 16, rr)}" fill="#e8ecea"/>`;
+    }
+  }
+  return `<svg viewBox="0 0 32 32" width="${size}" height="${size}" aria-hidden="true">${body}</svg>`;
+}
 
 export class View {
   private root: HTMLElement;
   private mapApi: MapApi | null = null;
   private fx!: Fx;
+  private scope!: Scope;
   private els: Record<string, HTMLElement> = {};
   private mapKey = '';
   private spineKey = '';
@@ -39,6 +81,7 @@ export class View {
   private vehKey = '';
   private trailKey = '';
   private followAt = 0;
+  private lastCam = '';
   /** Drive mode follows the tractor unless the operator is looking around. */
   private followPausedUntil = 0;
   private sheetTab: Tab = 'route';
@@ -49,6 +92,9 @@ export class View {
   private lastScreen = '';
   private lastSeq: number | null = null;
   private lastFeedId = 0;
+  private topH = 0;
+  private botH = 0;
+  private lastRankIdx = -1;
 
   private app: App;
 
@@ -66,34 +112,57 @@ export class View {
     const a = this.app;
     const mapEl = h('div', { id: 'map', class: 'map' });
     const snow = h('canvas', { class: 'snow', 'aria-hidden': 'true' });
-    this.els.recenter = h('button', { class: 'recenter', 'aria-label': 'Follow the tractor again', onclick: () => this.resumeFollow() }, h('span', { html: ICON.target }), h('b', {}, 'RECENTER'));
-    this.els.ticker = h('div', { class: 'ticker', role: 'status', 'aria-live': 'polite' });
-    this.els.gamebar = h('div', { class: 'gamebar' },
-      (this.els.lv = h('div', { class: 'lv' }, h('small', {}, 'LV'), (this.els.lvNum = h('b', {}, '1')))),
-      h('div', { class: 'xp-wrap' },
-        h('div', { class: 'xp' }, (this.els.xpFill = h('div', { class: 'xp-fill' }))),
-        (this.els.xpText = h('div', { class: 'xp-text mono' })),
-      ),
-      (this.els.combo = h('div', { class: 'combo', 'aria-label': 'Combo' },
-        h('div', { class: 'combo-ring', html: '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" class="track"/><circle cx="20" cy="20" r="17" class="run" pathLength="100"/></svg>' }),
-        (this.els.comboN = h('b', { class: 'mono' })),
-        (this.els.comboX = h('small', {})),
-      )),
-    );
-    const mapWrap = h('div', { class: 'map-wrap' }, mapEl, snow, this.els.gamebar, this.els.ticker, this.els.recenter);
+    const mapWrap = h('div', { class: 'map-wrap' }, mapEl, snow, h('div', { class: 'vignette', 'aria-hidden': 'true' }));
+
     const rail = h(
       'header',
       { class: 'rail' },
-      h('div', { class: 'brand', html: ICON.logo + '<span>ASTRA</span>' }),
+      (this.els.rank = h('div', { class: 'rank', title: 'Rank' }, (this.els.rankIcon = h('span', { class: 'rank-ic' })), (this.els.rankAbbr = h('b', { class: 'mono' })))),
       (this.els.gps = h('div', { class: 'pip', title: 'GPS' })),
       (this.els.cityPip = h('div', { class: 'pip', title: 'City feed' })),
       (this.els.wx = h('div', { class: 'pip wx', title: 'Weather' })),
       h('div', { class: 'spacer' }),
       (this.els.clock = h('div', { class: 'clock mono' })),
       (this.els.modeBtn = h('button', { class: 'mode', onclick: () => this.toggleMenu() })),
+      h('div', { class: 'xpline', 'aria-hidden': 'true' }, (this.els.xpFill = h('i', {}))),
     );
 
-    // Drive HUD
+    // ---- HUD top: target card and heading tape
+    this.els.next = h('section', { class: 'next' },
+      h('div', { class: 'next-head' },
+        h('div', { class: 'seq-wrap' }, h('small', {}, 'WPT'), (this.els.seq = h('div', { class: 'seq mono' }))),
+        h('div', { class: 'next-main' }, (this.els.phase = h('div', { class: 'phase' })), (this.els.addr = h('div', { class: 'addr' }))),
+        h('div', { class: 'nav' }, (this.els.navArrow = h('div', { class: 'nav-arrow', html: ICON.arrow })), (this.els.navDist = h('div', { class: 'nav-dist mono' }))),
+      ),
+      (this.els.note = h('div', { class: 'note' })),
+      (this.els.cityLine = h('div', { class: 'city-line' })),
+      (this.els.then = h('div', { class: 'then' })),
+    );
+    const ticks: HTMLElement[] = [];
+    for (let d = -180; d <= 540; d += 5) {
+      const n = ((d % 360) + 360) % 360;
+      const major = n % 30 === 0;
+      ticks.push(h('i', { class: major ? 'mj' : '', style: `left:${(d + 180) * TAPE_PX}px` }, major ? (n === 0 ? 'N' : n === 90 ? 'E' : n === 180 ? 'S' : n === 270 ? 'W' : String(n / 10).padStart(2, '0')) : ''));
+    }
+    this.els.tapeStrip = h('div', { class: 'tape-strip' }, ...ticks);
+    this.els.tapeCaret = h('div', { class: 'tape-caret' });
+    this.els.tapeHdg = h('div', { class: 'tape-hdg mono' });
+    this.els.tape = h('div', { class: 'tape', 'aria-hidden': 'true' }, this.els.tapeStrip, this.els.tapeCaret, this.els.tapeHdg);
+    this.els.hudTop = h('div', { class: 'hud-top' }, this.els.next, this.els.tape);
+
+    // ---- HUD sides: streak meter, radar scope, camera, recenter, ticker
+    this.els.combo = h('div', { class: 'combo', 'aria-label': 'Streak' },
+      h('div', { class: 'combo-ring', html: '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" class="track"/><circle cx="20" cy="20" r="17" class="run" pathLength="100"/></svg>' }),
+      (this.els.comboN = h('b', { class: 'mono' })),
+      (this.els.comboX = h('small', {})),
+    );
+    const scopeCanvas = h('canvas', { class: 'scope-cv' });
+    this.els.scopeBtn = h('button', { class: 'scope', 'aria-label': 'Radar scope — tap for the tactical view', onclick: () => this.setCam('tac') }, scopeCanvas, h('small', { class: 'mono' }, `${SCOPE_RANGE_M} M`));
+    this.els.camBtn = h('button', { class: 'cam', 'aria-label': 'Change camera view', onclick: () => this.setCam(CAM_NEXT[a.cam]) }, h('span', { html: ICON.cam }), (this.els.camLabel = h('b', {})));
+    this.els.recenter = h('button', { class: 'recenter', 'aria-label': 'Follow the tractor again', onclick: () => this.resumeFollow() }, h('span', { html: ICON.target }), h('b', {}, 'RECENTER'));
+    this.els.ticker = h('div', { class: 'ticker', role: 'status', 'aria-live': 'polite' });
+
+    // ---- HUD bottom: progress, DONE, actions
     this.els.progress = h('div', { class: 'progress' },
       (this.els.count = h('div', { class: 'count mono' })),
       h('div', { class: 'bar' },
@@ -101,16 +170,6 @@ export class View {
         h('div', { class: 'cp', style: 'left:25%' }), h('div', { class: 'cp', style: 'left:50%' }), h('div', { class: 'cp', style: 'left:75%' }),
       ),
       (this.els.eta = h('div', { class: 'eta' })),
-    );
-    this.els.next = h('section', { class: 'next' },
-      h('div', { class: 'next-head' },
-        (this.els.seq = h('div', { class: 'seq mono' })),
-        h('div', { class: 'next-main' }, (this.els.phase = h('div', { class: 'phase' })), (this.els.addr = h('div', { class: 'addr' }))),
-        h('div', { class: 'nav' }, (this.els.navArrow = h('div', { class: 'nav-arrow', html: ICON.arrow })), (this.els.navDist = h('div', { class: 'nav-dist mono' }))),
-      ),
-      (this.els.note = h('div', { class: 'note' })),
-      (this.els.cityLine = h('div', { class: 'city-line' })),
-      (this.els.then = h('div', { class: 'then' })),
     );
     this.els.doneBtn = h('button', { class: 'done', 'aria-label': 'Mark this driveway done', onclick: () => void a.done() }, h('span', { class: 'done-icon', html: ICON.check }), h('span', { class: 'done-label' }, 'DONE'), h('i', { class: 'shine' }));
     this.els.street = h('button', { class: 'chip street', onclick: () => this.cycleStreet() });
@@ -120,20 +179,20 @@ export class View {
       h('button', { class: 'chip bad', onclick: () => this.blockMenu() }, 'BLOCKED'),
       h('button', { class: 'chip', onclick: () => void a.undo(), 'aria-label': 'Undo last action' }, 'UNDO'),
     );
-    const hud = h('div', { class: 'hud' }, this.els.progress, this.els.next, this.els.doneBtn, this.els.actions);
+    this.els.hudBot = h('div', { class: 'hud-bot' }, this.els.progress, this.els.doneBtn, this.els.actions);
+    const hud = h('div', { class: 'hud' }, this.els.hudTop, this.els.combo, this.els.scopeBtn, h('div', { class: 'cam-ctl' }, this.els.camBtn, this.els.recenter), this.els.ticker, this.els.hudBot);
 
-    // Park sheet
+    // ---- Menu (pause screen) with a free-look MAP tab
     this.els.tabs = h('nav', { class: 'tabs' },
-      ...(['route', 'intel', 'plan', 'night', 'system'] as const).map((t) =>
-        h('button', { class: 'tab', 'data-tab': t, onclick: () => { this.sheetTab = t; this.els.sheetBody.scrollTop = 0; this.render(true); } }, t === 'night' ? 'SCORE' : t.toUpperCase()),
+      ...(['map', 'route', 'intel', 'plan', 'night', 'system'] as const).map((t) =>
+        h('button', { class: 'tab', 'data-tab': t, onclick: () => this.setTab(t) }, t === 'night' ? 'RECORD' : t.toUpperCase()),
       ),
     );
     this.els.sheetBody = h('div', { class: 'sheet-body' });
     // The route search box lives outside the rebuilt list so typing keeps focus.
     this.els.search = h('input', { class: 'search', type: 'search', placeholder: 'Find an address or stop #', enterkeyhint: 'search', oninput: (e: Event) => { this.routeFilter = (e.target as HTMLInputElement).value; this.render(true); } });
-    const sheet = h('section', { class: 'sheet' }, h('div', { class: 'grip' }), this.els.tabs, this.els.sheetBody);
+    const sheet = h('section', { class: 'sheet' }, this.els.tabs, this.els.sheetBody);
 
-    // Map overlay controls (park)
     this.els.mapCtl = h('div', { class: 'map-ctl' },
       (this.els.ctlImagery = h('button', { class: 'ctl', 'aria-pressed': 'false', onclick: () => { a.imagery = !a.imagery; void a.savePrefs(); } }, 'IMAGERY')),
       (this.els.ctlRadar = h('button', { class: 'ctl', 'aria-pressed': 'false', onclick: () => { a.radarLayer = !a.radarLayer; if (a.radarLayer) void a.pollRadar(); a.emit(); } }, 'RADAR')),
@@ -162,13 +221,29 @@ export class View {
     this.els.screen = h('div', { class: 'screen' });
     const fxCanvas = h('canvas', { class: 'fx', 'aria-hidden': 'true' });
 
-    this.root.append(mapWrap, rail, this.els.mapCtl, this.els.mapNote, hud, sheet, this.els.prompt, this.els.undo, this.els.toast, this.els.banners, this.els.saveErr, this.els.modal, this.els.screen, fxCanvas);
+    this.root.append(mapWrap, hud, rail, this.els.mapCtl, this.els.mapNote, sheet, this.els.prompt, this.els.undo, this.els.toast, this.els.banners, this.els.saveErr, this.els.modal, this.els.screen, fxCanvas);
     this.els.map = mapEl;
     this.els.mapWrap = mapWrap;
     this.els.hud = hud;
     this.els.sheet = sheet;
     this.fx = new Fx(fxCanvas, snow);
     this.fx.setMode(a.effects);
+    this.scope = new Scope(scopeCanvas);
+
+    // The HUD reports its size: the camera and overlays keep clear of it.
+    const measure = () => {
+      const H = innerHeight;
+      const landscape = innerWidth > innerHeight && innerHeight < 560;
+      const t = this.els.hudTop.getBoundingClientRect();
+      const b = this.els.hudBot.getBoundingClientRect();
+      this.topH = landscape ? 56 : Math.max(0, t.bottom);
+      this.botH = landscape ? 12 : b.height ? Math.max(0, H - b.top) : 0;
+      this.root.style.setProperty('--top-h', `${Math.round(this.topH)}px`);
+      this.root.style.setProperty('--bot-h', `${Math.round(this.botH)}px`);
+    };
+    new ResizeObserver(measure).observe(this.els.hudTop);
+    new ResizeObserver(measure).observe(this.els.hudBot);
+    window.addEventListener('resize', measure);
   }
 
   private ensureMap(): void {
@@ -199,17 +274,50 @@ export class View {
       this.render();
     };
     for (const ev of ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart'] as const) m.on(ev, pause);
+    // A finger on the map always wins, even mid camera move (in CHASE the
+    // camera eases most of the time, and a drag that starts during an ease
+    // may never produce a dragstart): stop the camera and hold it.
+    m.getCanvasContainer().addEventListener('pointerdown', () => {
+      if (this.app.screen !== 'drive') return;
+      m.stop();
+      this.followPausedUntil = Date.now() + 20_000;
+      this.render();
+    }, { passive: true });
+    // The heading tape and the target arrow follow the map's own rotation.
+    m.on('rotate', () => this.renderTape());
     window.addEventListener('resize', () => this.mapApi?.resize());
     void this.mapApi.ready.then(() => this.mapApi?.resize());
+  }
+
+  private setCam(cam: 'chase' | 'top' | 'tac'): void {
+    const a = this.app;
+    a.cam = cam;
+    this.followPausedUntil = 0;
+    this.followAt = 0;
+    void a.savePrefs();
+    this.fb(`CAMERA: ${CAM_LABEL[cam]}`);
+  }
+
+  /** Small HUD callout for view changes (not a toast: no ARIA spam, no stacking). */
+  private fb(text: string): void {
+    this.els.hud.dataset.callout = text;
+    this.els.hud.classList.remove('callout');
+    void this.els.hud.offsetWidth;
+    this.els.hud.classList.add('callout');
   }
 
   private resumeFollow(): void {
     this.followPausedUntil = 0;
     this.followAt = 0;
-    const t = this.app.liveTrack;
-    if (t) this.mapApi?.follow(t.position, t.heading, true);
-    else this.app.flash('Waiting for GPS — the map will follow as soon as there is a fix', 'warn');
+    if (!this.app.liveTrack && this.app.cam !== 'tac') this.app.flash('Waiting for GPS — the map will follow as soon as there is a fix', 'warn');
     this.render();
+  }
+
+  private setTab(t: Tab): void {
+    this.sheetTab = t;
+    this.els.sheetBody.scrollTop = 0;
+    if (t === 'map') setTimeout(() => this.fitRoute(), 30);
+    this.render(true);
   }
 
   // --------------------------------------------------------------- render
@@ -219,16 +327,18 @@ export class View {
     root.dataset.screen = a.screen;
     root.dataset.vision = a.nightVision ? 'red' : 'normal';
     root.dataset.fx = a.effects;
+    root.dataset.tab = this.sheetTab;
     root.style.setProperty('--dim', String(a.dim));
     this.fx.setMode(a.effects);
     this.renderScreen();
     if (a.screen !== 'drive' && a.screen !== 'park') return;
     this.ensureMap();
     if (a.screen !== this.lastScreen) {
-      // Entering the menu: show the whole route above the panel. Back to
-      // work: follow the tractor again.
-      if (a.screen === 'park') setTimeout(() => this.fitRoute(), 50);
-      if (a.screen === 'drive') this.followPausedUntil = 0;
+      if (a.screen === 'park' && this.sheetTab === 'map') setTimeout(() => this.fitRoute(), 50);
+      if (a.screen === 'drive') {
+        this.followPausedUntil = 0;
+        this.followAt = 0;
+      }
       setTimeout(() => this.mapApi?.resize(), 30);
       this.lastScreen = a.screen;
     }
@@ -236,7 +346,11 @@ export class View {
     this.renderRail(now);
     this.renderMap(now);
     this.renderGame(now);
-    if (a.screen === 'drive') this.renderHud(now);
+    if (a.screen === 'drive') {
+      this.renderHud(now);
+      this.renderTape();
+      this.renderScope(now);
+    }
     if (a.screen === 'park') this.renderSheet(forceSheet);
     this.renderOverlays(now);
     if (this.openStop !== null) this.renderStopModal(this.openStop);
@@ -263,8 +377,23 @@ export class View {
     this.els.wx.className = `pip wx ${a.radar && a.radar.cmPerHour >= 2 ? 'heavy' : a.radar && a.radar.cmPerHour > 0 ? 'snow' : ''}`;
     setText(this.els.clock, clock(now));
     // Says what tapping it does: open the menu, or close it and go back to work.
-    setText(this.els.modeBtn, a.screen === 'drive' ? 'MENU' : '✕ CLOSE');
+    setText(this.els.modeBtn, a.screen === 'drive' ? 'MENU' : 'RESUME');
     this.els.modeBtn.setAttribute('aria-label', a.screen === 'drive' ? 'Open the menu' : 'Close the menu and go back to the work screen');
+  }
+
+  /** Camera padding: keep the tractor low in the clear part of the map, road ahead visible. */
+  private pad(mode: 'chase' | 'top' | 'tac'): CamPadding {
+    const H = this.els.map.clientHeight || innerHeight;
+    const W = this.els.map.clientWidth || innerWidth;
+    const landscape = innerWidth > innerHeight && innerHeight < 560;
+    if (landscape) {
+      // HUD is a column on the right: centre the tractor in the left part.
+      const right = Math.min(480, W * 0.48);
+      return mode === 'tac' ? { top: 70, bottom: 30, left: 40, right: right + 30 } : { top: H * (mode === 'chase' ? 0.42 : 0.25), bottom: 10, left: 0, right };
+    }
+    const vis = Math.max(120, H - this.topH - this.botH);
+    if (mode === 'tac') return { top: this.topH + 30, bottom: this.botH + 30, left: 40, right: 40 };
+    return { top: this.topH + vis * (mode === 'chase' ? 0.42 : 0.22), bottom: this.botH, left: 0, right: 0 };
   }
 
   private renderMap(now: number): void {
@@ -302,12 +431,7 @@ export class View {
     const vk = `${a.city.vehiclesAt}|${a.city.vehicles.length}|${Math.floor(now / 60_000)}`;
     if (vk !== this.vehKey) {
       this.vehKey = vk;
-      const by = new Map<string, { t: number; lng: number; lat: number }[]>();
-      for (const p of a.city.vehicles) if (now - p.t < 90 * 60_000) (by.get(p.vehicle) ?? by.set(p.vehicle, []).get(p.vehicle)!).push(p);
-      m.setVehicles([...by].map(([vehicle, ps]) => {
-        ps.sort((x, y) => x.t - y.t);
-        return { vehicle, coords: ps.map((p) => [p.lng, p.lat] as [number, number]), last: ps[ps.length - 1].t };
-      }), now);
+      m.setVehicles([...this.vehicleTrails(now)].map(([vehicle, ps]) => ({ vehicle, coords: ps.map((p) => [p.lng, p.lat] as [number, number]), last: ps[ps.length - 1].t })), now);
     }
     m.setImagery(a.imagery);
     m.setRadar(a.radarLayer, (a.radar?.scanAt ?? 0) + this.radarRetry);
@@ -326,35 +450,110 @@ export class View {
     }
     if (a.imagery) notes.push('Aerial photos: City of Barrie, 2023');
     const noteKey = notes.join('|');
-    this.els.mapNote.hidden = !notes.length || a.screen !== 'park';
+    this.els.mapNote.hidden = !notes.length || a.screen !== 'park' || this.sheetTab !== 'map';
     if (this.els.mapNote.dataset.key !== noteKey) {
       this.els.mapNote.dataset.key = noteKey;
       this.els.mapNote.innerHTML = '';
       for (const n of notes) this.els.mapNote.append(h('div', {}, n));
     }
-    // Follow the tractor in drive mode unless the operator is looking around.
+
+    // Drive camera.
+    setText(this.els.camLabel, CAM_LABEL[a.cam]);
     const paused = now < this.followPausedUntil;
     this.els.recenter.classList.toggle('show', a.screen === 'drive' && paused);
-    if (pos && !paused && now - this.followAt > 1500) {
+    if (a.screen !== 'drive' || paused) return;
+    const camKey = `${a.cam}|${this.topH}|${this.botH}`;
+    const camChanged = camKey !== this.lastCam;
+    this.lastCam = camKey;
+    if (a.cam === 'tac') {
+      if (camChanged || now - this.followAt > 5000) {
+        this.followAt = now;
+        const pts: LngLat[] = a.remaining().slice(0, 6).map((q) => a.stop(q).target);
+        if (pos) pts.push(pos);
+        m.frame(pts, this.pad('tac'));
+      }
+    } else if (pos && (camChanged || now - this.followAt > 1500)) {
       this.followAt = now;
-      if (a.screen === 'drive') m.follow(pos, live?.heading ?? null, true);
+      m.chase(pos, live?.heading ?? null, a.cam, this.pad(a.cam));
     }
+  }
+
+  private vehicleTrails(now: number): Map<string, { t: number; lng: number; lat: number }[]> {
+    const by = new Map<string, { t: number; lng: number; lat: number }[]>();
+    for (const p of this.app.city.vehicles) if (now - p.t < 90 * 60_000) (by.get(p.vehicle) ?? by.set(p.vehicle, []).get(p.vehicle)!).push(p);
+    for (const ps of by.values()) ps.sort((x, y) => x.t - y.t);
+    return by;
+  }
+
+  /** Screen-up direction in degrees: the map's own bearing. */
+  private screenBearing(): number {
+    return this.mapApi?.map.getBearing() ?? 0;
+  }
+
+  private renderTape(): void {
+    const a = this.app;
+    if (a.screen !== 'drive') return;
+    const hdg = ((this.screenBearing() % 360) + 360) % 360;
+    const W = this.els.tape.clientWidth;
+    this.els.tapeStrip.style.transform = `translateX(${(W / 2 - (hdg + 180) * TAPE_PX).toFixed(1)}px)`;
+    setText(this.els.tapeHdg, String(Math.round(hdg) % 360).padStart(3, '0'));
+    const seq = nextStop(a.state);
+    const live = a.liveTrack;
+    if (seq === null || !live) {
+      this.els.tapeCaret.hidden = true;
+      return;
+    }
+    this.els.tapeCaret.hidden = false;
+    let rel = bearing(live.position, a.stop(seq).target) - hdg;
+    rel = ((rel + 540) % 360) - 180;
+    const half = W / 2 / TAPE_PX - 3;
+    const clamped = Math.max(-half, Math.min(half, rel));
+    this.els.tapeCaret.style.left = `${(W / 2 + clamped * TAPE_PX).toFixed(1)}px`;
+    this.els.tapeCaret.classList.toggle('edge', Math.abs(rel) > half);
+    this.els.tapeCaret.dataset.side = rel < 0 ? 'l' : 'r';
+    // The target arrow in the card points the same way on screen.
+    this.els.navArrow.style.transform = `rotate(${rel.toFixed(1)}deg)`;
+  }
+
+  private renderScope(now: number): void {
+    const a = this.app;
+    const live = a.liveTrack;
+    const blips: Blip[] = [];
+    const next = nextStop(a.state);
+    if (live) {
+      const lim = SCOPE_RANGE_M * 2.5;
+      for (const s of a.route.stops) {
+        if (s.seq !== next && dist(live.position, s.target) > lim) continue;
+        const st = a.state.stops.get(s.seq)!.status;
+        blips.push({ pos: s.target, kind: s.seq === next ? 'next' : st === 'done' ? 'done' : st === 'pending' ? 'pending' : 'return' });
+      }
+      for (const ps of this.vehicleTrails(now).values()) {
+        const p = ps[ps.length - 1];
+        if (now - p.t < 20 * 60_000) blips.push({ pos: [p.lng, p.lat], kind: 'city' });
+      }
+    }
+    this.scope.set({ center: live?.position ?? null, heading: this.screenBearing(), blips, rangeM: SCOPE_RANGE_M }, a.effects === 'full');
   }
 
   private renderGame(now: number): void {
     const a = this.app;
     const g = a.game;
     if (!g) return;
-    setText(this.els.lvNum, String(g.level));
+    const r = rankFor(g.level);
+    if (r.index !== this.lastRankIdx) {
+      this.lastRankIdx = r.index;
+      this.els.rankIcon.innerHTML = insignia(g.level, 24);
+      this.els.rank.title = r.name;
+    }
+    setText(this.els.rankAbbr, r.abbr);
     this.els.xpFill.style.width = `${Math.min(100, (g.into / Math.max(1, g.span)) * 100)}%`;
-    setText(this.els.xpText, `${g.xp.toLocaleString('en-CA')} XP · ${Math.max(0, g.span - g.into).toLocaleString('en-CA')} to LV ${g.level + 1}`);
     const live = g.combo >= 2 && g.comboEndsAt !== null && now < g.comboEndsAt;
     this.els.combo.classList.toggle('show', live);
     this.els.combo.classList.toggle('hot', live && g.combo >= 5);
     this.els.combo.classList.toggle('blaze', live && g.combo >= 10);
     if (live) {
       setText(this.els.comboN, `×${g.combo}`);
-      setText(this.els.comboX, g.mult > 1 ? `${g.mult}× XP` : 'COMBO');
+      setText(this.els.comboX, g.mult > 1 ? `${g.mult}× XP` : 'STREAK');
       const left = Math.max(0, (g.comboEndsAt! - now) / COMBO_WINDOW_MS);
       (this.els.combo.querySelector('.run') as SVGCircleElement | null)?.setAttribute('stroke-dasharray', `${(left * 100).toFixed(1)} 100`);
     }
@@ -363,12 +562,12 @@ export class View {
     if (top && top.id !== this.lastFeedId) {
       this.lastFeedId = top.id;
       this.els.ticker.innerHTML = '';
-      this.els.ticker.append(h('span', { class: `tk ${top.tone}` }, h('i', {}, FEED_ICON[top.kind]), top.text));
+      this.els.ticker.append(h('span', { class: `tk ${top.tone}` }, h('i', { class: 'mono' }, FEED_TAG[top.kind]), top.text));
       this.els.ticker.classList.remove('pop');
       void this.els.ticker.offsetWidth;
       this.els.ticker.classList.add('pop');
     }
-    this.els.ticker.hidden = !top || now - top.t > 45_000;
+    this.els.ticker.hidden = !top || now - top.t > 30_000;
   }
 
   private renderHud(now: number): void {
@@ -379,7 +578,7 @@ export class View {
     this.els.barFill.style.width = `${(done / total) * 100}%`;
     const fc = a.forecast(now);
     const etaHtml = fc
-      ? `<span class="lbl">FINISH</span> <b class="mono">${clock(fc.finishMs)}</b> <span class="range mono">${clock(fc.earlyMs)}–${clock(fc.lateMs)}</span> <span class="lbl">LEFT</span> <b class="mono">${duration(fc.remainingMin)}</b>`
+      ? `<span class="lbl">FIN</span> <b class="mono">${clock(fc.finishMs)}</b> <span class="range mono">${clock(fc.earlyMs)}–${clock(fc.lateMs)}</span>`
       : `<span class="lbl">ROUTE COMPLETE</span>`;
     if (this.els.eta.dataset.html !== etaHtml) {
       this.els.eta.dataset.html = etaHtml;
@@ -412,17 +611,13 @@ export class View {
     setText(this.els.seq, String(seq));
     setText(this.els.addr, s.address);
     const revisit = st.status === 'deferred' || st.status === 'blocked';
-    const phaseText = revisit ? `RETURN LIST · ${st.status === 'blocked' ? 'WAS BLOCKED' : 'DEFERRED'}` : a.state.focus === seq ? 'OUT OF ORDER · YOUR CHOICE' : a.view.phase === 'at' ? 'AT DRIVEWAY' : a.view.phase === 'approach' ? 'APPROACHING' : a.view.phase === 'leaving' ? 'LEAVING — NOT DONE' : 'NEXT UP';
+    const phaseText = revisit ? `RE-ENGAGE · ${st.status === 'blocked' ? 'WAS BLOCKED' : 'DEFERRED'}` : a.state.focus === seq ? 'OUT OF ORDER · YOUR CHOICE' : a.view.phase === 'at' ? 'ON TARGET · AT DRIVEWAY' : a.view.phase === 'approach' ? 'INBOUND' : a.view.phase === 'leaving' ? 'LEAVING — NOT DONE' : 'NEXT TARGET';
     setText(this.els.phase, phaseText);
     this.els.next.dataset.phase = a.view.phase;
-    // Distance + bearing, only from a current, usable fix.
+    // Distance, only from a current, usable fix (the arrow is set by renderTape).
     const live = a.liveTrack;
     if (live && a.view.gpsUsable) {
-      const d = dist(live.position, s.target);
-      setText(this.els.navDist, metres(d));
-      const brg = bearing(live.position, s.target);
-      const rel = live.heading !== null ? brg - live.heading : brg;
-      this.els.navArrow.style.transform = `rotate(${rel}deg)`;
+      setText(this.els.navDist, metres(dist(live.position, s.target)));
       this.els.navArrow.style.opacity = '1';
     } else {
       const gs = a.gpsStatus(now);
@@ -508,25 +703,29 @@ export class View {
       const x = visible ? r.left + r.width / 2 : innerWidth / 2;
       const y = visible ? r.top + r.height / 2 : innerHeight * 0.6;
       const power = 0.8 + Math.min(1.2, e.combo * 0.08);
-      this.fx.burst(x, y, { count: 36 + Math.min(60, e.combo * 4), power });
-      this.fx.float(x, y - 40, `+${e.xp} XP`, e.mult > 1 ? '#ff3dc8' : '#ffe14d', 34);
-      if (e.bonuses.length) this.fx.float(x, y - 2, e.bonuses.join('  '), '#7dff4d', 18);
+      this.fx.ring(x, y);
+      this.fx.burst(x, y, { count: 30 + Math.min(60, e.combo * 4), power });
+      this.fx.float(x, y - 44, `+${e.xp} XP`, e.mult > 1 ? '#ffb000' : '#3dff7a', 32);
+      if (e.bonuses.length) this.fx.float(x, y - 8, e.bonuses.join('  '), '#ffd27a', 16);
+      this.banner('TARGET CLEARED', `WPT ${e.seq}${e.combo > 1 ? ` · STREAK ×${e.combo}` : ''}`, 'hit');
       this.root.classList.remove('jolt');
       void this.root.offsetWidth;
       if (a.effects === 'full') this.root.classList.add('jolt');
       const bar = this.els.barFill.getBoundingClientRect();
-      if (visible && bar.width > 0) this.fx.burst(bar.right, bar.top + bar.height / 2, { count: 10, colors: ['#7dff4d', '#eaffd9'], power: 0.35 });
+      if (visible && bar.width > 0) this.fx.burst(bar.right, bar.top + bar.height / 2, { count: 10, colors: ['#3dff7a', '#eafff0'], power: 0.35 });
     } else if (e.kind === 'combo') {
-      this.banner(`COMBO ×${e.combo}!`, e.combo >= 10 ? 'UNSTOPPABLE' : 'ON FIRE', 'combo');
+      this.banner(`STREAK ×${e.combo}`, e.combo >= 10 ? 'UNSTOPPABLE' : 'ON A ROLL', 'combo');
     } else if (e.kind === 'level') {
-      this.fx.burst(innerWidth / 2, innerHeight * 0.35, { count: 90, power: 1.4 });
-      this.banner(`LEVEL ${e.level}`, 'LEVEL UP!', 'level');
+      const r = rankFor(e.level);
+      const promoted = rankFor(e.level - 1).index < r.index;
+      if (promoted) this.fx.burst(innerWidth / 2, innerHeight * 0.4, { count: 80, power: 1.3, colors: ['#ffb000', '#ffd27a', '#eafff0'] });
+      this.banner(promoted ? r.name.toUpperCase() : `LEVEL ${e.level}`, promoted ? 'PROMOTED' : 'LEVEL UP', 'level');
     } else if (e.kind === 'achievement') {
       const ach = achievement(e.id);
-      this.banner(`${ach.icon} ${ach.title}`, `ACHIEVEMENT · ${ach.detail}`, 'ach');
+      this.banner(ach.title.toUpperCase(), `MEDAL · ${ach.detail}`, 'ach');
     } else if (e.kind === 'complete') {
-      for (let i = 0; i < 4; i++) setTimeout(() => this.fx.burst(innerWidth * (0.2 + Math.random() * 0.6), innerHeight * (0.25 + Math.random() * 0.3), { count: 80, power: 1.5 }), i * 260);
-      this.banner('🏆 ROUTE COMPLETE', 'EVERY DRIVEWAY DONE', 'level');
+      for (let i = 0; i < 4; i++) setTimeout(() => this.fx.burst(innerWidth * (0.2 + Math.random() * 0.6), innerHeight * (0.25 + Math.random() * 0.3), { count: 70, power: 1.5 }), i * 260);
+      this.banner('MISSION ACCOMPLISHED', 'EVERY DRIVEWAY DONE', 'level');
     }
   }
 
@@ -535,11 +734,16 @@ export class View {
    * for about 1.6 s; at most three wait, so a burst of unlocks cannot keep
    * the screen busy for long.
    */
-  private bannerQueue: { title: string; sub: string; kind: 'combo' | 'level' | 'ach' }[] = [];
+  private bannerQueue: { title: string; sub: string; kind: 'combo' | 'level' | 'ach' | 'hit' }[] = [];
   private bannerBusy = false;
-  private banner(title: string, sub: string, kind: 'combo' | 'level' | 'ach'): void {
+  private banner(title: string, sub: string, kind: 'combo' | 'level' | 'ach' | 'hit'): void {
     if (this.app.effects === 'off') return;
     this.bannerQueue.push({ title, sub, kind });
+    // A plain "target cleared" never waits behind, or delays, a bigger callout.
+    if (kind === 'hit' && (this.bannerBusy || this.bannerQueue.length)) {
+      this.bannerQueue.pop();
+      return;
+    }
     if (this.bannerQueue.length > 3) this.bannerQueue.splice(0, this.bannerQueue.length - 3);
     if (!this.bannerBusy) this.nextBanner();
   }
@@ -550,13 +754,14 @@ export class View {
       return;
     }
     this.bannerBusy = true;
-    const el = h('div', { class: `banner ${b.kind}` }, h('small', {}, b.sub), h('b', {}, b.title));
+    const el = h('div', { class: `banner b-${b.kind}` }, h('small', {}, b.sub), h('b', {}, b.title));
     this.els.banners.replaceChildren(el);
-    setTimeout(() => el.classList.add('out'), 1600);
+    const ms = b.kind === 'hit' ? 900 : 1600;
+    setTimeout(() => el.classList.add('out'), ms);
     setTimeout(() => {
       el.remove();
       this.nextBanner();
-    }, 1950);
+    }, ms + 350);
   }
 
   // ---------------------------------------------------------------- sheet
@@ -572,6 +777,7 @@ export class View {
     const scroll = body.scrollTop;
     const keepFocus = document.activeElement === this.els.search;
     body.innerHTML = '';
+    if (this.sheetTab === 'map') return;
     if (this.sheetTab === 'route') body.append(this.routeTab());
     if (this.sheetTab === 'intel') body.append(this.intelTab());
     if (this.sheetTab === 'plan') body.append(this.planTab());
@@ -711,10 +917,11 @@ export class View {
     const hero = h('div', { class: 'score-hero' },
       ring(pct, `${Math.round(pct * 100)}%`, `${st.doneCount}/${total}`),
       h('div', { class: 'score-main' },
-        h('div', { class: 'score-lv' }, h('small', {}, 'LEVEL'), h('b', {}, String(g.level))),
+        h('div', { class: 'score-lv' }, h('span', { class: 'ins', html: insignia(g.level, 40) }), h('div', {}, h('small', {}, `LEVEL ${g.level}`), h('b', {}, rankFor(g.level).name.toUpperCase()))),
         h('div', { class: 'score-xp mono' }, `${g.xp.toLocaleString('en-CA')} XP`),
         h('div', { class: 'xp small' }, h('div', { class: 'xp-fill', style: `width:${Math.min(100, (g.into / Math.max(1, g.span)) * 100)}%` })),
-        h('div', { class: 'fine' }, `Best combo ×${g.bestCombo} · ${g.unlocked.size}/${ACHIEVEMENTS.length} badges`),
+        h('div', { class: 'fine' }, `${(g.span - g.into).toLocaleString('en-CA')} XP to level ${g.level + 1}${rankFor(g.level).index < RANKS.length - 1 ? ` · next rank ${RANKS[rankFor(g.level).index + 1].name}` : ''}`),
+        h('div', { class: 'fine' }, `Best streak ×${g.bestCombo} · ${g.unlocked.size}/${ACHIEVEMENTS.length} medals`),
       ),
     );
 
@@ -732,7 +939,7 @@ export class View {
     );
 
     const feed = h('div', { class: 'feed' },
-      ...(a.feed.length ? a.feed.slice(0, 30).map((f) => h('div', { class: `fd ${f.tone}` }, h('span', { class: 'fd-t mono' }, clock(f.t)), h('i', {}, FEED_ICON[f.kind]), h('span', {}, f.text))) : [h('p', { class: 'fine' }, 'Things happening tonight show up here: City trucks, radar, GPS, your combos.')]),
+      ...(a.feed.length ? a.feed.slice(0, 40).map((f) => h('div', { class: `fd ${f.tone}` }, h('span', { class: 'fd-t mono' }, clock(f.t)), h('i', { class: 'mono' }, FEED_TAG[f.kind]), h('span', {}, f.text))) : [h('p', { class: 'fine' }, 'Comms log: City trucks, radar, GPS and your streaks show up here.')]),
     );
 
     return h('div', { class: 'tab-night' },
@@ -743,15 +950,15 @@ export class View {
         kpi('PACE', perHour ? `${perHour.toFixed(1)} / h` : '—', perHour ? 'ok' : ''),
         kpi('FINISH', fc ? `${clock(fc.finishMs)} (${clock(fc.earlyMs)}–${clock(fc.lateMs)})` : 'done'),
         kpi('TRACTOR KM', (a.odometer / 1000).toFixed(2)),
-        kpi('COMBO', g.combo >= 2 ? `×${g.combo} live` : `best ×${g.bestCombo}`, g.combo >= 2 ? 'game' : ''),
+        kpi('STREAK', g.combo >= 2 ? `×${g.combo} live` : `best ×${g.bestCombo}`, g.combo >= 2 ? 'game' : ''),
         kpi('RETURN LIST', `${counts.deferred} later · ${counts.blocked} blocked`, counts.deferred + counts.blocked ? 'warn' : ''),
         kpi('WINDROW WATCH', String(wr), wr ? 'warn' : ''),
       ),
       h('h3', {}, 'DRIVEWAYS PER 30 MIN'),
       buckets.length ? pace : h('p', { class: 'fine' }, 'Starts when the shift starts.'),
-      h('h3', {}, `BADGES · ${g.unlocked.size}/${ACHIEVEMENTS.length}`),
+      h('h3', {}, `MEDALS · ${g.unlocked.size}/${ACHIEVEMENTS.length}`),
       badges,
-      h('h3', {}, 'LIVE FEED'),
+      h('h3', {}, 'COMMS LOG'),
       feed,
       h('button', { class: 'wide bad', onclick: () => { if (confirm('End this shift? Progress is kept in the history.')) void a.endShift(); } }, 'END SHIFT'),
     );
@@ -775,7 +982,9 @@ export class View {
     return h('div', { class: 'tab-system' },
       h('h3', {}, 'COCKPIT'),
       h('div', { class: 'seg-row' }, h('span', {}, 'Effects'), h('div', { class: 'segs' }, fxOpt('full', 'FULL'), fxOpt('calm', 'CALM'), fxOpt('off', 'OFF'))),
-      h('p', { class: 'fine' }, 'FULL: confetti, snowfall, banners. CALM: small bursts only, saves battery. OFF: no animation.'),
+      h('p', { class: 'fine' }, 'FULL: sparks, radar sweep, snowfall, callouts. CALM: small bursts only, saves battery. OFF: no animation.'),
+      h('div', { class: 'seg-row' }, h('span', {}, 'Camera'), h('div', { class: 'segs' }, ...(['chase', 'top', 'tac'] as const).map((c) => h('button', { class: `seg ${a.cam === c ? 'on' : ''}`, 'aria-pressed': String(a.cam === c), onclick: set(() => (a.cam = c)) }, CAM_LABEL[c])))),
+      h('p', { class: 'fine' }, 'CHASE: 3-D behind the tractor. TOP: flat, more around you. TAC: frames you and the next targets, north up. The camera button on the map cycles them.'),
       toggle('Voice', a.fb.voiceOn, () => (a.fb.voiceOn = !a.fb.voiceOn)),
       toggle('Sounds', a.fb.soundOn, () => (a.fb.soundOn = !a.fb.soundOn)),
       h('button', { class: 'wide', onclick: () => { a.fb.unlock(); a.fb.tone('coin'); a.fb.say('Voice check. You will hear the next driveway like this.', 3); } }, 'TEST VOICE & SOUND'),
@@ -821,9 +1030,7 @@ export class View {
   }
 
   private fitRoute(): void {
-    const sheetH = this.els.sheet.getBoundingClientRect().height;
-    const landscape = innerWidth > innerHeight;
-    this.mapApi?.overview(this.app.route.stops.map((s) => s.target), landscape ? 0 : sheetH);
+    this.mapApi?.overview(this.app.route.stops.map((s) => s.target), 20);
   }
 
   showStop(seq: number): void {
@@ -974,7 +1181,7 @@ export class View {
     const wrap = h('div', { class: 'unlock-wrap' },
       h('div', { class: 'boot-mark small', html: ICON.logo }),
       h('h1', {}, 'ASTRA'),
-      h('p', { class: 'fine' }, 'Enter the route PIN'),
+      h('p', { class: 'fine' }, 'AUTHENTICATE · enter the route PIN'),
       dots,
       status,
       pad,
@@ -1017,7 +1224,7 @@ export class View {
     const op = a.operation(now);
     const ready = checks.filter((c) => c[2] === 'ok').length;
     return h('div', { class: 'pf' },
-      h('div', { class: 'pf-head' }, h('div', { class: 'boot-mark small', html: ICON.logo }), h('div', {}, h('div', { class: 'pf-t' }, 'MISSION BRIEFING'), h('div', { class: 'fine' }, `${r.title} · ${clock(now)} · ${ready}/${checks.length} systems go`))),
+      h('div', { class: 'pf-head' }, h('div', { class: 'boot-mark small', html: ICON.logo }), h('div', {}, h('div', { class: 'pf-t' }, 'PRE-FLIGHT CHECK'), h('div', { class: 'fine' }, `${r.title} · ${clock(now)} · ${ready}/${checks.length} SYSTEMS GO`))),
       h('ul', { class: 'checks' }, ...checks.map(([k, v, s], i) => h('li', { class: s, style: `--i:${i}` }, h('i', {}), h('b', {}, k), h('span', {}, v)))),
       h('div', { class: op ? 'callout city' : 'callout' }, crewsSentence(op, a.snowEvidence(now))),
       gs === 'off' || gs === 'denied' ? h('button', { class: 'wide', onclick: () => { a.fb.unlock(); a.gpsPermission = a.gpsPermission === 'denied' ? 'unknown' : a.gpsPermission; a.restartGps(); } }, gs === 'denied' ? 'TRY GPS AGAIN' : 'ENABLE GPS') : null,
@@ -1033,13 +1240,13 @@ export class View {
     const elapsed = st.startedAt && st.endedAt ? (st.endedAt - st.startedAt) / 60_000 : 0;
     const total = a.original.length;
     return h('div', { class: 'pf debrief-wrap' },
-      h('div', { class: 'pf-head' }, h('div', { class: 'boot-mark small', html: ICON.logo }), h('div', {}, h('div', { class: 'pf-t' }, 'SHIFT COMPLETE'), h('div', { class: 'fine' }, `${clock(st.startedAt)} → ${clock(st.endedAt)}`))),
+      h('div', { class: 'pf-head' }, h('div', { class: 'boot-mark small', html: ICON.logo }), h('div', {}, h('div', { class: 'pf-t' }, 'MISSION DEBRIEF'), h('div', { class: 'fine' }, `${clock(st.startedAt)} → ${clock(st.endedAt)}`))),
       h('div', { class: 'score-hero' },
         ring(total ? st.doneCount / total : 0, `${st.doneCount}`, `of ${total}`),
         h('div', { class: 'score-main' },
-          h('div', { class: 'score-lv' }, h('small', {}, 'LEVEL'), h('b', {}, String(g.level))),
+          h('div', { class: 'score-lv' }, h('span', { class: 'ins', html: insignia(g.level, 40) }), h('div', {}, h('small', {}, `LEVEL ${g.level}`), h('b', {}, rankFor(g.level).name.toUpperCase()))),
           h('div', { class: 'score-xp mono' }, `${g.xp.toLocaleString('en-CA')} XP`),
-          h('div', { class: 'fine' }, `Best combo ×${g.bestCombo}`),
+          h('div', { class: 'fine' }, `Best streak ×${g.bestCombo}`),
         ),
       ),
       h('div', { class: 'kpis' },
@@ -1050,7 +1257,7 @@ export class View {
         kpi('RETURN LIST LEFT', String(a.revisit().length), a.revisit().length ? 'warn' : 'ok'),
         kpi('WINDROW WATCH', String(a.windrows().length), a.windrows().length ? 'warn' : 'ok'),
       ),
-      h('h3', { class: 'pf-h3' }, `BADGES EARNED · ${g.unlocked.size}`),
+      h('h3', { class: 'pf-h3' }, `MEDALS EARNED · ${g.unlocked.size}`),
       h('div', { class: 'badges' }, ...[...g.unlocked.keys()].map((id) => {
         const b = achievement(id);
         return h('div', { class: 'badge on' }, h('span', { class: 'bi' }, b.icon), h('b', {}, b.title), h('small', {}, b.detail));

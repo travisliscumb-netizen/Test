@@ -20,25 +20,53 @@ export interface Achievement {
   icon: string;
 }
 
+// Medals. Icons are text symbols (the trailing \uFE0E asks iOS for the
+// monochrome glyph, not a colour emoji) so they read as HUD symbology.
 export const ACHIEVEMENTS: Achievement[] = [
-  { id: 'first', title: 'First Flake', detail: 'First driveway of the night', icon: '❄' },
-  { id: 'combo5', title: 'Hot Streak', detail: '5-driveway combo', icon: '🔥' },
-  { id: 'combo10', title: 'Unstoppable', detail: '10-driveway combo', icon: '⚡' },
-  { id: 'combo25', title: 'Snow Machine', detail: '25-driveway combo', icon: '🚜' },
-  { id: 'blitz', title: 'Blitz', detail: '3 driveways inside 5 minutes', icon: '💨' },
-  { id: 'quarter', title: 'Quarter Pipe', detail: '25 % of the route', icon: '◔' },
-  { id: 'half', title: 'Halfway Hero', detail: '50 % of the route', icon: '◑' },
-  { id: 'three', title: 'Home Stretch', detail: '75 % of the route', icon: '◕' },
-  { id: 'complete', title: 'Route Boss', detail: 'Every driveway done', icon: '🏆' },
-  { id: 'clean', title: 'Clean Sweep', detail: 'Route done with nothing left on the return list', icon: '✨' },
-  { id: 'comeback', title: 'Comeback', detail: 'Cleared a driveway from the return list', icon: '↩' },
-  { id: 'spotter', title: 'Plow Spotter', detail: 'Reported whether a street was plowed', icon: '👀' },
-  { id: 'owl', title: 'Night Owl', detail: 'A driveway done between 3 and 5 a.m.', icon: '🦉' },
-  { id: 'storm', title: 'Storm Chaser', detail: 'Working while radar shows snow falling', icon: '🌨' },
+  { id: 'first', title: 'First Contact', detail: 'First driveway of the night', icon: '\u2726\uFE0E' },
+  { id: 'combo5', title: 'Ace', detail: '5-driveway streak', icon: 'V' },
+  { id: 'combo10', title: 'Double Ace', detail: '10-driveway streak', icon: 'X' },
+  { id: 'combo25', title: 'Legend', detail: '25-driveway streak', icon: '\u2605\uFE0E' },
+  { id: 'blitz', title: 'Afterburner', detail: '3 driveways inside 5 minutes', icon: '\u00BB' },
+  { id: 'quarter', title: 'Objective 25', detail: '25 % of the route', icon: '\u00BC' },
+  { id: 'half', title: 'Halfway Point', detail: '50 % of the route', icon: '\u00BD' },
+  { id: 'three', title: 'Final Approach', detail: '75 % of the route', icon: '\u00BE' },
+  { id: 'complete', title: 'Mission Accomplished', detail: 'Every driveway done', icon: '\u272A\uFE0E' },
+  { id: 'clean', title: 'Clean Sweep', detail: 'Route done with nothing left on the return list', icon: '\u2714\uFE0E' },
+  { id: 'comeback', title: 'Re-engaged', detail: 'Cleared a driveway from the return list', icon: '\u21BA\uFE0E' },
+  { id: 'spotter', title: 'Recon', detail: 'Reported whether a street was plowed', icon: '\u2316\uFE0E' },
+  { id: 'owl', title: 'Night Ops', detail: 'A driveway done between 3 and 5 a.m.', icon: '\u263E\uFE0E' },
+  { id: 'storm', title: 'Storm Pilot', detail: 'Working while radar shows snow falling', icon: '\u2744\uFE0E' },
 ];
 const BY_ID = new Map(ACHIEVEMENTS.map((a) => [a.id, a]));
 export function achievement(id: string): Achievement {
   return BY_ID.get(id)!;
+}
+
+/** Ranks earned through a night (a perfect 162-driveway night reaches General). */
+export const RANKS: { name: string; abbr: string; kind: 'chev' | 'bar' | 'leaf' | 'eagle' | 'star'; n: number }[] = [
+  { name: 'Cadet', abbr: 'CDT', kind: 'chev', n: 0 },
+  { name: 'Airman', abbr: 'AMN', kind: 'chev', n: 1 },
+  { name: 'Senior Airman', abbr: 'SRA', kind: 'chev', n: 2 },
+  { name: 'Sergeant', abbr: 'SGT', kind: 'chev', n: 3 },
+  { name: 'Staff Sergeant', abbr: 'SSGT', kind: 'chev', n: 4 },
+  { name: 'Technical Sergeant', abbr: 'TSGT', kind: 'chev', n: 5 },
+  { name: 'Master Sergeant', abbr: 'MSGT', kind: 'chev', n: 6 },
+  { name: 'Second Lieutenant', abbr: '2LT', kind: 'bar', n: 1 },
+  { name: 'First Lieutenant', abbr: '1LT', kind: 'bar', n: 1 },
+  { name: 'Captain', abbr: 'CAPT', kind: 'bar', n: 2 },
+  { name: 'Major', abbr: 'MAJ', kind: 'leaf', n: 1 },
+  { name: 'Lieutenant Colonel', abbr: 'LTCOL', kind: 'leaf', n: 1 },
+  { name: 'Colonel', abbr: 'COL', kind: 'eagle', n: 1 },
+  { name: 'Brigadier General', abbr: 'BGEN', kind: 'star', n: 1 },
+  { name: 'Major General', abbr: 'MAJGEN', kind: 'star', n: 2 },
+  { name: 'Lieutenant General', abbr: 'LTGEN', kind: 'star', n: 3 },
+  { name: 'General', abbr: 'GEN', kind: 'star', n: 4 },
+];
+
+export function rankFor(level: number): (typeof RANKS)[number] & { index: number } {
+  const index = Math.max(0, Math.min(RANKS.length - 1, Math.floor((level - 1) / 1.8)));
+  return { ...RANKS[index], index };
 }
 
 /** Cumulative XP needed to reach `level` (level 1 needs 0). */

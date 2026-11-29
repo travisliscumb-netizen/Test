@@ -15,7 +15,7 @@ import { segmentIntel, currentOperation, segmentOperations, plowingOps, windrowR
 import { radarAt, stationNow, type RadarSample, type StationObs } from '../intel/weather.ts';
 import { priorServiceMin, deriveSamples, learnedServiceMin, paceFactor, forecast, DEFAULT_ETA, MEAN_FACTOR, type Forecast } from '../routing/eta.ts';
 import { evaluate, optimizeBlocks, blocksOf, type Schedule } from '../routing/optimize.ts';
-import { computeGame, achievement, type GameState } from '../game/game.ts';
+import { computeGame, achievement, rankFor, type GameState } from '../game/game.ts';
 
 export type Screen = 'boot' | 'unlock' | 'preflight' | 'drive' | 'park' | 'debrief' | 'fatal';
 
@@ -133,6 +133,8 @@ export class App {
 
   dim = 1;
   effects: 'full' | 'calm' | 'off' = 'full';
+  /** Drive camera: chase (3-D behind), top (flat, wider), tac (frame the next targets). */
+  cam: 'chase' | 'top' | 'tac' = 'chase';
   nightVision = false;
   imagery = false;
   radarLayer = false;
@@ -176,14 +178,18 @@ export class App {
     if (!celebrate || !prev) return;
     if (this.game.level > prev.level) {
       this.fx({ kind: 'level', level: this.game.level });
-      this.log('game', `LEVEL UP — level ${this.game.level}`, 'game');
-      this.fb.tone('levelup');
+      const before = rankFor(prev.level);
+      const now = rankFor(this.game.level);
+      if (now.index > before.index) {
+        this.log('game', `PROMOTED — ${now.name}`, 'game');
+        this.fb.tone('levelup');
+      } else this.log('game', `Level ${this.game.level}`, 'game');
     }
     for (const [id] of this.game.unlocked) {
       if (prev.unlocked.has(id)) continue;
       const a = achievement(id);
       this.fx({ kind: 'achievement', id });
-      this.log('game', `${a.icon} Achievement: ${a.title} — ${a.detail}`, 'game');
+      this.log('game', `Medal: ${a.title} — ${a.detail}`, 'game');
       setTimeout(() => this.fb.tone('achievement'), 420);
     }
   }
@@ -201,9 +207,10 @@ export class App {
     try {
       this.store = await openStore();
       this.persisted = await requestPersistence();
-      const prefs = await this.store.getKV<{ dim?: number; nv?: boolean; voice?: boolean; sound?: boolean; imagery?: boolean; effects?: 'full' | 'calm' | 'off' }>('prefs');
+      const prefs = await this.store.getKV<{ dim?: number; nv?: boolean; voice?: boolean; sound?: boolean; imagery?: boolean; effects?: 'full' | 'calm' | 'off'; cam?: 'chase' | 'top' | 'tac' }>('prefs');
       if (prefs) {
         this.dim = prefs.dim ?? 1;
+        this.cam = prefs.cam ?? 'chase';
         this.effects = prefs.effects ?? 'full';
         this.nightVision = !!prefs.nv;
         this.fb.voiceOn = prefs.voice ?? true;
@@ -448,7 +455,7 @@ export class App {
     await this.store.setKV('trail', []);
     await this.commit({ type: 'shift-start', route: this.route.id, routeSha: this.routeSha });
     this.fb.tone('start');
-    this.log('system', `Shift started · ${this.original.length} driveways · good luck out there`, 'ok');
+    this.log('system', `Mission start · ${this.original.length} targets · good hunting`, 'ok');
     this.fb.say(`Shift started. ${this.original.length} driveways. First, ${speakable(this.stop(nextStop(this.state)!).address)}.`, 2);
     this.startGps();
     await this.requestWake();
@@ -507,7 +514,7 @@ export class App {
     const g = this.game.last;
     if (g && g.seq === seq) {
       this.fx({ kind: 'done', seq, xp: g.xp, combo: g.combo, mult: g.mult, bonuses: g.bonuses });
-      this.log('work', `#${seq} ${s.address} cleared · +${g.xp} XP${g.combo > 1 ? ` · combo ×${g.combo}` : ''}`, 'ok');
+      this.log('work', `Target #${seq} ${s.address} cleared · +${g.xp} XP${g.combo > 1 ? ` · streak ×${g.combo}` : ''}`, 'ok');
       if (g.combo >= 3 && g.combo % 5 === 0) {
         this.fx({ kind: 'combo', combo: g.combo });
         setTimeout(() => this.fb.tone('combo'), 260);
@@ -521,7 +528,7 @@ export class App {
     const nxt = nextStop(this.state);
     if (nxt === null) {
       this.fx({ kind: 'complete' });
-      this.log('game', '🏆 ROUTE COMPLETE — every driveway done', 'game');
+      this.log('game', 'MISSION ACCOMPLISHED — every driveway done', 'game');
       this.fb.tone('complete');
       this.fb.say('Last driveway done. Route complete.', 3);
     } else {
@@ -598,7 +605,7 @@ export class App {
   }
 
   async savePrefs(): Promise<void> {
-    await this.store.setKV('prefs', { dim: this.dim, nv: this.nightVision, voice: this.fb.voiceOn, sound: this.fb.soundOn, imagery: this.imagery, effects: this.effects });
+    await this.store.setKV('prefs', { dim: this.dim, nv: this.nightVision, voice: this.fb.voiceOn, sound: this.fb.soundOn, imagery: this.imagery, effects: this.effects, cam: this.cam });
     this.emit();
   }
 
@@ -773,7 +780,7 @@ export class App {
       case 'approach': {
         const s = this.stop(c.seq);
         this.fb.tone('approach');
-        this.log('work', `Approaching #${s.seq} ${s.address} · ${c.distance} m`, 'info');
+        this.log('work', `Inbound: target #${s.seq} ${s.address} · ${c.distance} m`, 'info');
         const hz = s.note ? ` ${speakable(s.note)}` : '';
         this.fb.say(`Approaching ${speakable(s.address)}.${hz}`, 1);
         break;
@@ -857,7 +864,7 @@ export class App {
     if (this.state && this.game?.comboEndsAt !== null && this.game && now > this.game.comboEndsAt!) {
       const c = this.game.combo;
       this.recomputeGame(false);
-      if (c >= 3) this.log('game', `Combo ×${c} ended`, 'info');
+      if (c >= 3) this.log('game', `Streak ×${c} ended`, 'info');
     }
     this.emit();
   }

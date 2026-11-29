@@ -42,17 +42,30 @@ It is a separate app from the existing deployments, which are untouched.
   Ted's order with a street-block plan), NIGHT (live stats, end shift),
   SYSTEM (integrity, voice/sound, red night vision, dimmer, backup). Map buttons there: IMAGERY (City 2023 aerial photos) and RADAR (Environment Canada snow radar) light up green when on, with a status line; ROUTE frames all stops; ME centres on you.
 
-## Game layer (1.1)
+## The cockpit (1.2)
 
-Every DONE pays XP (×1.5 / ×2 / ×3 when driveways come within 6 minutes of
-each other), levels, 14 badges, a live feed of what is happening (City
-trucks, radar, GPS, your combos), confetti, and snowfall whose density
-follows the real radar. It is computed purely from the shift's event log, so
-it survives reloads and UNDO takes the points back. It never changes what is
-done or in what order. SYSTEM › Effects: FULL / CALM (small bursts, no
-snowfall, less battery) / OFF.
+The map is the whole screen. Over it: the target card (waypoint number,
+address, distance and a direction arrow, the customer note in amber), a
+heading tape with an amber caret pointing at the next target, a radar scope
+(targets within 300 m, City trucks as cyan contacts; tap it for the tactical
+view), the camera button, and the controls at the bottom.
 
-## GPS behaviour (1.1)
+- **Cameras:** CHASE (3-D behind the tractor), TOP (flat, wider), TAC (frames
+  you and the next targets, north up). Dragging the map holds the camera;
+  RECENTER (or 20 s) gives it back.
+- **Game layer:** every DONE pays XP (×1.5 / ×2 / ×3 for driveways within
+  6 minutes of each other); 17 ranks from Cadet to General; 14 medals; a comms
+  log of what is happening (City trucks, radar, GPS, streaks). It is computed
+  purely from the shift's event log, so it survives reloads and UNDO takes the
+  points back. It never changes what is done or in what order.
+- **Menu (pause screen):** MAP (free look, imagery, radar), ROUTE, INTEL, PLAN,
+  RECORD (rank, XP, pace, medals, comms log), SYSTEM. SYSTEM › Effects:
+  FULL / CALM (no sweep or snowfall, less battery) / OFF; SYSTEM › Camera.
+
+Colours have one meaning each: green = route and target, amber = customer
+note or warning, red = blocked, cyan = City trucks and snow.
+
+## GPS behaviour
 
 GPS starts on the briefing if location is already allowed, restarts by itself
 when the app is reopened mid-shift or comes back to the foreground, and is
@@ -101,7 +114,7 @@ list); a row it cannot read with certainty stops the build with the reason.
 ```
 npm ci
 npm run dev                      # http://127.0.0.1:5180
-npm test                         # 63 unit tests (Node, no browser)
+npm test                         # 64 unit tests (Node, no browser)
 npm run build && npx vite preview --port 5181 &
 ROUTE_PIN=<pin> node tests/e2e/run.mjs   # 20 browser tests on 4 iPhone sizes (needs private/route.key)
 node --experimental-strip-types tools/simulate.mjs 10 1 consistent   # synthetic full-shift simulation

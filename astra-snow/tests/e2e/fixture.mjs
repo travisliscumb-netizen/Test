@@ -25,7 +25,9 @@ fs.mkdirSync(SHOTS, { recursive: true });
 
 const results = [];
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const ONLY = process.env.ONLY;
 async function test(name, fn) {
+  if (ONLY && !name.includes(ONLY)) return;
   const t0 = Date.now();
   try {
     await fn();
@@ -33,7 +35,7 @@ async function test(name, fn) {
     console.log(`PASS  ${name} (${Date.now() - t0} ms)`);
   } catch (e) {
     results.push({ name, ok: false });
-    console.log(`FAIL  ${name}\n      ${String(e?.message ?? e).split('\n')[0]}`);
+    console.log(`FAIL  ${name}\n      ${String(e?.message ?? e).split("\n").slice(0, process.env.ONLY ? 16 : 1).join("\n      ")}`);
   }
 }
 function assert(c, msg) {
@@ -190,11 +192,11 @@ await test('the live feed records work and shows on the ticker and the SCORE tab
   await begin(page);
   await page.locator('button.done').click();
   await page.waitForFunction(() => window.__astra.feed.some((f) => /cleared · \+100 XP/.test(f.text)));
-  assert(/cleared/.test(await page.locator('.ticker').innerText()), 'ticker');
+  assert(/cleared/.test(await page.locator('.ticker').evaluate((e) => e.textContent)), 'ticker');
   await page.locator('button.mode').click();
   await page.locator('.tab[data-tab="night"]').click();
   const txt = await page.locator('.sheet-body').innerText();
-  assert(/LEVEL/.test(txt) && /BADGES · 1\/14/.test(txt) && /LIVE FEED/.test(txt) && /First Flake/.test(txt), txt.slice(0, 500));
+  assert(/LEVEL/.test(txt) && /MEDALS · 1\/14/.test(txt) && /COMMS LOG/.test(txt) && /First Contact/.test(txt), txt.slice(0, 500));
   await page.screenshot({ path: `${SHOTS}/score.png` });
   await ctx.close();
 });

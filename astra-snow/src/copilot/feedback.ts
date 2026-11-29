@@ -156,16 +156,22 @@ export class Feedback {
     // [frequency Hz, start s, duration s, wave]
     type Note = [number, number, number, OscillatorType?];
     const seq: Record<ToneKind, Note[]> = {
-      done: [[660, 0, 0.08, 'triangle'], [990, 0.07, 0.1, 'triangle'], [1320, 0.15, 0.16, 'triangle']],
-      approach: [[880, 0, 0.12]],
-      alert: [[740, 0, 0.12], [520, 0.14, 0.2]],
-      undo: [[520, 0, 0.08], [390, 0.08, 0.12]],
-      start: [[392, 0, 0.12, 'square'], [523, 0.12, 0.12, 'square'], [784, 0.24, 0.3, 'square']],
-      complete: [[523, 0, 0.14, 'square'], [659, 0.14, 0.14, 'square'], [784, 0.28, 0.14, 'square'], [1047, 0.42, 0.5, 'square']],
-      combo: [[784, 0, 0.06, 'square'], [988, 0.06, 0.06, 'square'], [1319, 0.12, 0.12, 'square']],
-      levelup: [[523, 0, 0.1, 'square'], [659, 0.1, 0.1, 'square'], [784, 0.2, 0.1, 'square'], [1047, 0.3, 0.1, 'square'], [1319, 0.4, 0.35, 'triangle']],
-      achievement: [[1047, 0, 0.08, 'triangle'], [1568, 0.08, 0.08, 'triangle'], [2093, 0.16, 0.3, 'triangle']],
-      coin: [[988, 0, 0.06, 'square'], [1319, 0.06, 0.18, 'square']],
+      // Lock-on confirm: two clean high beeps.
+      done: [[1320, 0, 0.07], [1760, 0.09, 0.14]],
+      // Radar ping.
+      approach: [[1050, 0, 0.18]],
+      // Master caution: low two-tone.
+      alert: [[620, 0, 0.14, 'triangle'], [440, 0.17, 0.24, 'triangle']],
+      undo: [[880, 0, 0.07], [660, 0.08, 0.12]],
+      // Engine-start sequence.
+      start: [[330, 0, 0.12, 'triangle'], [440, 0.13, 0.12, 'triangle'], [660, 0.26, 0.12, 'triangle'], [880, 0.39, 0.3]],
+      complete: [[523, 0, 0.16, 'triangle'], [659, 0.16, 0.16, 'triangle'], [784, 0.32, 0.16, 'triangle'], [1047, 0.48, 0.6]],
+      // Streak: rapid triple beep.
+      combo: [[1480, 0, 0.05], [1480, 0.08, 0.05], [1976, 0.16, 0.12]],
+      // Promotion: rising fanfare.
+      levelup: [[392, 0, 0.14, 'triangle'], [523, 0.14, 0.14, 'triangle'], [659, 0.28, 0.14, 'triangle'], [784, 0.42, 0.45, 'triangle']],
+      achievement: [[988, 0, 0.1], [1319, 0.1, 0.1], [1976, 0.2, 0.32]],
+      coin: [[1320, 0, 0.07], [1760, 0.09, 0.14]],
     };
     const t0 = c.currentTime + 0.01;
     for (const [f, s, d, wave] of seq[kind]) {

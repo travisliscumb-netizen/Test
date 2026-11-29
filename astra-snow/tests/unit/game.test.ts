@@ -117,3 +117,16 @@ test('kalman: within the gap limit a physically impossible jump is still rejecte
   const tr = f.update({ lng: far[0], lat: far[1], accuracy: 4, t: t + 2000 });
   assert.equal(tr.accepted, false);
 });
+
+test('game: ranks climb with level, never skip backwards, and a perfect night reaches General', async () => {
+  const { rankFor, RANKS } = await import('../../src/game/game.ts');
+  assert.equal(rankFor(1).name, 'Cadet');
+  let prev = -1;
+  for (let l = 1; l <= 60; l++) {
+    const r = rankFor(l);
+    assert.ok(r.index >= prev && r.index - prev <= 1, `level ${l}`);
+    prev = r.index;
+  }
+  assert.equal(rankFor(30).name, RANKS[RANKS.length - 1].name);
+  assert.equal(rankFor(999).name, 'General');
+});
