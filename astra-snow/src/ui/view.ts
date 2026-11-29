@@ -1,39 +1,54 @@
 // Every screen and overlay. Built once; render() updates only what changed.
+//
+// Interactive controls are created once and updated in place: a gloved tap
+// that lands while a node is being replaced is lost, so nothing that can be
+// tapped is rebuilt on the 1-second tick.
 
-import { App } from './app.ts';
+import { App, type FxEvent, type FeedItem } from './app.ts';
 import { createMap, type MapApi } from './map.ts';
+import { Fx } from './fx.ts';
 import { h, setText, clock, duration, ago, metres } from './dom.ts';
 import { nextStop } from '../data/events.ts';
-import type { Stop } from '../data/schema.ts';
 import type { SegmentIntel } from '../intel/model.ts';
 import { describeRate } from '../intel/weather.ts';
 import { bearing, dist } from '../core/geo.ts';
+import { ACHIEVEMENTS, achievement, paceBuckets, COMBO_WINDOW_MS } from '../game/game.ts';
 import { VERSION } from '../version.ts';
 
 const ICON = {
-  logo: `<svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M16 2 L29 28 L16 22 L3 28 Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M16 9 L22 22 L16 19 L10 22 Z" fill="currentColor" opacity=".55"/></svg>`,
+  logo: `<svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22e4ff"/><stop offset="1" stop-color="#ff3dc8"/></linearGradient></defs><path d="M16 2 L29 28 L16 22 L3 28 Z" fill="none" stroke="url(#lg)" stroke-width="2.4" stroke-linejoin="round"/><path d="M16 9 L22 22 L16 19 L10 22 Z" fill="#ffe14d"/></svg>`,
   arrow: `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3 L19 20 L12 16 L5 20 Z" fill="currentColor"/></svg>`,
   warn: `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3 L22 20 H2 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10 v4.5 M12 17.2 v.3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`,
-  check: `<svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path d="M4 12.5 L9.5 18 L20 6.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  check: `<svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path d="M4 12.5 L9.5 18 L20 6.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   city: `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M3 15 h12 l3-4 h3 v6 H3 Z M6 15 v-4 h6 v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`,
+  target: `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`,
 };
+
+const FEED_ICON: Record<FeedItem['kind'], string> = { gps: '📡', city: '🚚', radar: '🌨', game: '★', work: '✓', system: '◆' };
+
+type Tab = 'route' | 'intel' | 'plan' | 'night' | 'system';
 
 export class View {
   private root: HTMLElement;
   private mapApi: MapApi | null = null;
+  private fx!: Fx;
   private els: Record<string, HTMLElement> = {};
   private mapKey = '';
   private spineKey = '';
   private svcKey = '';
   private vehKey = '';
+  private trailKey = '';
   private followAt = 0;
-  private sheetTab: 'route' | 'intel' | 'plan' | 'night' | 'system' = 'route';
+  /** Drive mode follows the tractor unless the operator is looking around. */
+  private followPausedUntil = 0;
+  private sheetTab: Tab = 'route';
   private routeFilter = '';
   private openStop: number | null = null;
   private radarRetry = 0;
   private radarFailedAt = 0;
   private lastScreen = '';
   private lastSeq: number | null = null;
+  private lastFeedId = 0;
 
   private app: App;
 
@@ -42,6 +57,7 @@ export class View {
     this.root = mount;
     this.build();
     app.on(() => this.render());
+    app.onFx((e) => this.playFx(e));
     this.render();
   }
 
@@ -49,6 +65,22 @@ export class View {
   private build(): void {
     const a = this.app;
     const mapEl = h('div', { id: 'map', class: 'map' });
+    const snow = h('canvas', { class: 'snow', 'aria-hidden': 'true' });
+    this.els.recenter = h('button', { class: 'recenter', 'aria-label': 'Follow the tractor again', onclick: () => this.resumeFollow() }, h('span', { html: ICON.target }), h('b', {}, 'RECENTER'));
+    this.els.ticker = h('div', { class: 'ticker', role: 'status', 'aria-live': 'polite' });
+    this.els.gamebar = h('div', { class: 'gamebar' },
+      (this.els.lv = h('div', { class: 'lv' }, h('small', {}, 'LV'), (this.els.lvNum = h('b', {}, '1')))),
+      h('div', { class: 'xp-wrap' },
+        h('div', { class: 'xp' }, (this.els.xpFill = h('div', { class: 'xp-fill' }))),
+        (this.els.xpText = h('div', { class: 'xp-text mono' })),
+      ),
+      (this.els.combo = h('div', { class: 'combo', 'aria-label': 'Combo' },
+        h('div', { class: 'combo-ring', html: '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" class="track"/><circle cx="20" cy="20" r="17" class="run" pathLength="100"/></svg>' }),
+        (this.els.comboN = h('b', { class: 'mono' })),
+        (this.els.comboX = h('small', {})),
+      )),
+    );
+    const mapWrap = h('div', { class: 'map-wrap' }, mapEl, snow, this.els.gamebar, this.els.ticker, this.els.recenter);
     const rail = h(
       'header',
       { class: 'rail' },
@@ -64,7 +96,10 @@ export class View {
     // Drive HUD
     this.els.progress = h('div', { class: 'progress' },
       (this.els.count = h('div', { class: 'count mono' })),
-      h('div', { class: 'bar' }, (this.els.barFill = h('div', { class: 'fill' })), (this.els.barTicks = h('div', { class: 'ticks' }))),
+      h('div', { class: 'bar' },
+        (this.els.barFill = h('div', { class: 'fill' })),
+        h('div', { class: 'cp', style: 'left:25%' }), h('div', { class: 'cp', style: 'left:50%' }), h('div', { class: 'cp', style: 'left:75%' }),
+      ),
       (this.els.eta = h('div', { class: 'eta' })),
     );
     this.els.next = h('section', { class: 'next' },
@@ -77,7 +112,7 @@ export class View {
       (this.els.cityLine = h('div', { class: 'city-line' })),
       (this.els.then = h('div', { class: 'then' })),
     );
-    this.els.doneBtn = h('button', { class: 'done', 'aria-label': 'Mark this driveway done', onclick: () => void a.done() }, h('span', { class: 'done-icon', html: ICON.check }), h('span', { class: 'done-label' }, 'DONE'));
+    this.els.doneBtn = h('button', { class: 'done', 'aria-label': 'Mark this driveway done', onclick: () => void a.done() }, h('span', { class: 'done-icon', html: ICON.check }), h('span', { class: 'done-label' }, 'DONE'), h('i', { class: 'shine' }));
     this.els.street = h('button', { class: 'chip street', onclick: () => this.cycleStreet() });
     this.els.actions = h('div', { class: 'actions' },
       this.els.street,
@@ -90,10 +125,12 @@ export class View {
     // Park sheet
     this.els.tabs = h('nav', { class: 'tabs' },
       ...(['route', 'intel', 'plan', 'night', 'system'] as const).map((t) =>
-        h('button', { class: 'tab', 'data-tab': t, onclick: () => { this.sheetTab = t; this.render(true); } }, t.toUpperCase()),
+        h('button', { class: 'tab', 'data-tab': t, onclick: () => { this.sheetTab = t; this.els.sheetBody.scrollTop = 0; this.render(true); } }, t === 'night' ? 'SCORE' : t.toUpperCase()),
       ),
     );
     this.els.sheetBody = h('div', { class: 'sheet-body' });
+    // The route search box lives outside the rebuilt list so typing keeps focus.
+    this.els.search = h('input', { class: 'search', type: 'search', placeholder: 'Find an address or stop #', enterkeyhint: 'search', oninput: (e: Event) => { this.routeFilter = (e.target as HTMLInputElement).value; this.render(true); } });
     const sheet = h('section', { class: 'sheet' }, h('div', { class: 'grip' }), this.els.tabs, this.els.sheetBody);
 
     // Map overlay controls (park)
@@ -102,22 +139,36 @@ export class View {
       (this.els.ctlRadar = h('button', { class: 'ctl', 'aria-pressed': 'false', onclick: () => { a.radarLayer = !a.radarLayer; if (a.radarLayer) void a.pollRadar(); a.emit(); } }, 'RADAR')),
       h('button', { class: 'ctl', onclick: () => this.fitRoute() }, 'ROUTE'),
       h('button', { class: 'ctl', onclick: () => {
-        if (a.track) this.mapApi?.follow(a.track.position, a.track.heading, false);
-        else a.flash(a.gpsPermission === 'denied' ? 'Location is off for Safari — allow it in Settings › Privacy › Location' : 'No GPS position yet — keep the phone outside a moment', 'warn', 4500);
+        const t = a.liveTrack ?? a.track;
+        if (t) this.mapApi?.follow(t.position, t.heading, false);
+        else a.flash(a.gpsPermission === 'denied' ? 'Location is off for this app — allow it in Settings › Privacy & Security › Location Services' : 'No GPS position yet — keep the phone where it can see the sky', 'warn', 4500);
       } }, 'ME'),
     );
     this.els.mapNote = h('div', { class: 'map-note', role: 'status' });
     this.els.toast = h('div', { class: 'toast', role: 'status', 'aria-live': 'polite' });
-    this.els.undo = h('div', { class: 'undo-bar' });
-    this.els.prompt = h('div', { class: 'prompt' });
+
+    // Undo bar and prompt: built once, updated in place.
+    this.els.undoText = h('span', {});
+    this.els.undoTimer = h('i', {});
+    this.els.undo = h('div', { class: 'undo-bar' }, this.els.undoText, h('button', { onclick: () => void a.undo() }, 'UNDO'), this.els.undoTimer);
+    this.els.promptText = h('div', { class: 'prompt-t' });
+    this.els.promptGo = h('button', { class: 'go', onclick: () => this.promptGo() });
+    this.els.promptNo = h('button', { onclick: () => { a.prompt = null; a.emit(); } });
+    this.els.prompt = h('div', { class: 'prompt' }, this.els.promptText, h('div', { class: 'prompt-a' }, this.els.promptGo, this.els.promptNo));
+
     this.els.saveErr = h('div', { class: 'save-error', role: 'alert' });
+    this.els.banners = h('div', { class: 'banners', 'aria-live': 'polite' });
     this.els.modal = h('div', { class: 'modal' });
     this.els.screen = h('div', { class: 'screen' });
+    const fxCanvas = h('canvas', { class: 'fx', 'aria-hidden': 'true' });
 
-    this.root.append(mapEl, rail, this.els.mapCtl, this.els.mapNote, hud, sheet, this.els.prompt, this.els.undo, this.els.toast, this.els.saveErr, this.els.modal, this.els.screen);
+    this.root.append(mapWrap, rail, this.els.mapCtl, this.els.mapNote, hud, sheet, this.els.prompt, this.els.undo, this.els.toast, this.els.banners, this.els.saveErr, this.els.modal, this.els.screen, fxCanvas);
     this.els.map = mapEl;
+    this.els.mapWrap = mapWrap;
     this.els.hud = hud;
     this.els.sheet = sheet;
+    this.fx = new Fx(fxCanvas, snow);
+    this.fx.setMode(a.effects);
   }
 
   private ensureMap(): void {
@@ -134,12 +185,31 @@ export class View {
         }, 30_000);
       }
     });
-    this.mapApi.map.on('click', 'stop-dot', (e) => {
+    const m = this.mapApi.map;
+    m.on('click', 'stop-dot', (e) => {
       const seq = e.features?.[0]?.properties?.seq;
       if (typeof seq === 'number') this.showStop(seq);
     });
-    this.mapApi.map.on('mouseenter', 'stop-dot', () => (this.mapApi!.map.getCanvas().style.cursor = 'pointer'));
+    m.on('mouseenter', 'stop-dot', () => (m.getCanvas().style.cursor = 'pointer'));
+    // Looking around in drive mode pauses following (only for real gestures,
+    // not for the app's own camera moves) until RECENTER or 20 s of calm.
+    const pause = (e: { originalEvent?: Event }) => {
+      if (!e.originalEvent || this.app.screen !== 'drive') return;
+      this.followPausedUntil = Date.now() + 20_000;
+      this.render();
+    };
+    for (const ev of ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart'] as const) m.on(ev, pause);
     window.addEventListener('resize', () => this.mapApi?.resize());
+    void this.mapApi.ready.then(() => this.mapApi?.resize());
+  }
+
+  private resumeFollow(): void {
+    this.followPausedUntil = 0;
+    this.followAt = 0;
+    const t = this.app.liveTrack;
+    if (t) this.mapApi?.follow(t.position, t.heading, true);
+    else this.app.flash('Waiting for GPS — the map will follow as soon as there is a fix', 'warn');
+    this.render();
   }
 
   // --------------------------------------------------------------- render
@@ -148,18 +218,24 @@ export class View {
     const root = this.root;
     root.dataset.screen = a.screen;
     root.dataset.vision = a.nightVision ? 'red' : 'normal';
+    root.dataset.fx = a.effects;
     root.style.setProperty('--dim', String(a.dim));
+    this.fx.setMode(a.effects);
     this.renderScreen();
     if (a.screen !== 'drive' && a.screen !== 'park') return;
     this.ensureMap();
     if (a.screen !== this.lastScreen) {
-      // Entering the menu: show the whole route above the panel.
+      // Entering the menu: show the whole route above the panel. Back to
+      // work: follow the tractor again.
       if (a.screen === 'park') setTimeout(() => this.fitRoute(), 50);
+      if (a.screen === 'drive') this.followPausedUntil = 0;
+      setTimeout(() => this.mapApi?.resize(), 30);
       this.lastScreen = a.screen;
     }
     const now = Date.now();
     this.renderRail(now);
     this.renderMap(now);
+    this.renderGame(now);
     if (a.screen === 'drive') this.renderHud(now);
     if (a.screen === 'park') this.renderSheet(forceSheet);
     this.renderOverlays(now);
@@ -168,10 +244,13 @@ export class View {
 
   private renderRail(now: number): void {
     const a = this.app;
-    const t = a.track;
-    const gpsClass = !t ? (a.gpsError ? 'bad' : 'idle') : a.view.gpsUsable ? 'ok' : 'warn';
+    const gs = a.gpsStatus(now);
+    const gpsClass = { off: 'idle', denied: 'bad', searching: 'idle', stale: 'warn', weak: 'warn', ok: 'ok' }[gs];
     this.els.gps.className = `pip ${gpsClass}`;
-    setText(this.els.gps, t ? `GPS ${Math.round(t.accuracy)}m` : a.gpsPermission === 'denied' ? 'GPS OFF' : 'GPS …');
+    const t = a.track;
+    const gpsText =
+      gs === 'denied' ? 'GPS OFF' : gs === 'off' ? 'GPS —' : gs === 'searching' ? 'GPS …' : gs === 'stale' ? `GPS ${shortAge(a.lastFixAt, now)} old` : `GPS ${Math.round(t!.accuracy)}m`;
+    setText(this.els.gps, gpsText);
     const f = a.cityFreshness(now);
     // A failing feed is never shown green, however fresh the last snapshot.
     this.els.cityPip.className = `pip ${a.city.error ? (f === 'live' || f === 'recent' ? 'warn' : 'bad') : f === 'live' ? 'ok' : f === 'recent' ? 'warn' : 'bad'}`;
@@ -181,7 +260,7 @@ export class View {
     const rate = a.radar ? (a.radar.cmPerHour > 0 ? `${a.radar.cmPerHour.toFixed(1)}cm/h` : 'dry') : '—';
     const temp = a.station?.airTempC != null ? `${Math.round(a.station.airTempC)}°` : '';
     setText(this.els.wx, `${temp} ${rate}`.trim());
-    this.els.wx.className = `pip wx ${a.radar && a.radar.cmPerHour >= 2 ? 'heavy' : ''}`;
+    this.els.wx.className = `pip wx ${a.radar && a.radar.cmPerHour >= 2 ? 'heavy' : a.radar && a.radar.cmPerHour > 0 ? 'snow' : ''}`;
     setText(this.els.clock, clock(now));
     // Says what tapping it does: open the menu, or close it and go back to work.
     setText(this.els.modeBtn, a.screen === 'drive' ? 'MENU' : '✕ CLOSE');
@@ -198,14 +277,23 @@ export class View {
     if (key !== this.mapKey) {
       this.mapKey = key;
       m.setStops(a.route.stops, statusMap, next, a.state.order);
+      m.setBeacon(next !== null ? a.stop(next).target : null, next !== null ? String(next) : '');
     }
-    const pos = a.track?.position ?? null;
+    const live = a.liveTrack;
+    const pos = live?.position ?? null;
     const sk = `${next}|${a.state.events}|${pos ? Math.round(pos[0] * 4000) + ',' + Math.round(pos[1] * 4000) : ''}`;
     if (sk !== this.spineKey) {
       this.spineKey = sk;
       m.setSpine(a.spine(6));
     }
-    m.setTractor(pos, a.track?.heading ?? null, a.track?.accuracy ?? null);
+    // Show the last known position dimmed when the fix is stale, never as live.
+    const shown = live ?? a.track;
+    m.setTractor(shown?.position ?? null, shown?.heading ?? null, shown?.accuracy ?? null, !live);
+    const tk = `${a.trail.length}|${a.trail[a.trail.length - 1]?.join(',')}`;
+    if (tk !== this.trailKey) {
+      this.trailKey = tk;
+      m.setTrail(a.trail.length > 1 ? a.trail : []);
+    }
     const svk = `${a.city.checkedAt}|${Math.floor(now / 60_000)}`;
     if (svk !== this.svcKey && a.city.serviced) {
       this.svcKey = svk;
@@ -223,6 +311,7 @@ export class View {
     }
     m.setImagery(a.imagery);
     m.setRadar(a.radarLayer, (a.radar?.scanAt ?? 0) + this.radarRetry);
+    this.fx.setSnow(a.radar?.cmPerHour ?? 0);
     this.els.ctlImagery.classList.toggle('on', a.imagery);
     this.els.ctlImagery.setAttribute('aria-pressed', String(a.imagery));
     setText(this.els.ctlImagery, a.imagery ? 'IMAGERY ON' : 'IMAGERY');
@@ -236,13 +325,50 @@ export class View {
       else notes.push(a.radarError ? 'Snow radar unavailable right now' : 'Snow radar loading…');
     }
     if (a.imagery) notes.push('Aerial photos: City of Barrie, 2023');
+    const noteKey = notes.join('|');
     this.els.mapNote.hidden = !notes.length || a.screen !== 'park';
-    this.els.mapNote.innerHTML = '';
-    for (const n of notes) this.els.mapNote.append(h('div', {}, n));
-    if (pos && now - this.followAt > 1500) {
-      this.followAt = now;
-      if (a.screen === 'drive') m.follow(pos, a.track?.heading ?? null, true);
+    if (this.els.mapNote.dataset.key !== noteKey) {
+      this.els.mapNote.dataset.key = noteKey;
+      this.els.mapNote.innerHTML = '';
+      for (const n of notes) this.els.mapNote.append(h('div', {}, n));
     }
+    // Follow the tractor in drive mode unless the operator is looking around.
+    const paused = now < this.followPausedUntil;
+    this.els.recenter.classList.toggle('show', a.screen === 'drive' && paused);
+    if (pos && !paused && now - this.followAt > 1500) {
+      this.followAt = now;
+      if (a.screen === 'drive') m.follow(pos, live?.heading ?? null, true);
+    }
+  }
+
+  private renderGame(now: number): void {
+    const a = this.app;
+    const g = a.game;
+    if (!g) return;
+    setText(this.els.lvNum, String(g.level));
+    this.els.xpFill.style.width = `${Math.min(100, (g.into / Math.max(1, g.span)) * 100)}%`;
+    setText(this.els.xpText, `${g.xp.toLocaleString('en-CA')} XP · ${Math.max(0, g.span - g.into).toLocaleString('en-CA')} to LV ${g.level + 1}`);
+    const live = g.combo >= 2 && g.comboEndsAt !== null && now < g.comboEndsAt;
+    this.els.combo.classList.toggle('show', live);
+    this.els.combo.classList.toggle('hot', live && g.combo >= 5);
+    this.els.combo.classList.toggle('blaze', live && g.combo >= 10);
+    if (live) {
+      setText(this.els.comboN, `×${g.combo}`);
+      setText(this.els.comboX, g.mult > 1 ? `${g.mult}× XP` : 'COMBO');
+      const left = Math.max(0, (g.comboEndsAt! - now) / COMBO_WINDOW_MS);
+      (this.els.combo.querySelector('.run') as SVGCircleElement | null)?.setAttribute('stroke-dasharray', `${(left * 100).toFixed(1)} 100`);
+    }
+    // Ticker: the newest feed line, slid in when it changes.
+    const top = a.feed[0];
+    if (top && top.id !== this.lastFeedId) {
+      this.lastFeedId = top.id;
+      this.els.ticker.innerHTML = '';
+      this.els.ticker.append(h('span', { class: `tk ${top.tone}` }, h('i', {}, FEED_ICON[top.kind]), top.text));
+      this.els.ticker.classList.remove('pop');
+      void this.els.ticker.offsetWidth;
+      this.els.ticker.classList.add('pop');
+    }
+    this.els.ticker.hidden = !top || now - top.t > 45_000;
   }
 
   private renderHud(now: number): void {
@@ -252,9 +378,13 @@ export class View {
     setText(this.els.count, `${done}/${total}`);
     this.els.barFill.style.width = `${(done / total) * 100}%`;
     const fc = a.forecast(now);
-    this.els.eta.innerHTML = fc
+    const etaHtml = fc
       ? `<span class="lbl">FINISH</span> <b class="mono">${clock(fc.finishMs)}</b> <span class="range mono">${clock(fc.earlyMs)}–${clock(fc.lateMs)}</span> <span class="lbl">LEFT</span> <b class="mono">${duration(fc.remainingMin)}</b>`
       : `<span class="lbl">ROUTE COMPLETE</span>`;
+    if (this.els.eta.dataset.html !== etaHtml) {
+      this.els.eta.dataset.html = etaHtml;
+      this.els.eta.innerHTML = etaHtml;
+    }
     const seq = nextStop(a.state);
     this.els.hud.classList.toggle('complete', seq === null);
     if (seq === null) {
@@ -282,19 +412,21 @@ export class View {
     setText(this.els.seq, String(seq));
     setText(this.els.addr, s.address);
     const revisit = st.status === 'deferred' || st.status === 'blocked';
-    const phaseText = revisit ? `RETURN LIST · ${st.status === 'blocked' ? 'WAS BLOCKED' : 'DEFERRED'}` : a.state.focus === seq ? 'OUT OF ORDER · YOUR CHOICE' : a.view.phase === 'at' ? 'AT DRIVEWAY' : a.view.phase === 'approach' ? 'APPROACHING' : a.view.phase === 'leaving' ? 'LEAVING — NOT DONE' : 'NEXT';
+    const phaseText = revisit ? `RETURN LIST · ${st.status === 'blocked' ? 'WAS BLOCKED' : 'DEFERRED'}` : a.state.focus === seq ? 'OUT OF ORDER · YOUR CHOICE' : a.view.phase === 'at' ? 'AT DRIVEWAY' : a.view.phase === 'approach' ? 'APPROACHING' : a.view.phase === 'leaving' ? 'LEAVING — NOT DONE' : 'NEXT UP';
     setText(this.els.phase, phaseText);
     this.els.next.dataset.phase = a.view.phase;
-    // Distance + bearing
-    if (a.track && a.view.gpsUsable) {
-      const d = dist(a.track.position, s.target);
+    // Distance + bearing, only from a current, usable fix.
+    const live = a.liveTrack;
+    if (live && a.view.gpsUsable) {
+      const d = dist(live.position, s.target);
       setText(this.els.navDist, metres(d));
-      const brg = bearing(a.track.position, s.target);
-      const rel = a.track.heading !== null ? brg - a.track.heading : brg;
+      const brg = bearing(live.position, s.target);
+      const rel = live.heading !== null ? brg - live.heading : brg;
       this.els.navArrow.style.transform = `rotate(${rel}deg)`;
       this.els.navArrow.style.opacity = '1';
     } else {
-      setText(this.els.navDist, a.track ? `±${Math.round(a.track.accuracy)}m` : '');
+      const gs = a.gpsStatus(now);
+      setText(this.els.navDist, gs === 'weak' && a.track ? `±${Math.round(a.track.accuracy)}m` : gs === 'stale' ? 'no GPS' : gs === 'denied' ? 'GPS off' : '');
       this.els.navArrow.style.opacity = '.25';
     }
     // Note: verbatim, always.
@@ -302,14 +434,16 @@ export class View {
     const dw = s.driveways[0];
     const dwLine = dw && (dw.street !== s.street || confirmed) ? `Driveway on ${confirmed ?? titleCase(dw.street)}${dw.streetConfidence === 'ambiguous' && !confirmed ? ' (unconfirmed)' : ''}` : '';
     const driverNotes = a.state.driverNotes.get(seq) ?? [];
-    const hasNote = !!(s.note || dwLine || driverNotes.length || s.issues.some(isFieldIssue));
+    const fi = s.issues.filter(isFieldIssue);
+    const hasNote = !!(s.note || dwLine || driverNotes.length || fi.length);
     this.els.note.hidden = !hasNote;
-    if (hasNote) {
+    const noteKey = `${seq}|${s.note}|${dwLine}|${driverNotes.join('|')}|${fi.join('|')}`;
+    if (hasNote && this.els.note.dataset.key !== noteKey) {
+      this.els.note.dataset.key = noteKey;
       this.els.note.innerHTML = '';
       if (s.note) this.els.note.append(h('div', { class: 'note-text' }, h('span', { class: 'note-ico', html: ICON.warn }), s.note));
       if (dwLine) this.els.note.append(h('div', { class: 'note-sub' }, dwLine));
       for (const n of driverNotes) this.els.note.append(h('div', { class: 'note-sub mine' }, `Your note: ${n}`));
-      const fi = s.issues.filter(isFieldIssue);
       if (fi.length) this.els.note.append(h('div', { class: 'note-sub data' }, `Map data: ${fi.join('; ')}`));
     }
     // City line for this street.
@@ -318,7 +452,11 @@ export class View {
     if (intel) {
       const f = a.cityFreshness(now);
       const age = f === 'stale' && a.city.checkedAt ? ` · City data ${ago(a.city.checkedAt, now).replace(' ago', '')} old` : a.city.error ? ' · City feed not answering' : '';
-      this.els.cityLine.innerHTML = `${ICON.city}<span>${intelLine(intel, now)}${age}</span>`;
+      const html = `${ICON.city}<span>${escapeHtml(intelLine(intel, now) + age)}</span>`;
+      if (this.els.cityLine.dataset.html !== html) {
+        this.els.cityLine.dataset.html = html;
+        this.els.cityLine.innerHTML = html;
+      }
     }
     const up = a.upcoming(2).map((q) => `#${q} ${a.stop(q).address}`);
     setText(this.els.then, up.length ? `then ${up.join('  ·  ')}` : 'last driveway');
@@ -328,37 +466,97 @@ export class View {
     setText(this.els.street, chip === 'plowed' ? 'STREET PLOWED' : chip === 'unplowed' ? 'STREET NOT PLOWED' : chip === 'unsure' ? 'STREET: NOT SURE' : 'STREET PLOWED?');
   }
 
+  private promptGo(): void {
+    const a = this.app;
+    const p = a.prompt;
+    a.prompt = null;
+    if (!p) return a.emit();
+    if (p.kind === 'leaving') void a.done();
+    else void a.focus(p.seq);
+  }
+
   private renderOverlays(now: number): void {
     const a = this.app;
     const t = a.toast;
     this.els.toast.className = `toast ${t ? 'show ' + t.tone : ''}`;
     if (t) setText(this.els.toast, t.text);
     const u = a.lastUndo;
-    this.els.undo.className = `undo-bar ${u && a.screen === 'drive' ? 'show' : ''}`;
+    this.els.undo.classList.toggle('show', !!u && a.screen === 'drive');
+    this.root.classList.toggle('undoing', !!u && a.screen === 'drive');
     if (u) {
-      const left = Math.max(0, (u.until - now) / 7000);
-      this.els.undo.innerHTML = '';
-      this.els.undo.append(h('span', {}, `✓ ${u.label}`), h('button', { onclick: () => void a.undo() }, 'UNDO'), h('i', { style: `transform:scaleX(${left})` }));
+      setText(this.els.undoText, `✓ ${u.label}`);
+      this.els.undoTimer.style.transform = `scaleX(${Math.max(0, (u.until - now) / 7000)})`;
     }
     const p = a.prompt;
-    this.els.prompt.className = `prompt ${p ? 'show' : ''}`;
+    this.els.prompt.classList.toggle('show', !!p);
     if (p) {
-      this.els.prompt.innerHTML = '';
       const s = a.stop(p.seq);
-      if (p.kind === 'leaving') {
-        this.els.prompt.append(h('div', { class: 'prompt-t' }, `Leaving #${s.seq} ${s.address}`), h('div', { class: 'prompt-a' },
-          h('button', { class: 'go', onclick: () => { a.prompt = null; void a.done(); } }, 'DONE'),
-          h('button', { onclick: () => { a.prompt = null; a.emit(); } }, 'NOT YET'),
-        ));
-      } else {
-        this.els.prompt.append(h('div', { class: 'prompt-t' }, `#${s.seq} ${s.address} is on your return list`), h('div', { class: 'prompt-a' },
-          h('button', { class: 'go', onclick: () => { a.prompt = null; void a.focus(p.seq); } }, 'RETRY NOW'),
-          h('button', { onclick: () => { a.prompt = null; a.emit(); } }, 'LATER'),
-        ));
-      }
+      setText(this.els.promptText, p.kind === 'leaving' ? `Leaving #${s.seq} ${s.address}` : `#${s.seq} ${s.address} is on your return list`);
+      setText(this.els.promptGo, p.kind === 'leaving' ? 'DONE' : 'RETRY NOW');
+      setText(this.els.promptNo, p.kind === 'leaving' ? 'NOT YET' : 'LATER');
     }
     this.els.saveErr.hidden = !a.saveError && a.store?.durable !== false;
     setText(this.els.saveErr, a.saveError ?? (a.store && !a.store.durable ? 'STORAGE UNAVAILABLE — progress is NOT being saved. Leave private browsing.' : ''));
+  }
+
+  // ------------------------------------------------------------------ fx
+  private playFx(e: FxEvent): void {
+    const a = this.app;
+    if (e.kind === 'done') {
+      const r = this.els.doneBtn.getBoundingClientRect();
+      const visible = a.screen === 'drive' && r.width > 0;
+      const x = visible ? r.left + r.width / 2 : innerWidth / 2;
+      const y = visible ? r.top + r.height / 2 : innerHeight * 0.6;
+      const power = 0.8 + Math.min(1.2, e.combo * 0.08);
+      this.fx.burst(x, y, { count: 36 + Math.min(60, e.combo * 4), power });
+      this.fx.float(x, y - 40, `+${e.xp} XP`, e.mult > 1 ? '#ff3dc8' : '#ffe14d', 34);
+      if (e.bonuses.length) this.fx.float(x, y - 2, e.bonuses.join('  '), '#7dff4d', 18);
+      this.root.classList.remove('jolt');
+      void this.root.offsetWidth;
+      if (a.effects === 'full') this.root.classList.add('jolt');
+      const bar = this.els.barFill.getBoundingClientRect();
+      if (visible && bar.width > 0) this.fx.burst(bar.right, bar.top + bar.height / 2, { count: 10, colors: ['#7dff4d', '#eaffd9'], power: 0.35 });
+    } else if (e.kind === 'combo') {
+      this.banner(`COMBO ×${e.combo}!`, e.combo >= 10 ? 'UNSTOPPABLE' : 'ON FIRE', 'combo');
+    } else if (e.kind === 'level') {
+      this.fx.burst(innerWidth / 2, innerHeight * 0.35, { count: 90, power: 1.4 });
+      this.banner(`LEVEL ${e.level}`, 'LEVEL UP!', 'level');
+    } else if (e.kind === 'achievement') {
+      const ach = achievement(e.id);
+      this.banner(`${ach.icon} ${ach.title}`, `ACHIEVEMENT · ${ach.detail}`, 'ach');
+    } else if (e.kind === 'complete') {
+      for (let i = 0; i < 4; i++) setTimeout(() => this.fx.burst(innerWidth * (0.2 + Math.random() * 0.6), innerHeight * (0.25 + Math.random() * 0.3), { count: 80, power: 1.5 }), i * 260);
+      this.banner('🏆 ROUTE COMPLETE', 'EVERY DRIVEWAY DONE', 'level');
+    }
+  }
+
+  /**
+   * Banners play one at a time over the map (never over the stop card), each
+   * for about 1.6 s; at most three wait, so a burst of unlocks cannot keep
+   * the screen busy for long.
+   */
+  private bannerQueue: { title: string; sub: string; kind: 'combo' | 'level' | 'ach' }[] = [];
+  private bannerBusy = false;
+  private banner(title: string, sub: string, kind: 'combo' | 'level' | 'ach'): void {
+    if (this.app.effects === 'off') return;
+    this.bannerQueue.push({ title, sub, kind });
+    if (this.bannerQueue.length > 3) this.bannerQueue.splice(0, this.bannerQueue.length - 3);
+    if (!this.bannerBusy) this.nextBanner();
+  }
+  private nextBanner(): void {
+    const b = this.bannerQueue.shift();
+    if (!b) {
+      this.bannerBusy = false;
+      return;
+    }
+    this.bannerBusy = true;
+    const el = h('div', { class: `banner ${b.kind}` }, h('small', {}, b.sub), h('b', {}, b.title));
+    this.els.banners.replaceChildren(el);
+    setTimeout(() => el.classList.add('out'), 1600);
+    setTimeout(() => {
+      el.remove();
+      this.nextBanner();
+    }, 1950);
   }
 
   // ---------------------------------------------------------------- sheet
@@ -366,11 +564,13 @@ export class View {
   private renderSheet(force: boolean): void {
     const a = this.app;
     for (const b of this.els.tabs.querySelectorAll('button')) b.classList.toggle('on', (b as HTMLElement).dataset.tab === this.sheetTab);
-    const sig = `${this.sheetTab}|${a.state.events}|${a.city.checkedAt}|${a.plan?.computedAt}|${a.planBusy}|${Math.floor(Date.now() / 15000)}|${this.routeFilter}`;
+    const live = this.sheetTab === 'night' ? `${Math.floor(Date.now() / 5000)}|${a.feed[0]?.id}` : String(Math.floor(Date.now() / 15000));
+    const sig = `${this.sheetTab}|${a.state.events}|${a.city.checkedAt}|${a.plan?.computedAt}|${a.planBusy}|${live}|${this.routeFilter}`;
     if (!force && sig === this.sheetSig) return;
     this.sheetSig = sig;
     const body = this.els.sheetBody;
     const scroll = body.scrollTop;
+    const keepFocus = document.activeElement === this.els.search;
     body.innerHTML = '';
     if (this.sheetTab === 'route') body.append(this.routeTab());
     if (this.sheetTab === 'intel') body.append(this.intelTab());
@@ -378,12 +578,15 @@ export class View {
     if (this.sheetTab === 'night') body.append(this.nightTab());
     if (this.sheetTab === 'system') body.append(this.systemTab());
     body.scrollTop = scroll;
+    if (keepFocus) (this.els.search as HTMLInputElement).focus({ preventScroll: true });
   }
 
   private routeTab(): HTMLElement {
     const a = this.app;
     const wrap = h('div', { class: 'tab-route' });
-    const search = h('input', { class: 'search', type: 'search', placeholder: 'Find an address or stop #', value: this.routeFilter, oninput: (e: Event) => { this.routeFilter = (e.target as HTMLInputElement).value; this.render(true); } }) as HTMLInputElement;
+    // Same input node every time: typing never loses focus.
+    const search = this.els.search as HTMLInputElement;
+    if (search.value !== this.routeFilter) search.value = this.routeFilter;
     wrap.append(search);
     const rv = a.revisit();
     const wr = a.windrows();
@@ -399,11 +602,14 @@ export class View {
     }
     wrap.append(h('h3', {}, a.state.planLabel ? `ORDER · ${a.state.planLabel.toUpperCase()}` : "ORDER · TED'S ROUTE (ORIGINAL)"));
     const f = this.routeFilter.trim().toLowerCase();
+    let shown = 0;
     for (const seq of a.state.order) {
       const s = a.stop(seq);
-      if (f && !(`${seq} ${s.address} ${s.note} ${s.raw}`.toLowerCase().includes(f))) continue;
+      if (f && !`${seq} ${s.address} ${s.note} ${s.raw}`.toLowerCase().includes(f)) continue;
       wrap.append(this.stopRow(seq));
+      shown++;
     }
+    if (f && !shown) wrap.append(h('p', { class: 'fine' }, `No stop matches “${this.routeFilter}”.`));
     return wrap;
   }
 
@@ -430,13 +636,12 @@ export class View {
         kpi('CITY CREWS', op ? `active since ${clock(op.start)}` : 'none in last 3 h', op ? 'city' : ''),
         kpi('UNITS REPORTING', units ? `${units} in last 20 min` : 'none', units ? 'city' : ''),
         kpi('CITY FEED', a.city.checkedAt ? `checked ${ago(a.city.checkedAt, now)}` : 'not yet', a.cityFreshness(now) === 'live' ? 'ok' : 'warn'),
-        kpi('RADAR AT YOU', a.radar ? `${describeRate(a.radar.cmPerHour)}${a.radar.cmPerHour > 0 ? ` · ${a.radar.cmPerHour.toFixed(1)} cm/h` : ''}` : a.radarError ? 'unavailable' : '…', a.radar && a.radar.cmPerHour > 0 ? 'city' : ''),
+        kpi('RADAR AT YOU', a.radar ? `${describeRate(a.radar.cmPerHour)}${a.radar.cmPerHour > 0 ? ` · ${a.radar.cmPerHour.toFixed(1)} cm/h` : ''}` : a.radarError ? 'unavailable' : '…', a.radar && a.radar.cmPerHour > 0 ? 'snow' : ''),
       ),
     );
     if (a.city.error) wrap.append(h('div', { class: 'callout bad' }, `City feed: ${a.city.error}. Showing the last good snapshot${a.city.checkedAt ? ` from ${clock(a.city.checkedAt)}` : ''}.`));
     if (a.radar) wrap.append(h('p', { class: 'fine' }, `Radar scan ${clock(a.radar.scanAt)} (ECCC, 1 km, snow-rate product).${a.station?.airTempC != null ? ` ${a.station.station}: ${a.station.airTempC.toFixed(1)}°C at ${clock(a.station.observedAt)}.` : ''}`));
     wrap.append(h('div', { class: 'callout' }, h('b', {}, 'What “serviced” means. '), 'The City’s timestamp records the last time a street was plowed OR salted/sanded/brined — the feed does not say which. ASTRA shows it as “serviced” until you confirm the street with the STREET button at a stop.'));
-    // Route streets
     const intel = a.routeIntel(now);
     const rows = [...intel.values()]
       .map((i) => ({ i, name: a.segById.get(i.seg)?.name ?? `#${i.seg}`, cls: a.segById.get(i.seg)?.plowClass ?? '', stops: a.route.stops.filter((s) => s.approachRoadId === i.seg).length }))
@@ -488,26 +693,66 @@ export class View {
     return wrap;
   }
 
+  /** The scoreboard: progress ring, level, stats, pace, achievements, live feed. */
   private nightTab(): HTMLElement {
     const a = this.app;
     const now = Date.now();
     const st = a.state;
-    const elapsed = st.startedAt ? (now - st.startedAt) / 60_000 : 0;
+    const g = a.game;
+    const total = a.original.length;
+    const elapsed = st.startedAt ? ((st.endedAt ?? now) - st.startedAt) / 60_000 : 0;
     const perHour = elapsed > 5 ? st.doneCount / (elapsed / 60) : 0;
     const fc = a.forecast(now);
     const counts = { deferred: 0, blocked: 0 };
     for (const v of st.stops.values()) if (v.status === 'deferred' || v.status === 'blocked') counts[v.status]++;
+    const pct = total ? st.doneCount / total : 0;
+    const wr = a.windrows().length;
+
+    const hero = h('div', { class: 'score-hero' },
+      ring(pct, `${Math.round(pct * 100)}%`, `${st.doneCount}/${total}`),
+      h('div', { class: 'score-main' },
+        h('div', { class: 'score-lv' }, h('small', {}, 'LEVEL'), h('b', {}, String(g.level))),
+        h('div', { class: 'score-xp mono' }, `${g.xp.toLocaleString('en-CA')} XP`),
+        h('div', { class: 'xp small' }, h('div', { class: 'xp-fill', style: `width:${Math.min(100, (g.into / Math.max(1, g.span)) * 100)}%` })),
+        h('div', { class: 'fine' }, `Best combo ×${g.bestCombo} · ${g.unlocked.size}/${ACHIEVEMENTS.length} badges`),
+      ),
+    );
+
+    const buckets = paceBuckets(st, now);
+    const maxB = Math.max(1, ...buckets);
+    const pace = h('div', { class: 'pace' },
+      ...buckets.slice(-16).map((n, i, arr) => h('div', { class: `pb ${i === arr.length - 1 ? 'now' : ''}`, style: `--h:${(n / maxB) * 100}%`, title: `${n} driveways` }, h('i', {}), h('small', {}, String(n)))),
+    );
+
+    const badges = h('div', { class: 'badges' },
+      ...ACHIEVEMENTS.map((b) => {
+        const at = g.unlocked.get(b.id);
+        return h('div', { class: `badge ${at ? 'on' : ''}`, title: b.detail }, h('span', { class: 'bi' }, at ? b.icon : '?'), h('b', {}, b.title), h('small', {}, at ? clock(at) : b.detail));
+      }),
+    );
+
+    const feed = h('div', { class: 'feed' },
+      ...(a.feed.length ? a.feed.slice(0, 30).map((f) => h('div', { class: `fd ${f.tone}` }, h('span', { class: 'fd-t mono' }, clock(f.t)), h('i', {}, FEED_ICON[f.kind]), h('span', {}, f.text))) : [h('p', { class: 'fine' }, 'Things happening tonight show up here: City trucks, radar, GPS, your combos.')]),
+    );
+
     return h('div', { class: 'tab-night' },
+      hero,
       h('div', { class: 'kpis' },
         kpi('STARTED', st.startedAt ? clock(st.startedAt) : '—'),
         kpi('ELAPSED', duration(elapsed)),
-        kpi('DONE', `${st.doneCount} / ${a.original.length}`, 'ok'),
-        kpi('PACE', perHour ? `${perHour.toFixed(1)} / h` : '—'),
-        kpi('TRACTOR KM', (a.odometer / 1000).toFixed(2)),
-        kpi('RETURN LIST', `${counts.deferred} later · ${counts.blocked} blocked`, counts.deferred + counts.blocked ? 'warn' : ''),
+        kpi('PACE', perHour ? `${perHour.toFixed(1)} / h` : '—', perHour ? 'ok' : ''),
         kpi('FINISH', fc ? `${clock(fc.finishMs)} (${clock(fc.earlyMs)}–${clock(fc.lateMs)})` : 'done'),
-        kpi('WINDROW WATCH', String(a.windrows().length), a.windrows().length ? 'warn' : ''),
+        kpi('TRACTOR KM', (a.odometer / 1000).toFixed(2)),
+        kpi('COMBO', g.combo >= 2 ? `×${g.combo} live` : `best ×${g.bestCombo}`, g.combo >= 2 ? 'game' : ''),
+        kpi('RETURN LIST', `${counts.deferred} later · ${counts.blocked} blocked`, counts.deferred + counts.blocked ? 'warn' : ''),
+        kpi('WINDROW WATCH', String(wr), wr ? 'warn' : ''),
       ),
+      h('h3', {}, 'DRIVEWAYS PER 30 MIN'),
+      buckets.length ? pace : h('p', { class: 'fine' }, 'Starts when the shift starts.'),
+      h('h3', {}, `BADGES · ${g.unlocked.size}/${ACHIEVEMENTS.length}`),
+      badges,
+      h('h3', {}, 'LIVE FEED'),
+      feed,
       h('button', { class: 'wide bad', onclick: () => { if (confirm('End this shift? Progress is kept in the history.')) void a.endShift(); } }, 'END SHIFT'),
     );
   }
@@ -517,10 +762,33 @@ export class View {
     const r = a.route;
     const verified = r.stops.filter((s) => s.verified).length;
     const withDw = r.stops.filter((s) => s.driveways.length).length;
-    const toggle = (label: string, on: boolean, fn: () => void) => h('button', { class: `toggle ${on ? 'on' : ''}`, onclick: fn }, h('span', {}, label), h('b', {}, on ? 'ON' : 'OFF'));
-    const dim = h('input', { type: 'range', min: '0.35', max: '1', step: '0.05', value: String(a.dim), oninput: (e: Event) => { a.dim = Number((e.target as HTMLInputElement).value); void a.savePrefs(); } });
+    // Every setting re-renders the tab at once so its state is never stale.
+    const set = (fn: () => void) => () => {
+      fn();
+      void a.savePrefs().then(() => this.render(true));
+    };
+    const toggle = (label: string, on: boolean, fn: () => void) => h('button', { class: `toggle ${on ? 'on' : ''}`, 'aria-pressed': String(on), onclick: set(fn) }, h('span', {}, label), h('b', {}, on ? 'ON' : 'OFF'));
+    const dim = h('input', { type: 'range', min: '0.35', max: '1', step: '0.05', value: String(a.dim), 'aria-label': 'Screen dimmer', oninput: (e: Event) => { a.dim = Number((e.target as HTMLInputElement).value); void a.savePrefs(); } });
     const file = h('input', { type: 'file', accept: 'application/json', style: 'display:none', onchange: async (e: Event) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) a.flash(await a.importBackup(f), 'ok', 6000); } }) as HTMLInputElement;
+    const fxOpt = (m: 'full' | 'calm' | 'off', label: string) => h('button', { class: `seg ${a.effects === m ? 'on' : ''}`, 'aria-pressed': String(a.effects === m), onclick: set(() => (a.effects = m)) }, label);
+    const gs = a.gpsStatus();
     return h('div', { class: 'tab-system' },
+      h('h3', {}, 'COCKPIT'),
+      h('div', { class: 'seg-row' }, h('span', {}, 'Effects'), h('div', { class: 'segs' }, fxOpt('full', 'FULL'), fxOpt('calm', 'CALM'), fxOpt('off', 'OFF'))),
+      h('p', { class: 'fine' }, 'FULL: confetti, snowfall, banners. CALM: small bursts only, saves battery. OFF: no animation.'),
+      toggle('Voice', a.fb.voiceOn, () => (a.fb.voiceOn = !a.fb.voiceOn)),
+      toggle('Sounds', a.fb.soundOn, () => (a.fb.soundOn = !a.fb.soundOn)),
+      h('button', { class: 'wide', onclick: () => { a.fb.unlock(); a.fb.tone('coin'); a.fb.say('Voice check. You will hear the next driveway like this.', 3); } }, 'TEST VOICE & SOUND'),
+      toggle('Night vision (red)', a.nightVision, () => (a.nightVision = !a.nightVision)),
+      toggle('City imagery', a.imagery, () => (a.imagery = !a.imagery)),
+      h('label', { class: 'dimmer' }, h('span', {}, 'Dimmer'), dim),
+      h('h3', {}, 'GPS'),
+      h('div', { class: 'kpis' },
+        kpi('STATUS', { off: 'not started', denied: 'permission denied', searching: 'searching…', stale: `no fix for ${shortAge(a.lastFixAt, Date.now())}`, weak: 'weak signal', ok: 'locked' }[gs], gs === 'ok' ? 'ok' : gs === 'denied' ? 'bad' : 'warn'),
+        kpi('ACCURACY', a.track ? `±${Math.round(a.track.accuracy)} m` : '—'),
+      ),
+      a.gpsError ? h('div', { class: `callout ${gs === 'denied' ? 'bad' : 'warn'}` }, a.gpsError) : null,
+      h('button', { class: 'wide', onclick: () => { a.gpsPermission = a.gpsPermission === 'denied' ? 'unknown' : a.gpsPermission; a.restartGps(); a.flash('GPS restarted', 'ok'); this.render(true); } }, 'RESTART GPS'),
       h('h3', {}, 'ROUTE INTEGRITY'),
       h('div', { class: 'kpis' },
         kpi('SOURCE', `${r.source.subject} · ${r.source.from.split('@')[0]}`),
@@ -530,17 +798,11 @@ export class View {
         kpi('CLEAN STOPS', `${verified}/${r.stops.length}`, verified === r.stops.length ? 'ok' : 'warn'),
         kpi('FILE CHECK', `sha256 ${a.routeSha.slice(0, 12)}… ✓`, 'ok'),
       ),
-      h('h3', {}, 'COCKPIT'),
-      toggle('Voice', a.fb.voiceOn, () => { a.fb.voiceOn = !a.fb.voiceOn; void a.savePrefs(); }),
-      toggle('Sounds', a.fb.soundOn, () => { a.fb.soundOn = !a.fb.soundOn; void a.savePrefs(); }),
-      toggle('Night vision (red)', a.nightVision, () => { a.nightVision = !a.nightVision; void a.savePrefs(); }),
-      toggle('City imagery', a.imagery, () => { a.imagery = !a.imagery; void a.savePrefs(); }),
-      h('label', { class: 'dimmer' }, h('span', {}, 'Dimmer'), dim),
       h('h3', {}, 'DEVICE'),
       h('div', { class: 'kpis' },
         kpi('STORAGE', a.store.durable ? (a.persisted ? 'saved · protected' : 'saved · not protected') : 'NOT SAVING', a.store.durable ? (a.persisted ? 'ok' : 'warn') : 'bad'),
         kpi('SCREEN AWAKE', a.wakeLock ? 'held' : 'not held', a.wakeLock ? 'ok' : 'warn'),
-        kpi('EVENTS THIS SHIFT', String(a.state.events)),
+        kpi('AUDIO', a.fb.isUnlocked ? a.fb.audioState : 'tap anywhere to arm', a.fb.audioState === 'running' ? 'ok' : 'warn'),
         kpi('VERSION', VERSION),
       ),
       h('button', { class: 'wide', onclick: async () => { const b = await a.exportBackup(); const u = URL.createObjectURL(b); const l = h('a', { href: u, download: `astra-backup-${new Date().toISOString().slice(0, 16).replace(':', '')}.json` }); l.click(); setTimeout(() => URL.revokeObjectURL(u), 2000); } }, 'EXPORT BACKUP'),
@@ -649,7 +911,7 @@ export class View {
   private screenSig = '';
   private renderScreen(): void {
     const a = this.app;
-    const sig = `${a.screen}|${a.unlockError}|${a.fatal}|${this.showLinkEntry}|${a.screen === 'preflight' ? Math.floor(Date.now() / 2000) + '|' + a.city.checkedAt + '|' + (a.track ? 1 : 0) + a.gpsPermission : ''}|${a.screen === 'debrief' ? a.state.events : ''}`;
+    const sig = `${a.screen}|${a.unlockError}|${a.fatal}|${this.showLinkEntry}|${a.screen === 'preflight' ? Math.floor(Date.now() / 2000) + '|' + a.city.checkedAt + '|' + a.gpsStatus() + a.gpsPermission + '|' + a.fb.isUnlocked : ''}|${a.screen === 'debrief' ? a.state.events : ''}`;
     if (sig === this.screenSig) return;
     this.screenSig = sig;
     const el = this.els.screen;
@@ -657,7 +919,7 @@ export class View {
     el.className = 'screen';
     if (a.screen === 'boot') {
       el.className = 'screen show boot';
-      el.append(h('div', { class: 'boot-mark', html: ICON.logo }), h('div', { class: 'boot-t' }, 'ASTRA'), h('div', { class: 'fine' }, 'opening the route…'));
+      el.append(h('div', { class: 'boot-mark', html: ICON.logo }), h('div', { class: 'boot-t' }, 'ASTRA'), h('div', { class: 'fine' }, 'loading the route…'));
     } else if (a.screen === 'unlock') {
       el.className = 'screen show unlock';
       el.append(this.unlockScreen());
@@ -740,23 +1002,25 @@ export class View {
     const a = this.app;
     const now = Date.now();
     const r = a.route;
+    const gs = a.gpsStatus(now);
     const checks: [string, string, 'ok' | 'warn' | 'bad' | 'wait'][] = [
       ['Route', `${r.stops.length}/${r.source.rows} stops · integrity verified`, r.stops.length === r.source.rows ? 'ok' : 'bad'],
       ['Customer notes', `${r.stops.filter((s) => s.note).length} notes, verbatim`, 'ok'],
       ['Map data', `${r.stops.filter((s) => s.driveways.length).length} driveways mapped · ${r.stops.filter((s) => !s.verified).length} flagged`, 'ok'],
       ['Storage', a.store.durable ? (a.persisted ? 'saving · protected from eviction' : 'saving') : 'NOT SAVING (private mode?)', a.store.durable ? 'ok' : 'bad'],
-      ['GPS', a.track ? `±${Math.round(a.track.accuracy)} m` : a.gpsPermission === 'denied' ? 'permission denied' : 'tap ENABLE GPS', a.track ? (a.view.gpsUsable ? 'ok' : 'warn') : a.gpsPermission === 'denied' ? 'bad' : 'wait'],
+      ['GPS', gs === 'ok' ? `locked ±${Math.round(a.track!.accuracy)} m` : gs === 'weak' ? `weak ±${Math.round(a.track!.accuracy)} m` : gs === 'denied' ? 'permission denied — Settings › Privacy › Location' : gs === 'searching' || gs === 'stale' ? 'searching for satellites…' : 'tap ENABLE GPS', gs === 'ok' ? 'ok' : gs === 'denied' ? 'bad' : gs === 'weak' ? 'warn' : 'wait'],
       ['City feed', a.city.checkedAt ? `${a.city.serviced?.size ?? 0} streets with service times · ${ago(a.city.checkedAt, now)}` : a.city.error ?? 'connecting…', a.city.checkedAt ? (a.cityFreshness(now) === 'live' ? 'ok' : 'warn') : a.city.error ? 'warn' : 'wait'],
       ['Radar', a.radar ? `${describeRate(a.radar.cmPerHour)} · scan ${clock(a.radar.scanAt)}` : a.radarError ? 'unavailable' : 'connecting…', a.radar ? 'ok' : a.radarError ? 'warn' : 'wait'],
       ['Voice & sound', a.fb.isUnlocked ? 'ready' : 'arms on first tap', a.fb.isUnlocked ? 'ok' : 'wait'],
     ];
-    const resuming = !!a.shiftId && !a.state.endedAt;
+    const resuming = a.shiftActive;
     const op = a.operation(now);
+    const ready = checks.filter((c) => c[2] === 'ok').length;
     return h('div', { class: 'pf' },
-      h('div', { class: 'pf-head' }, h('div', { class: 'boot-mark small', html: ICON.logo }), h('div', {}, h('div', { class: 'pf-t' }, 'PREFLIGHT'), h('div', { class: 'fine' }, `${r.title} · ${clock(now)}`))),
+      h('div', { class: 'pf-head' }, h('div', { class: 'boot-mark small', html: ICON.logo }), h('div', {}, h('div', { class: 'pf-t' }, 'MISSION BRIEFING'), h('div', { class: 'fine' }, `${r.title} · ${clock(now)} · ${ready}/${checks.length} systems go`))),
       h('ul', { class: 'checks' }, ...checks.map(([k, v, s], i) => h('li', { class: s, style: `--i:${i}` }, h('i', {}), h('b', {}, k), h('span', {}, v)))),
       h('div', { class: op ? 'callout city' : 'callout' }, crewsSentence(op, a.snowEvidence(now))),
-      !a.track ? h('button', { class: 'wide', onclick: () => { a.fb.unlock(); a.startGps(); } }, 'ENABLE GPS') : null,
+      gs === 'off' || gs === 'denied' ? h('button', { class: 'wide', onclick: () => { a.fb.unlock(); a.gpsPermission = a.gpsPermission === 'denied' ? 'unknown' : a.gpsPermission; a.restartGps(); } }, gs === 'denied' ? 'TRY GPS AGAIN' : 'ENABLE GPS') : null,
       h('button', { class: 'wide go big', onclick: () => void (resuming ? a.resumeShift() : a.beginShift()) }, resuming ? `RESUME SHIFT · ${a.state.doneCount}/${a.original.length}` : 'BEGIN SHIFT'),
       h('button', { class: 'wide ghost', onclick: () => { a.fb.unlock(); a.go('park'); } }, 'LOOK AT THE ROUTE FIRST'),
     );
@@ -765,17 +1029,32 @@ export class View {
   private debrief(): HTMLElement {
     const a = this.app;
     const st = a.state;
+    const g = a.game;
     const elapsed = st.startedAt && st.endedAt ? (st.endedAt - st.startedAt) / 60_000 : 0;
-    return h('div', { class: 'pf' },
+    const total = a.original.length;
+    return h('div', { class: 'pf debrief-wrap' },
       h('div', { class: 'pf-head' }, h('div', { class: 'boot-mark small', html: ICON.logo }), h('div', {}, h('div', { class: 'pf-t' }, 'SHIFT COMPLETE'), h('div', { class: 'fine' }, `${clock(st.startedAt)} → ${clock(st.endedAt)}`))),
+      h('div', { class: 'score-hero' },
+        ring(total ? st.doneCount / total : 0, `${st.doneCount}`, `of ${total}`),
+        h('div', { class: 'score-main' },
+          h('div', { class: 'score-lv' }, h('small', {}, 'LEVEL'), h('b', {}, String(g.level))),
+          h('div', { class: 'score-xp mono' }, `${g.xp.toLocaleString('en-CA')} XP`),
+          h('div', { class: 'fine' }, `Best combo ×${g.bestCombo}`),
+        ),
+      ),
       h('div', { class: 'kpis' },
-        kpi('DRIVEWAYS', `${st.doneCount} / ${a.original.length}`, 'ok'),
+        kpi('DRIVEWAYS', `${st.doneCount} / ${total}`, 'ok'),
         kpi('TIME', duration(elapsed)),
         kpi('PACE', elapsed ? `${(st.doneCount / (elapsed / 60)).toFixed(1)} / h` : '—'),
         kpi('TRACTOR KM', (a.odometer / 1000).toFixed(2)),
         kpi('RETURN LIST LEFT', String(a.revisit().length), a.revisit().length ? 'warn' : 'ok'),
         kpi('WINDROW WATCH', String(a.windrows().length), a.windrows().length ? 'warn' : 'ok'),
       ),
+      h('h3', { class: 'pf-h3' }, `BADGES EARNED · ${g.unlocked.size}`),
+      h('div', { class: 'badges' }, ...[...g.unlocked.keys()].map((id) => {
+        const b = achievement(id);
+        return h('div', { class: 'badge on' }, h('span', { class: 'bi' }, b.icon), h('b', {}, b.title), h('small', {}, b.detail));
+      })),
       h('p', { class: 'fine' }, 'Tonight’s timings now feed the finish-time model for the next storm.'),
       h('button', { class: 'wide go big', onclick: () => void a.newShiftFromDebrief() }, 'DONE'),
     );
@@ -788,6 +1067,19 @@ function shortAge(t: number, now: number): string {
   if (s < 60) return `${s}s`;
   const m = Math.round(s / 60);
   return m < 60 ? `${m}m` : `${Math.round(m / 60)}h`;
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+}
+
+/** SVG progress ring with a gradient stroke. */
+function ring(frac: number, big: string, small: string): HTMLElement {
+  const f = Math.max(0, Math.min(1, frac));
+  return h('div', {
+    class: 'ring',
+    html: `<svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22e4ff"/><stop offset=".55" stop-color="#ff3dc8"/><stop offset="1" stop-color="#ffe14d"/></linearGradient></defs><circle cx="60" cy="60" r="50" class="rt"/><circle cx="60" cy="60" r="50" class="rf" pathLength="100" stroke-dasharray="${(f * 100).toFixed(2)} 100"/></svg><div class="rl"><b>${escapeHtml(big)}</b><small>${escapeHtml(small)}</small></div>`,
+  });
 }
 
 function crewsSentence(op: { start: number } | null, snow: 'snow' | 'no-snow' | 'unknown'): string {
@@ -805,7 +1097,7 @@ function fact(label: string, value: string): HTMLElement {
   return h('div', { class: 'fact' }, h('small', {}, label.toUpperCase()), h('span', {}, value));
 }
 export function titleCase(s: string): string {
-  return s.toLowerCase().replace(/\b([a-z])/g, (m) => m.toUpperCase()).replace(/\b(St|Rd|Ave|Cres|Crt|Sq)\b/g, (m) => m).replace(/\bE$/, 'E');
+  return s.toLowerCase().replace(/\b([a-z])/g, (m) => m.toUpperCase());
 }
 function isFieldIssue(i: string): boolean {
   return !i.startsWith('street suffix');
@@ -828,3 +1120,4 @@ function intelLine(i: SegmentIntel, now: number): string {
   if (i.state === 'unknown' && i.lastServiced) return `no City operation · last serviced ${ago(i.lastServiced, now)}`;
   return base;
 }
+

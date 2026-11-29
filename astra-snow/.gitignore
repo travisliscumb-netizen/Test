@@ -3,3 +3,5 @@ dist/
 private/
 .env*
 *.key
+.fixture/
+.shots/

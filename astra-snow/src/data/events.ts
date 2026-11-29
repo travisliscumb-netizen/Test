@@ -66,6 +66,8 @@ export interface ShiftState {
   doneCount: number;
   lastDoneAt: number | null;
   events: number;
+  /** stops that went to the return list (deferred or blocked) at some point */
+  returned: Set<number>;
 }
 
 export function emptyState(originalOrder: number[]): ShiftState {
@@ -85,6 +87,7 @@ export function emptyState(originalOrder: number[]): ShiftState {
     doneCount: 0,
     lastDoneAt: null,
     events: 0,
+    returned: new Set(),
   };
 }
 
@@ -133,6 +136,7 @@ export function reduce(originalOrder: number[], events: ShiftEvent[]): ShiftStat
           reason: e.type === 'blocked' ? e.reason : null,
         });
         if (s.focus === e.stop && e.type !== 'reopen') s.focus = null;
+        if (e.type === 'defer' || e.type === 'blocked') s.returned.add(e.stop);
         if (e.type === 'done') {
           s.lastDoneAt = e.t;
           if (e.street && e.roadId != null) s.streetObs.set(e.roadId, { roadId: e.roadId, state: e.street, t: e.t });

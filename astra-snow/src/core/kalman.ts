@@ -59,6 +59,8 @@ export interface KalmanOptions {
 }
 
 const DEFAULTS: KalmanOptions = { accel: 1.2, maxSpeed: 22, gate: 6 };
+/** Seconds without a fix after which the track restarts from the next fix. */
+export const MAX_GAP_S = 20;
 
 export class GpsFilter {
   private x: Axis | null = null;
@@ -82,11 +84,16 @@ export class GpsFilter {
     const acc = Math.max(3, Number.isFinite(f.accuracy) ? f.accuracy : 50);
     const [mx, my] = toXY([f.lng, f.lat]);
     const r = acc * acc;
-    if (!this.x || !this.y || f.t <= this.t - 60_000) {
+    // Start over after a gap (app backgrounded, screen locked, GPS dropped) or
+    // a clock step backwards: the old track says nothing about where the
+    // tractor is now, and gating new fixes against it would throw good ones away.
+    const gapS = (f.t - this.t) / 1000;
+    if (!this.x || !this.y || gapS > MAX_GAP_S || gapS < -MAX_GAP_S) {
       this.init(mx, my, r, f);
       return this.snapshot(f.t, true);
     }
-    const dt = Math.max(0, Math.min(30, (f.t - this.t) / 1000));
+    const realDt = Math.max(0, gapS);
+    const dt = Math.min(MAX_GAP_S, realDt);
     if (dt > 0) {
       this.predict(this.x, dt);
       this.predict(this.y, dt);
@@ -98,7 +105,7 @@ export class GpsFilter {
     const sy = this.y.a + r;
     const d2 = (ix * ix) / sx + (iy * iy) / sy;
     const jump = Math.hypot(ix, iy);
-    const impliedSpeed = dt > 0 ? jump / dt : jump;
+    const impliedSpeed = realDt > 0 ? jump / realDt : jump;
     const reject = d2 > this.o.gate * this.o.gate && impliedSpeed > this.o.maxSpeed && jump > 3 * acc;
     this.t = f.t;
     if (reject) {

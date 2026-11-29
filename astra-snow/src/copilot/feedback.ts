@@ -44,61 +44,94 @@ export function speakable(text: string): string {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
+export type ToneKind = 'done' | 'approach' | 'alert' | 'undo' | 'start' | 'complete' | 'combo' | 'levelup' | 'achievement' | 'coin';
+
+/** Novelty voices shipped with Apple devices: never pick these for instructions. */
+const NOVELTY = /Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Fred|Junior|Ralph|Kathy|Grandma|Grandpa|Eddy|Flo|Reed|Rocko|Sandy|Shelley/i;
+
 export class Feedback {
   voiceOn = true;
   soundOn = true;
   private ctx: AudioContext | null = null;
   private voice: SpeechSynthesisVoice | null = null;
+  private voiceFailed = false;
   private unlocked = false;
   private hapticEl: HTMLLabelElement | null = null;
   private speakingPriority = 0;
+  /** Held so WebKit does not garbage-collect it mid-sentence (its onend would never fire). */
+  private current: SpeechSynthesisUtterance | null = null;
+  private speakTimer: number | null = null;
+  private stuckTimer: number | null = null;
 
-  /** Call from inside the first user tap. Idempotent. */
+  /** Call from inside a user tap. Idempotent; re-arms audio that iOS closed. */
   unlock(): void {
+    if (!this.ctx || this.ctx.state === 'closed') {
+      try {
+        const nav = navigator as Navigator & { audioSession?: { type: string } };
+        // 'playback' keeps cues audible with the ring/silent switch on.
+        if (nav.audioSession) nav.audioSession.type = 'playback';
+      } catch {
+        /* not supported */
+      }
+      try {
+        const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        this.ctx = new AC();
+      } catch {
+        this.ctx = null;
+      }
+    }
+    this.wake();
     if (this.unlocked) return;
     this.unlocked = true;
-    try {
-      const nav = navigator as Navigator & { audioSession?: { type: string } };
-      if (nav.audioSession) nav.audioSession.type = 'playback';
-    } catch {
-      /* not supported */
-    }
-    try {
-      const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      this.ctx = new AC();
-      void this.ctx.resume();
-    } catch {
-      this.ctx = null;
-    }
     if ('speechSynthesis' in window) {
-      const pick = () => {
-        const vs = speechSynthesis.getVoices();
-        this.voice =
-          vs.find((v) => v.lang === 'en-CA') ??
-          vs.find((v) => /Samantha|Alex|Ava|Evan|Zoe/i.test(v.name) && v.lang.startsWith('en')) ??
-          vs.find((v) => v.lang.startsWith('en')) ??
-          null;
-      };
-      pick();
-      speechSynthesis.addEventListener?.('voiceschanged', pick);
-      // A silent utterance inside the gesture unlocks speech on iOS.
-      const u = new SpeechSynthesisUtterance(' ');
+      this.pickVoice();
+      speechSynthesis.addEventListener?.('voiceschanged', () => this.pickVoice());
+      // A short real utterance at zero volume inside the gesture unlocks
+      // speech on iOS (a whitespace-only one can stall the queue instead).
+      const u = new SpeechSynthesisUtterance('ready');
       u.volume = 0;
+      u.rate = 2;
       speechSynthesis.speak(u);
     }
     // Hidden iOS switch for haptics.
     const label = document.createElement('label');
     label.style.cssText = 'position:fixed;left:-9999px;top:-9999px;opacity:0;pointer-events:none';
+    label.setAttribute('aria-hidden', 'true');
     const input = document.createElement('input');
     input.type = 'checkbox';
     input.setAttribute('switch', '');
+    input.tabIndex = -1;
     label.appendChild(input);
     document.body.appendChild(label);
     this.hapticEl = label;
   }
 
+  /** After the app returns to the foreground: un-stick audio and speech. */
+  wake(): void {
+    const c = this.ctx;
+    // iOS reports 'interrupted' (not 'suspended') after a call or a lock.
+    if (c && c.state !== 'running' && c.state !== 'closed') void c.resume().catch(() => undefined);
+    if ('speechSynthesis' in window && speechSynthesis.paused) speechSynthesis.resume();
+  }
+
+  private pickVoice(): void {
+    const vs = speechSynthesis.getVoices().filter((v) => v.lang.replace('_', '-').toLowerCase().startsWith('en') && !NOVELTY.test(v.name));
+    const local = vs.filter((v) => v.localService);
+    const pool = local.length ? local : vs;
+    this.voice =
+      pool.find((v) => /en-CA/i.test(v.lang.replace('_', '-'))) ??
+      pool.find((v) => /Samantha|Ava|Evan|Zoe|Alex|Karen|Daniel|Moira/i.test(v.name)) ??
+      pool.find((v) => /en-US/i.test(v.lang.replace('_', '-'))) ??
+      pool[0] ??
+      null;
+  }
+
   get isUnlocked(): boolean {
     return this.unlocked;
+  }
+
+  get audioState(): string {
+    return this.ctx?.state ?? 'off';
   }
 
   /** Haptic tick. Only effective inside a user gesture on iOS. */
@@ -115,28 +148,35 @@ export class Feedback {
     }
   }
 
-  /** Short synthesized cue. */
-  tone(kind: 'done' | 'approach' | 'alert' | 'undo' | 'start' | 'complete'): void {
+  /** Short synthesized cue. Game cues use square/triangle waves (arcade feel). */
+  tone(kind: ToneKind): void {
     if (!this.soundOn || !this.ctx) return;
     const c = this.ctx;
-    if (c.state === 'suspended') void c.resume();
-    const seq: Record<typeof kind, [number, number, number][]> = {
-      // [frequency Hz, start s, duration s]
-      done: [[660, 0, 0.09], [990, 0.08, 0.16]],
+    if (c.state !== 'running') void c.resume().catch(() => undefined);
+    // [frequency Hz, start s, duration s, wave]
+    type Note = [number, number, number, OscillatorType?];
+    const seq: Record<ToneKind, Note[]> = {
+      done: [[660, 0, 0.08, 'triangle'], [990, 0.07, 0.1, 'triangle'], [1320, 0.15, 0.16, 'triangle']],
       approach: [[880, 0, 0.12]],
       alert: [[740, 0, 0.12], [520, 0.14, 0.2]],
       undo: [[520, 0, 0.08], [390, 0.08, 0.12]],
-      start: [[392, 0, 0.12], [523, 0.12, 0.12], [784, 0.24, 0.3]],
-      complete: [[523, 0, 0.14], [659, 0.14, 0.14], [784, 0.28, 0.14], [1047, 0.42, 0.5]],
+      start: [[392, 0, 0.12, 'square'], [523, 0.12, 0.12, 'square'], [784, 0.24, 0.3, 'square']],
+      complete: [[523, 0, 0.14, 'square'], [659, 0.14, 0.14, 'square'], [784, 0.28, 0.14, 'square'], [1047, 0.42, 0.5, 'square']],
+      combo: [[784, 0, 0.06, 'square'], [988, 0.06, 0.06, 'square'], [1319, 0.12, 0.12, 'square']],
+      levelup: [[523, 0, 0.1, 'square'], [659, 0.1, 0.1, 'square'], [784, 0.2, 0.1, 'square'], [1047, 0.3, 0.1, 'square'], [1319, 0.4, 0.35, 'triangle']],
+      achievement: [[1047, 0, 0.08, 'triangle'], [1568, 0.08, 0.08, 'triangle'], [2093, 0.16, 0.3, 'triangle']],
+      coin: [[988, 0, 0.06, 'square'], [1319, 0.06, 0.18, 'square']],
     };
     const t0 = c.currentTime + 0.01;
-    for (const [f, s, d] of seq[kind]) {
+    for (const [f, s, d, wave] of seq[kind]) {
       const o = c.createOscillator();
       const g = c.createGain();
-      o.type = 'sine';
+      o.type = wave ?? 'sine';
       o.frequency.value = f;
+      // Square waves are much louder per unit gain: keep them polite.
+      const peak = wave === 'square' ? 0.08 : 0.22;
       g.gain.setValueAtTime(0.0001, t0 + s);
-      g.gain.exponentialRampToValueAtTime(0.22, t0 + s + 0.015);
+      g.gain.exponentialRampToValueAtTime(peak, t0 + s + 0.012);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + s + d);
       o.connect(g).connect(c.destination);
       o.start(t0 + s);
@@ -144,19 +184,62 @@ export class Feedback {
     }
   }
 
-  /** Speak; a higher priority interrupts a lower one. */
+  /**
+   * Speak. A higher or equal priority replaces what is playing; a lower one
+   * is dropped (it would be stale by the time the current one finished).
+   *
+   * WebKit drops an utterance spoken in the same tick as cancel(), and may
+   * never fire onend for a cancelled one, so: a short gap after cancel, and a
+   * watchdog that frees the channel if onend never comes.
+   */
   say(text: string, priority = 1): void {
     if (!this.voiceOn || !('speechSynthesis' in window) || !text) return;
     const s = window.speechSynthesis;
-    if (s.speaking && priority > this.speakingPriority) s.cancel();
-    else if (s.speaking && priority < this.speakingPriority) return;
+    const busy = (s.speaking || s.pending) && this.current !== null;
+    if (busy && priority < this.speakingPriority) return;
+    if (this.speakTimer !== null) window.clearTimeout(this.speakTimer);
+    let gap = 0;
+    if (busy || s.speaking || s.pending) {
+      s.cancel();
+      gap = 140;
+    }
+    this.speakingPriority = priority;
+    this.speakTimer = window.setTimeout(() => {
+      this.speakTimer = null;
+      this.speakNow(text, priority, true);
+    }, gap);
+  }
+
+  private speakNow(text: string, priority: number, allowRetry: boolean): void {
+    const s = window.speechSynthesis;
+    if (s.paused) s.resume();
     const u = new SpeechSynthesisUtterance(text);
-    if (this.voice) u.voice = this.voice;
-    u.lang = this.voice?.lang ?? 'en-CA';
+    if (this.voice && !this.voiceFailed) u.voice = this.voice;
+    u.lang = (!this.voiceFailed && this.voice?.lang) || 'en-CA';
     u.rate = 1.04;
     u.pitch = 1;
-    this.speakingPriority = priority;
-    u.onend = () => (this.speakingPriority = 0);
+    u.volume = 1;
+    const finish = () => {
+      if (this.current !== u) return;
+      this.current = null;
+      this.speakingPriority = 0;
+      if (this.stuckTimer !== null) window.clearTimeout(this.stuckTimer);
+      this.stuckTimer = null;
+    };
+    u.onend = finish;
+    u.onerror = (e) => {
+      const err = (e as SpeechSynthesisErrorEvent).error;
+      finish();
+      // A listed voice that is not actually installed fails here: fall back
+      // to the system default once rather than going silent all night.
+      if (allowRetry && err !== 'interrupted' && err !== 'canceled') {
+        this.voiceFailed = true;
+        this.speakNow(text, priority, false);
+      }
+    };
+    this.current = u;
+    if (this.stuckTimer !== null) window.clearTimeout(this.stuckTimer);
+    this.stuckTimer = window.setTimeout(finish, 4000 + text.length * 110);
     s.speak(u);
   }
 }

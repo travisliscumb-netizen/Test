@@ -42,6 +42,24 @@ It is a separate app from the existing deployments, which are untouched.
   Ted's order with a street-block plan), NIGHT (live stats, end shift),
   SYSTEM (integrity, voice/sound, red night vision, dimmer, backup). Map buttons there: IMAGERY (City 2023 aerial photos) and RADAR (Environment Canada snow radar) light up green when on, with a status line; ROUTE frames all stops; ME centres on you.
 
+## Game layer (1.1)
+
+Every DONE pays XP (×1.5 / ×2 / ×3 when driveways come within 6 minutes of
+each other), levels, 14 badges, a live feed of what is happening (City
+trucks, radar, GPS, your combos), confetti, and snowfall whose density
+follows the real radar. It is computed purely from the shift's event log, so
+it survives reloads and UNDO takes the points back. It never changes what is
+done or in what order. SYSTEM › Effects: FULL / CALM (small bursts, no
+snowfall, less battery) / OFF.
+
+## GPS behaviour (1.1)
+
+GPS starts on the briefing if location is already allowed, restarts by itself
+when the app is reopened mid-shift or comes back to the foreground, and is
+restarted after 20 s of silence. A fix older than 35 s is shown as stale
+(dimmed arrow, "GPS 40s old") and never used for distances or arrival alerts.
+Dragging the map while working pauses following; RECENTER resumes it.
+
 ## What the City data can and cannot tell you
 
 The City's feed records the last time each street was **plowed or salted —
@@ -83,10 +101,15 @@ list); a row it cannot read with certainty stops the build with the reason.
 ```
 npm ci
 npm run dev                      # http://127.0.0.1:5180
-npm test                         # 52 unit tests (Node, no browser)
+npm test                         # 63 unit tests (Node, no browser)
 npm run build && npx vite preview --port 5181 &
 ROUTE_PIN=<pin> node tests/e2e/run.mjs   # 20 browser tests on 4 iPhone sizes (needs private/route.key)
 node --experimental-strip-types tools/simulate.mjs 10 1 consistent   # synthetic full-shift simulation
+
+# Without the private key: a synthetic 40-stop route on real Barrie streets
+node --experimental-strip-types tools/make-fixture.mjs   # writes .fixture/ (git-ignored)
+npm run build && node tools/serve-fixture.mjs 5182 &
+node tests/e2e/fixture.mjs                               # 17 browser tests: GPS, game, UI, 4 iPhone layouts
 ```
 
 ## Documents

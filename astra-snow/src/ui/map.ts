@@ -16,17 +16,22 @@ import type { StopStatus } from '../data/events.ts';
 
 const ORTHO = 'https://gisapps.barrie.ca/image/rest/services/Public/Barrie_Ortho_2023_10cm_Cache_WebMercator/MapServer/tile/{z}/{y}/{x}';
 
+// Arcade-night palette. Customer notes stay yellow, City activity orange
+// (the colour of the real trucks), done is lime, the route ahead cyan→pink.
 export const COLORS = {
-  void: '#04070c',
-  road: '#16263a',
-  roadHi: '#22384f',
-  casing: '#08111c',
-  label: '#7f95ad',
-  ice: '#7fe9ff',
-  done: '#6cffb4',
-  note: '#ffb84d',
-  blocked: '#ff5c7a',
-  city: '#b79cff',
+  void: '#0d0726',
+  road: '#2c2470',
+  roadSec: '#3a2f8f',
+  roadHi: '#4b3db0',
+  casing: '#160f40',
+  label: '#c9c1ff',
+  ice: '#22e4ff',
+  pink: '#ff3dc8',
+  done: '#7dff4d',
+  note: '#ffd23f',
+  blocked: '#ff4d6d',
+  city: '#ff8a1f',
+  pendingFill: '#1b1150',
 };
 
 type FC = GeoJSON.FeatureCollection;
@@ -36,7 +41,9 @@ export interface MapApi {
   ready: Promise<void>;
   setStops(stops: Stop[], status: Map<number, StopStatus>, next: number | null, order: number[]): void;
   setSpine(coords: LngLat[]): void;
-  setTractor(pos: LngLat | null, heading: number | null, accuracy: number | null): void;
+  setTractor(pos: LngLat | null, heading: number | null, accuracy: number | null, stale?: boolean): void;
+  setTrail(coords: LngLat[]): void;
+  setBeacon(pos: LngLat | null, label: string): void;
   setServiceAges(serviced: Map<number, number>, opStart: number | null, now: number): void;
   setVehicles(trails: { vehicle: string; coords: LngLat[]; last: number }[], now: number): void;
   setImagery(on: boolean): void;
@@ -121,7 +128,7 @@ export function createMap(container: HTMLElement, roads: RoadsDoc, stops: Stop[]
         source: 'roads',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': ['match', ['get', 'cls'], 'P', COLORS.roadHi, 'S', '#1c3047', COLORS.road],
+          'line-color': ['match', ['get', 'cls'], 'P', COLORS.roadHi, 'S', COLORS.roadSec, COLORS.road],
           'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 12, 1, 16, 10, 19, 40, 21, 104],
         },
       });
@@ -161,7 +168,7 @@ export function createMap(container: HTMLElement, roads: RoadsDoc, stops: Stop[]
       });
 
       map.addSource('parcels', { type: 'geojson', data: parcelsFC });
-      map.addLayer({ id: 'parcel', type: 'line', source: 'parcels', minzoom: 15.5, paint: { 'line-color': '#2b4560', 'line-width': 1, 'line-dasharray': [2, 2], 'line-opacity': 0.8 } });
+      map.addLayer({ id: 'parcel', type: 'line', source: 'parcels', minzoom: 15.5, paint: { 'line-color': '#5a4bb8', 'line-width': 1, 'line-dasharray': [2, 2], 'line-opacity': 0.7 } });
 
       map.addSource('driveways', { type: 'geojson', data: drivewaysFC() });
       map.addLayer({
@@ -170,8 +177,8 @@ export function createMap(container: HTMLElement, roads: RoadsDoc, stops: Stop[]
         source: 'driveways',
         minzoom: 15,
         paint: {
-          'fill-color': ['match', ['get', 'st'], 'next', COLORS.ice, 'done', COLORS.done, 'deferred', COLORS.note, 'blocked', COLORS.blocked, '#2d5b78'],
-          'fill-opacity': ['match', ['get', 'st'], 'next', 0.55, 'done', 0.28, 0.32],
+          'fill-color': ['match', ['get', 'st'], 'next', COLORS.ice, 'done', COLORS.done, 'deferred', COLORS.note, 'blocked', COLORS.blocked, '#4a3cb0'],
+          'fill-opacity': ['match', ['get', 'st'], 'next', 0.6, 'done', 0.38, 0.4],
         },
       });
       map.addLayer({
@@ -179,7 +186,7 @@ export function createMap(container: HTMLElement, roads: RoadsDoc, stops: Stop[]
         type: 'line',
         source: 'driveways',
         minzoom: 15,
-        paint: { 'line-color': ['match', ['get', 'st'], 'next', COLORS.ice, 'done', COLORS.done, '#3d7fa3'], 'line-width': ['match', ['get', 'st'], 'next', 2, 1] },
+        paint: { 'line-color': ['match', ['get', 'st'], 'next', COLORS.ice, 'done', COLORS.done, '#7d6cff'], 'line-width': ['match', ['get', 'st'], 'next', 2.5, 1] },
       });
 
       // The radar is a 1 km product: a few z9 tiles cover the whole city and
@@ -188,21 +195,42 @@ export function createMap(container: HTMLElement, roads: RoadsDoc, stops: Stop[]
       map.addSource('radar', { type: 'raster', tiles: [radarTileUrl()], tileSize: 256, maxzoom: 9, attribution: 'Radar © ECCC' });
       map.addLayer({ id: 'radar', type: 'raster', source: 'radar', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.7, 'raster-fade-duration': 0, 'raster-resampling': 'nearest' } });
 
+      // The tractor's own path tonight: a glowing trail, newest end brightest.
+      map.addSource('trail', { type: 'geojson', data: empty(), lineMetrics: true });
+      map.addLayer({
+        id: 'trail',
+        type: 'line',
+        source: 'trail',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-width': ['interpolate', ['linear'], ['zoom'], 13, 2, 18, 7],
+          'line-blur': 1,
+          'line-gradient': ['interpolate', ['linear'], ['line-progress'], 0, 'rgba(255,61,200,0)', 0.6, 'rgba(255,61,200,0.45)', 1, 'rgba(255,225,77,0.95)'],
+        },
+      });
+
       map.addSource('vehicles', { type: 'geojson', data: empty() });
+      map.addLayer({
+        id: 'vehicle-halo',
+        type: 'circle',
+        source: 'vehicles',
+        filter: ['==', ['geometry-type'], 'Point'],
+        paint: { 'circle-radius': 18, 'circle-color': COLORS.city, 'circle-blur': 1, 'circle-opacity': ['interpolate', ['linear'], ['get', 'age'], 0, 0.55, 60, 0] },
+      });
       map.addLayer({
         id: 'vehicle-trail',
         type: 'line',
         source: 'vehicles',
         filter: ['==', ['geometry-type'], 'LineString'],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': COLORS.city, 'line-width': 2.5, 'line-opacity': ['interpolate', ['linear'], ['get', 'age'], 0, 0.9, 60, 0.15] },
+        paint: { 'line-color': COLORS.city, 'line-width': 3, 'line-dasharray': [1, 1.2], 'line-opacity': ['interpolate', ['linear'], ['get', 'age'], 0, 0.95, 60, 0.15] },
       });
       map.addLayer({
         id: 'vehicle',
         type: 'circle',
         source: 'vehicles',
         filter: ['==', ['geometry-type'], 'Point'],
-        paint: { 'circle-radius': 7, 'circle-color': COLORS.city, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1.5, 'circle-opacity': ['interpolate', ['linear'], ['get', 'age'], 0, 1, 60, 0.35] },
+        paint: { 'circle-radius': 8, 'circle-color': COLORS.city, 'circle-stroke-color': '#fff3e0', 'circle-stroke-width': 2, 'circle-opacity': ['interpolate', ['linear'], ['get', 'age'], 0, 1, 60, 0.35] },
       });
 
       map.addSource('spine', { type: 'geojson', data: empty(), lineMetrics: true });
@@ -211,7 +239,7 @@ export function createMap(container: HTMLElement, roads: RoadsDoc, stops: Stop[]
         type: 'line',
         source: 'spine',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': COLORS.ice, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 4, 18, 16], 'line-blur': 8, 'line-opacity': 0.35 },
+        paint: { 'line-color': COLORS.pink, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 6, 18, 22], 'line-blur': 9, 'line-opacity': 0.4 },
       });
       map.addLayer({
         id: 'spine',
@@ -219,8 +247,8 @@ export function createMap(container: HTMLElement, roads: RoadsDoc, stops: Stop[]
         source: 'spine',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-width': ['interpolate', ['linear'], ['zoom'], 13, 2, 18, 5],
-          'line-gradient': ['interpolate', ['linear'], ['line-progress'], 0, 'rgba(127,233,255,1)', 0.35, 'rgba(127,233,255,0.75)', 1, 'rgba(127,233,255,0.08)'],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 13, 3, 18, 7],
+          'line-gradient': ['interpolate', ['linear'], ['line-progress'], 0, 'rgba(34,228,255,1)', 0.4, 'rgba(255,61,200,0.9)', 1, 'rgba(255,61,200,0.12)'],
         },
       });
 
@@ -231,10 +259,10 @@ export function createMap(container: HTMLElement, roads: RoadsDoc, stops: Stop[]
         source: 'stops',
         paint: {
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, ['match', ['get', 'st'], 'next', 6, 3], 18, ['match', ['get', 'st'], 'next', 13, 9]],
-          'circle-color': ['match', ['get', 'st'], 'next', COLORS.ice, 'done', COLORS.done, 'deferred', COLORS.note, 'blocked', COLORS.blocked, COLORS.void],
-          'circle-stroke-color': ['match', ['get', 'st'], 'done', COLORS.done, 'deferred', COLORS.note, 'blocked', COLORS.blocked, COLORS.ice],
-          'circle-stroke-width': ['match', ['get', 'st'], 'next', 3, 1.5],
-          'circle-opacity': ['match', ['get', 'st'], 'done', 0.55, 1],
+          'circle-color': ['match', ['get', 'st'], 'next', COLORS.ice, 'done', COLORS.done, 'deferred', COLORS.note, 'blocked', COLORS.blocked, COLORS.pendingFill],
+          'circle-stroke-color': ['match', ['get', 'st'], 'done', '#eaffd9', 'deferred', COLORS.note, 'blocked', COLORS.blocked, 'next', '#ffffff', COLORS.ice],
+          'circle-stroke-width': ['match', ['get', 'st'], 'next', 3, 2],
+          'circle-opacity': ['match', ['get', 'st'], 'done', 0.8, 1],
         },
       });
       map.addLayer({
@@ -251,7 +279,7 @@ export function createMap(container: HTMLElement, roads: RoadsDoc, stops: Stop[]
           'symbol-sort-key': ['get', 'rank'],
         },
         paint: {
-          'text-color': ['match', ['get', 'st'], 'next', COLORS.ice, 'done', COLORS.done, 'deferred', COLORS.note, 'blocked', COLORS.blocked, '#cfe6ff'],
+          'text-color': ['match', ['get', 'st'], 'next', COLORS.ice, 'done', COLORS.done, 'deferred', COLORS.note, 'blocked', COLORS.blocked, '#e7e2ff'],
           'text-halo-color': COLORS.void,
           'text-halo-width': 2,
         },
@@ -264,10 +292,10 @@ export function createMap(container: HTMLElement, roads: RoadsDoc, stops: Stop[]
         source: 'tractor',
         paint: {
           'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 10, ['/', ['get', 'accPx10'], 1], 22, ['*', ['get', 'accPx10'], 4096]],
-          'circle-color': COLORS.ice,
-          'circle-opacity': 0.08,
-          'circle-stroke-color': COLORS.ice,
-          'circle-stroke-opacity': 0.25,
+          'circle-color': '#ffe14d',
+          'circle-opacity': 0.1,
+          'circle-stroke-color': '#ffe14d',
+          'circle-stroke-opacity': 0.35,
           'circle-stroke-width': 1,
           'circle-pitch-alignment': 'map',
         },
@@ -279,9 +307,17 @@ export function createMap(container: HTMLElement, roads: RoadsDoc, stops: Stop[]
   // Tractor: a DOM marker so its chevron can rotate smoothly with CSS.
   const tractorEl = document.createElement('div');
   tractorEl.className = 'tractor';
-  tractorEl.innerHTML = `<svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><defs><radialGradient id="tg" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#7fe9ff" stop-opacity=".55"/><stop offset="1" stop-color="#7fe9ff" stop-opacity="0"/></radialGradient></defs><circle cx="24" cy="24" r="23" fill="url(#tg)"/><path d="M24 7 L35 37 L24 31 L13 37 Z" fill="#e8f4ff" stroke="#04070c" stroke-width="2" stroke-linejoin="round"/></svg>`;
+  tractorEl.innerHTML = `<svg viewBox="0 0 56 56" width="52" height="52" aria-hidden="true"><defs><radialGradient id="tg" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffe14d" stop-opacity=".7"/><stop offset="1" stop-color="#ff3dc8" stop-opacity="0"/></radialGradient><linearGradient id="tb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6b0"/><stop offset="1" stop-color="#ffb020"/></linearGradient></defs><circle cx="28" cy="28" r="27" fill="url(#tg)"/><path d="M28 6 L41 42 L28 35 L15 42 Z" fill="url(#tb)" stroke="#1a0b3d" stroke-width="2.5" stroke-linejoin="round"/></svg>`;
   const tractor = new maplibregl.Marker({ element: tractorEl, rotationAlignment: 'map', pitchAlignment: 'map' });
   let tractorOn = false;
+
+  // Next-driveway beacon: a DOM marker so its rings can pulse in CSS (no
+  // per-frame map repaints for an animation).
+  const beaconEl = document.createElement('div');
+  beaconEl.className = 'beacon';
+  beaconEl.innerHTML = '<i></i><i></i><b></b><span></span>';
+  const beacon = new maplibregl.Marker({ element: beaconEl, anchor: 'center' });
+  let beaconOn = false;
 
   const api: MapApi = {
     map,
@@ -308,7 +344,28 @@ export function createMap(container: HTMLElement, roads: RoadsDoc, stops: Stop[]
         );
       });
     },
-    setTractor(pos, heading, accuracy) {
+    setTrail(coords) {
+      void ready.then(() => {
+        (map.getSource('trail') as GeoJSONSource).setData(
+          coords.length >= 2 ? { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: coords } }] } : empty(),
+        );
+      });
+    },
+    setBeacon(pos, label) {
+      if (!pos) {
+        if (beaconOn) beacon.remove();
+        beaconOn = false;
+        return;
+      }
+      beacon.setLngLat(pos);
+      const span = beaconEl.querySelector('span')!;
+      if (span.textContent !== label) span.textContent = label;
+      if (!beaconOn) {
+        beacon.addTo(map);
+        beaconOn = true;
+      }
+    },
+    setTractor(pos, heading, accuracy, stale = false) {
       if (!pos) {
         if (tractorOn) tractor.remove();
         tractorOn = false;
@@ -317,6 +374,7 @@ export function createMap(container: HTMLElement, roads: RoadsDoc, stops: Stop[]
       tractor.setLngLat(pos);
       tractor.setRotation(heading ?? 0);
       tractorEl.classList.toggle('no-heading', heading === null);
+      tractorEl.classList.toggle('stale', stale);
       if (!tractorOn) {
         tractor.addTo(map);
         tractorOn = true;

@@ -15,6 +15,7 @@ import { segmentIntel, currentOperation, segmentOperations, plowingOps, windrowR
 import { radarAt, stationNow, type RadarSample, type StationObs } from '../intel/weather.ts';
 import { priorServiceMin, deriveSamples, learnedServiceMin, paceFactor, forecast, DEFAULT_ETA, MEAN_FACTOR, type Forecast } from '../routing/eta.ts';
 import { evaluate, optimizeBlocks, blocksOf, type Schedule } from '../routing/optimize.ts';
+import { computeGame, achievement, type GameState } from '../game/game.ts';
 
 export type Screen = 'boot' | 'unlock' | 'preflight' | 'drive' | 'park' | 'debrief' | 'fatal';
 
@@ -41,10 +42,37 @@ export interface PlanResult {
 
 type Listener = () => void;
 
+export type FeedKind = 'gps' | 'city' | 'radar' | 'game' | 'work' | 'system';
+export type FeedTone = 'ok' | 'warn' | 'bad' | 'info' | 'game';
+export interface FeedItem {
+  id: number;
+  t: number;
+  kind: FeedKind;
+  text: string;
+  tone: FeedTone;
+}
+
+/** One-shot visual effects for the view to play (never state). */
+export type FxEvent =
+  | { kind: 'done'; seq: number; xp: number; combo: number; mult: number; bonuses: string[] }
+  | { kind: 'level'; level: number }
+  | { kind: 'achievement'; id: string }
+  | { kind: 'combo'; combo: number }
+  | { kind: 'complete' };
+
 const SEALED_URL = '/data/route.sealed.json';
 const ROADS_URL = '/data/roads.json';
 const KEY_KV = 'route-key';
 export const DONE_DEBOUNCE_MS = 700;
+/**
+ * A fix older than this is not the tractor's position any more. Generous on
+ * purpose: a phone sitting still in a driveway may report less often, and the
+ * watchdog below restarts the watch (which forces a fresh fix) well before
+ * this, so "stale" only shows when GPS is really gone.
+ */
+export const GPS_STALE_MS = 35_000;
+/** No fix for this long while a watch is running: restart the watch. */
+export const GPS_RESTART_MS = 20_000;
 
 export class App {
   screen: Screen = 'boot';
@@ -77,6 +105,8 @@ export class App {
   private watchId: number | null = null;
   odometer = 0;
   private lastOdo: LngLat | null = null;
+  /** The tractor's path this shift (thinned), for the map trail. */
+  trail: LngLat[] = [];
 
   copilot = new Copilot();
   private zones = new Map<number, LngLat[][]>();
@@ -102,10 +132,16 @@ export class App {
   planBusy = false;
 
   dim = 1;
+  effects: 'full' | 'calm' | 'off' = 'full';
   nightVision = false;
   imagery = false;
   radarLayer = false;
   wakeLock: WakeLockSentinel | null = null;
+
+  game!: GameState;
+  feed: FeedItem[] = [];
+  private feedSeq = 0;
+  private fxListeners = new Set<(e: FxEvent) => void>();
 
   private listeners = new Set<Listener>();
   private timers: number[] = [];
@@ -120,6 +156,38 @@ export class App {
     for (const fn of this.listeners) fn();
   }
 
+  onFx(fn: (e: FxEvent) => void): () => void {
+    this.fxListeners.add(fn);
+    return () => this.fxListeners.delete(fn);
+  }
+  private fx(e: FxEvent): void {
+    for (const fn of this.fxListeners) fn(e);
+  }
+
+  /** Add a line to the live feed (newest first, last 60 kept). */
+  log(kind: FeedKind, text: string, tone: FeedTone = 'info'): void {
+    this.feed.unshift({ id: ++this.feedSeq, t: Date.now(), kind, text, tone });
+    if (this.feed.length > 60) this.feed.length = 60;
+  }
+
+  private recomputeGame(celebrate: boolean): void {
+    const prev = this.game;
+    this.game = computeGame(this.state, Date.now(), { radar: this.radarLog });
+    if (!celebrate || !prev) return;
+    if (this.game.level > prev.level) {
+      this.fx({ kind: 'level', level: this.game.level });
+      this.log('game', `LEVEL UP — level ${this.game.level}`, 'game');
+      this.fb.tone('levelup');
+    }
+    for (const [id] of this.game.unlocked) {
+      if (prev.unlocked.has(id)) continue;
+      const a = achievement(id);
+      this.fx({ kind: 'achievement', id });
+      this.log('game', `${a.icon} Achievement: ${a.title} — ${a.detail}`, 'game');
+      setTimeout(() => this.fb.tone('achievement'), 420);
+    }
+  }
+
   stop(seq: number): Stop {
     const s = this.stops.get(seq);
     if (!s) throw new Error(`no stop ${seq}`);
@@ -128,12 +196,15 @@ export class App {
 
   // ----------------------------------------------------------------- boot
   async boot(): Promise<void> {
+    this.armOnFirstGesture();
+    void this.watchPermission();
     try {
       this.store = await openStore();
       this.persisted = await requestPersistence();
-      const prefs = await this.store.getKV<{ dim?: number; nv?: boolean; voice?: boolean; sound?: boolean; imagery?: boolean }>('prefs');
+      const prefs = await this.store.getKV<{ dim?: number; nv?: boolean; voice?: boolean; sound?: boolean; imagery?: boolean; effects?: 'full' | 'calm' | 'off' }>('prefs');
       if (prefs) {
         this.dim = prefs.dim ?? 1;
+        this.effects = prefs.effects ?? 'full';
         this.nightVision = !!prefs.nv;
         this.fb.voiceOn = prefs.voice ?? true;
         this.fb.soundOn = prefs.sound ?? true;
@@ -237,7 +308,19 @@ export class App {
     }
     await this.loadShift();
     this.startTimers();
-    this.go(this.shiftId && !this.state.endedAt ? 'drive' : 'preflight');
+    if (this.shiftActive) {
+      // Reopened mid-shift (iOS reloads home-screen apps freely): straight
+      // back to work, with GPS and the screen lock restored — not only after
+      // a tap on a preflight button that this path never shows.
+      this.go('drive');
+      this.startGps();
+      void this.requestWake();
+      this.log('system', `Shift resumed · ${this.state.doneCount}/${this.original.length} done`, 'info');
+    } else {
+      this.go('preflight');
+      // Already allowed: start finding satellites while the operator reads the briefing.
+      if (this.gpsPermission === 'granted') this.startGps();
+    }
   }
 
   /** The dispatcher's list must arrive whole and unaltered. */
@@ -289,8 +372,24 @@ export class App {
     this.shiftId = current ?? null;
     this.events = current ? await this.store.events(current) : [];
     this.state = reduce(this.original, this.events);
+    this.recomputeGame(false);
     this.odometer = (await this.store.getKV<number>('odometer')) ?? 0;
+    this.trail = current ? ((await this.store.getKV<LngLat[]>('trail')) ?? []) : [];
     this.syncChip();
+  }
+
+  /**
+   * Sound, speech and the screen wake lock need a user gesture on iOS. The
+   * first touch anywhere arms them, so a reopened app is not silent until
+   * someone happens to press a particular button.
+   */
+  private armOnFirstGesture(): void {
+    const arm = () => {
+      this.fb.unlock();
+      this.fb.wake();
+      if (this.shiftActive && !this.wakeLock) void this.requestWake();
+    };
+    for (const type of ['pointerup', 'touchend', 'click', 'keydown'] as const) document.addEventListener(type, arm, { capture: true, passive: true });
   }
 
   go(s: Screen): void {
@@ -310,7 +409,7 @@ export class App {
     const now = Date.now();
     const e = { ...input, id: eventId(now), t: now, shift: this.shiftId } as ShiftEvent;
     this.events.push(e);
-    this.apply();
+    this.apply(e.type === 'done' || e.type === 'street');
     try {
       await this.store.addEvent(e);
       if (this.saveError) {
@@ -328,8 +427,9 @@ export class App {
     }
   }
 
-  private apply(): void {
+  private apply(celebrate = false): void {
     this.state = reduce(this.original, this.events);
+    this.recomputeGame(celebrate);
     this.plan = this.plan && Date.now() - this.plan.computedAt < 60_000 ? this.plan : null;
     this.syncChip();
     this.refreshCopilot();
@@ -343,9 +443,12 @@ export class App {
     this.events = [];
     await this.store.setKV('shift', id);
     this.odometer = 0;
+    this.trail = [];
     await this.store.setKV('odometer', 0);
+    await this.store.setKV('trail', []);
     await this.commit({ type: 'shift-start', route: this.route.id, routeSha: this.routeSha });
     this.fb.tone('start');
+    this.log('system', `Shift started · ${this.original.length} driveways · good luck out there`, 'ok');
     this.fb.say(`Shift started. ${this.original.length} driveways. First, ${speakable(this.stop(nextStop(this.state)!).address)}.`, 2);
     this.startGps();
     await this.requestWake();
@@ -362,6 +465,8 @@ export class App {
   async endShift(): Promise<void> {
     await this.commit({ type: 'shift-end' });
     await this.store.delKV('shift');
+    this.stopGps();
+    if (this.wakeLock) void this.wakeLock.release().catch(() => undefined);
     this.go('debrief');
   }
 
@@ -369,6 +474,8 @@ export class App {
     this.shiftId = null;
     this.events = [];
     this.state = reduce(this.original, []);
+    this.recomputeGame(false);
+    this.feed = [];
     await this.loadHistory();
     this.go('preflight');
   }
@@ -392,11 +499,20 @@ export class App {
       stop: seq,
       street: this.streetChip,
       roadId,
-      pos: this.track?.position ?? null,
-      acc: this.track ? Math.round(this.track.accuracy) : null,
+      pos: this.liveTrack?.position ?? null,
+      acc: this.liveTrack ? Math.round(this.liveTrack.accuracy) : null,
     });
     this.fb.tone('done');
     this.lastUndo = { id: this.events[this.events.length - 1].id, label: `#${seq} ${s.address} done`, until: Date.now() + 7000 };
+    const g = this.game.last;
+    if (g && g.seq === seq) {
+      this.fx({ kind: 'done', seq, xp: g.xp, combo: g.combo, mult: g.mult, bonuses: g.bonuses });
+      this.log('work', `#${seq} ${s.address} cleared · +${g.xp} XP${g.combo > 1 ? ` · combo ×${g.combo}` : ''}`, 'ok');
+      if (g.combo >= 3 && g.combo % 5 === 0) {
+        this.fx({ kind: 'combo', combo: g.combo });
+        setTimeout(() => this.fb.tone('combo'), 260);
+      }
+    }
     const e = await pending;
     if (!e) {
       this.lastUndo = null;
@@ -404,6 +520,8 @@ export class App {
     }
     const nxt = nextStop(this.state);
     if (nxt === null) {
+      this.fx({ kind: 'complete' });
+      this.log('game', '🏆 ROUTE COMPLETE — every driveway done', 'game');
       this.fb.tone('complete');
       this.fb.say('Last driveway done. Route complete.', 3);
     } else {
@@ -421,6 +539,7 @@ export class App {
     this.fb.haptic('warn');
     await this.commit({ type: 'undo', target });
     this.fb.tone('undo');
+    this.log('work', 'Undone', 'warn');
     this.lastUndo = null;
     this.flash('Undone', 'warn');
   }
@@ -429,12 +548,14 @@ export class App {
     this.fb.haptic();
     await this.commit({ type: 'defer', stop: seq });
     this.flash(`#${seq} moved to the return list`, 'warn');
+    this.log('work', `#${seq} ${this.stop(seq).address} → return list`, 'warn');
   }
 
   async blocked(seq: number, reason: BlockReason): Promise<void> {
     this.fb.haptic('warn');
     await this.commit({ type: 'blocked', stop: seq, reason });
     this.flash(`#${seq} blocked — on the return list`, 'bad');
+    this.log('work', `#${seq} ${this.stop(seq).address} blocked (${reason === 'vehicle' ? 'car in driveway' : reason})`, 'bad');
   }
 
   async focus(seq: number | null): Promise<void> {
@@ -452,7 +573,7 @@ export class App {
     this.streetChip = state;
     const seq = nextStop(this.state);
     const roadId = seq !== null ? this.stop(seq).approachRoadId : null;
-    if (state && roadId !== null) await this.commit({ type: 'street', roadId, state, pos: this.track?.position ?? null });
+    if (state && roadId !== null) await this.commit({ type: 'street', roadId, state, pos: this.liveTrack?.position ?? null });
     else this.emit();
   }
 
@@ -477,7 +598,7 @@ export class App {
   }
 
   async savePrefs(): Promise<void> {
-    await this.store.setKV('prefs', { dim: this.dim, nv: this.nightVision, voice: this.fb.voiceOn, sound: this.fb.soundOn, imagery: this.imagery });
+    await this.store.setKV('prefs', { dim: this.dim, nv: this.nightVision, voice: this.fb.voiceOn, sound: this.fb.soundOn, imagery: this.imagery, effects: this.effects });
     this.emit();
   }
 
@@ -493,29 +614,128 @@ export class App {
   }
 
   // ------------------------------------------------------------------ GPS
+  //
+  // iOS facts this is written around: geolocation stops while the app is in
+  // the background or the screen is locked; a home-screen app is often
+  // reloaded from scratch when reopened; and after returning to the
+  // foreground an existing watch sometimes never delivers again. So the watch
+  // is (re)started whenever a shift is active and the app is visible, it is
+  // restarted when it goes quiet, and a fix older than GPS_STALE_MS is never
+  // presented or used as the tractor's current position.
+
+  /** Wall-clock time the last fix arrived (not the fix's own timestamp). */
+  lastFixAt = 0;
+  private gpsStartedAt = 0;
+
+  get gpsWanted(): boolean {
+    return this.gpsPermission !== 'denied' && (this.screen === 'drive' || this.screen === 'park' || this.screen === 'preflight') && (this.watchId !== null || this.shiftActive);
+  }
+
+  get shiftActive(): boolean {
+    return !!this.shiftId && !!this.state && !this.state.endedAt;
+  }
+
+  /** The track, only while it is current. */
+  get liveTrack(): Track | null {
+    return this.track && Date.now() - this.lastFixAt <= GPS_STALE_MS ? this.track : null;
+  }
+
+  gpsStatus(now = Date.now()): 'off' | 'denied' | 'searching' | 'stale' | 'weak' | 'ok' {
+    if (this.gpsPermission === 'denied') return 'denied';
+    if (this.watchId === null) return 'off';
+    if (!this.track) return 'searching';
+    if (now - this.lastFixAt > GPS_STALE_MS) return 'stale';
+    return this.view.gpsUsable ? 'ok' : 'weak';
+  }
+
   startGps(): void {
-    if (this.watchId !== null || !('geolocation' in navigator)) {
-      if (!('geolocation' in navigator)) this.gpsError = 'This browser has no GPS access';
+    if (!('geolocation' in navigator)) {
+      this.gpsError = 'This browser has no GPS access';
+      this.emit();
       return;
     }
+    if (this.watchId !== null) return;
+    this.gpsStartedAt = Date.now();
     this.watchId = navigator.geolocation.watchPosition(
       (p) => {
+        const wasDown = !this.liveTrack;
         this.gpsPermission = 'granted';
         this.gpsError = null;
         this.onFix({ lng: p.coords.longitude, lat: p.coords.latitude, accuracy: p.coords.accuracy, t: p.timestamp || Date.now(), speed: p.coords.speed, heading: p.coords.heading });
+        if (wasDown) this.log('gps', `GPS locked · ±${Math.round(p.coords.accuracy)} m`, 'ok');
       },
       (err) => {
         if (err.code === err.PERMISSION_DENIED) {
           this.gpsPermission = 'denied';
-          this.gpsError = 'Location permission denied — proximity features are off. Allow it in Settings › Safari › Location.';
-        } else this.gpsError = err.code === err.TIMEOUT ? 'Waiting for a GPS fix…' : 'GPS unavailable';
+          this.gpsError = 'Location is off for this app — allow it in Settings › Privacy & Security › Location Services › Safari Websites (While Using).';
+          this.stopGps();
+        } else this.gpsError = err.code === err.TIMEOUT ? 'Waiting for a GPS fix…' : 'GPS unavailable — retrying';
         this.emit();
       },
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 25_000 },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 20_000 },
     );
+    this.emit();
+  }
+
+  stopGps(): void {
+    if (this.watchId !== null) navigator.geolocation.clearWatch(this.watchId);
+    this.watchId = null;
+  }
+
+  /** Drop the current watch and start a fresh one. */
+  restartGps(): void {
+    this.stopGps();
+    this.startGps();
+  }
+
+  /** Called every second: keep GPS alive while a shift is running. */
+  private gpsWatchdog(now: number): void {
+    if (document.visibilityState !== 'visible' || this.gpsPermission === 'denied') return;
+    if (this.watchId === null) {
+      if (this.shiftActive && (this.screen === 'drive' || this.screen === 'park')) this.startGps();
+      return;
+    }
+    const quietSince = Math.max(this.lastFixAt, this.gpsStartedAt);
+    if (now - quietSince > GPS_RESTART_MS) {
+      if (this.track && this.lastFixAt) this.log('gps', 'GPS went quiet — restarting it', 'warn');
+      this.restartGps();
+    }
+    // A stale track must stop driving the copilot and the map.
+    if (this.track && now - this.lastFixAt > GPS_STALE_MS && this.view.gpsUsable) this.refreshCopilot();
+  }
+
+  /** Ask the browser for the current permission without prompting. */
+  private async watchPermission(): Promise<void> {
+    try {
+      const st = await navigator.permissions?.query({ name: 'geolocation' as PermissionName });
+      if (!st) return;
+      const apply = () => {
+        if (st.state === 'denied') {
+          this.gpsPermission = 'denied';
+          this.gpsError ??= 'Location is off for this app — allow it in Settings › Privacy & Security › Location Services › Safari Websites (While Using).';
+          this.stopGps();
+        } else {
+          const was = this.gpsPermission;
+          if (st.state === 'granted') {
+            this.gpsPermission = 'granted';
+            if (this.route && this.watchId === null && this.screen !== 'debrief') this.startGps();
+          }
+          else if (was === 'denied') this.gpsPermission = 'unknown';
+          if (was === 'denied') this.gpsError = null;
+        }
+        this.emit();
+      };
+      apply();
+      st.addEventListener?.('change', apply);
+    } catch {
+      /* Permissions API missing (older Safari): learn from the first watch. */
+    }
   }
 
   onFix(fix: { lng: number; lat: number; accuracy: number; t: number; speed?: number | null; heading?: number | null }): void {
+    const prevFixAt = this.lastFixAt;
+    this.lastFixAt = Date.now();
+    if (this.lastFixAt - prevFixAt > GPS_STALE_MS) this.lastOdo = null; // no odometer across a GPS gap
     this.track = this.gps.update(fix);
     if (this.track.accepted && this.track.accuracy <= 25) {
       if (this.lastOdo) {
@@ -525,6 +745,11 @@ export class App {
           this.lastOdo = this.track.position;
         }
       } else this.lastOdo = this.track.position;
+      const tail = this.trail[this.trail.length - 1];
+      if (this.shiftActive && (!tail || dist(tail, this.track.position) >= 6)) {
+        this.trail.push(this.track.position);
+        if (this.trail.length > 2000) this.trail.splice(0, this.trail.length - 2000);
+      }
     }
     this.refreshCopilot();
     this.emit();
@@ -537,7 +762,7 @@ export class App {
     const active = seq !== null ? cs(seq) : null;
     const rv = revisitQueue(this.state).map(cs);
     const nxt = upcoming(this.state, 1)[0];
-    const { view, cues } = this.copilot.update(this.track, active, rv, Date.now(), nxt !== undefined ? cs(nxt) : null);
+    const { view, cues } = this.copilot.update(this.liveTrack, active, rv, Date.now(), nxt !== undefined ? cs(nxt) : null);
     this.view = view;
     for (const c of cues) this.onCue(c);
   }
@@ -548,6 +773,7 @@ export class App {
       case 'approach': {
         const s = this.stop(c.seq);
         this.fb.tone('approach');
+        this.log('work', `Approaching #${s.seq} ${s.address} · ${c.distance} m`, 'info');
         const hz = s.note ? ` ${speakable(s.note)}` : '';
         this.fb.say(`Approaching ${speakable(s.address)}.${hz}`, 1);
         break;
@@ -566,8 +792,10 @@ export class App {
         break;
       case 'gps-poor':
         this.flash(`GPS weak (±${c.accuracy} m) — proximity paused`, 'warn', 5000);
+        this.log('gps', `GPS weak (±${c.accuracy} m) — arrival alerts paused`, 'warn');
         break;
       case 'gps-ok':
+        this.log('gps', 'GPS good again — arrival alerts back on', 'ok');
         break;
     }
   }
@@ -598,21 +826,39 @@ export class App {
     every(6 * 60_000, () => void this.pollRadar());
     every(15 * 60_000, () => void this.pollStation());
     every(1000, () => this.tick());
-    every(60_000, () => void this.store.setKV('odometer', this.odometer));
+    every(60_000, () => {
+      void this.store.setKV('odometer', this.odometer);
+      if (this.shiftActive) void this.store.setKV('trail', this.trail);
+    });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         void this.pollCity();
-        if (this.screen === 'drive' || this.screen === 'park') void this.requestWake();
+        this.fb.wake();
+        if (this.screen === 'drive' || this.screen === 'park') {
+          void this.requestWake();
+          // A watch that survived the background often never fires again.
+          if (this.watchId !== null || this.shiftActive) this.restartGps();
+        }
       }
+    });
+    window.addEventListener('pageshow', (e) => {
+      if ((e as PageTransitionEvent).persisted && this.shiftActive) this.restartGps();
     });
     window.addEventListener('online', () => void this.pollCity());
   }
 
   private tick(): void {
     const now = Date.now();
+    this.gpsWatchdog(now);
     if (this.toast && now > this.toast.until) this.toast = null;
     if (this.lastUndo && now > this.lastUndo.until) this.lastUndo = null;
     if (this.prompt && (now > this.prompt.until || this.state.stops.get(this.prompt.seq)?.status === 'done')) this.prompt = null;
+    // The combo runs out on the clock, not on an event.
+    if (this.state && this.game?.comboEndsAt !== null && this.game && now > this.game.comboEndsAt!) {
+      const c = this.game.combo;
+      this.recomputeGame(false);
+      if (c >= 3) this.log('game', `Combo ×${c} ended`, 'info');
+    }
     this.emit();
   }
 
@@ -632,7 +878,14 @@ export class App {
       if (fresh.length) {
         await this.store.addService(fresh.map((f) => ({ ...f, seenAt: snap.checkedAt })));
         this.city.history.push(...fresh);
+        if (this.prevSnapshot?.size) {
+          const mine = new Set(this.routeSegments());
+          const names = [...new Set(fresh.filter((f) => mine.has(f.seg)).map((f) => this.segById.get(f.seg)?.name).filter(Boolean))];
+          if (names.length) this.log('city', `City truck hit YOUR street${names.length > 1 ? 's' : ''}: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` +${names.length - 3}` : ''}`, 'warn');
+          else this.log('city', `City serviced ${fresh.length} street segment${fresh.length === 1 ? '' : 's'} across Barrie`, 'info');
+        }
       }
+      if (this.city.error) this.log('city', 'City feed back online', 'ok');
       this.prevSnapshot = snap.serviced;
       this.city.serviced = snap.serviced;
       this.city.checkedAt = snap.checkedAt;
@@ -641,14 +894,19 @@ export class App {
       await this.store.setKV('city-snapshot', [...snap.serviced.entries()]);
       await this.store.setKV('city-checked', snap.checkedAt);
     } catch (e) {
+      const was = this.city.error;
       this.city.error = e instanceof CityFeedError ? e.detail.message : (e as Error).message;
+      if (!was) this.log('city', `City feed not answering (${this.city.error})`, 'bad');
     }
     try {
       const v = await fetchVehicles();
+      const before = new Set(this.city.vehicles.filter((p) => Date.now() - p.t < 20 * 60_000).map((p) => p.vehicle)).size;
       if (v.pings.length) await this.store.addPings(v.pings);
       this.city.vehicles = await this.store.pings(Date.now() - 3 * 3600_000);
       this.city.vehiclesAt = v.checkedAt;
       this.city.vehicleError = null;
+      const after = new Set(this.city.vehicles.filter((p) => Date.now() - p.t < 20 * 60_000).map((p) => p.vehicle)).size;
+      if (after !== before) this.log('city', after ? `${after} City truck${after === 1 ? '' : 's'} on the map` : 'No City trucks reporting', after > before ? 'warn' : 'info');
     } catch (e) {
       this.city.vehicleError = e instanceof CityFeedError ? e.detail.message : (e as Error).message;
     }
@@ -657,7 +915,7 @@ export class App {
 
   async pollRadar(): Promise<void> {
     if (document.visibilityState === 'hidden') return;
-    const at = this.track?.position ?? this.stop(this.original[0]).target;
+    const at = this.liveTrack?.position ?? this.stop(this.original[0]).target;
     try {
       // ECCC GeoMet intermittently fails a request outright; one retry.
       this.radar = await radarAt(at[0], at[1]).catch(async () => {
@@ -665,9 +923,15 @@ export class App {
         return radarAt(at[0], at[1]);
       });
       this.radarError = null;
+      const prevCm = this.radarLog[this.radarLog.length - 1]?.cm ?? null;
+      const cm = this.radar.cmPerHour;
+      if (prevCm === null || (prevCm > 0) !== (cm > 0) || Math.abs(cm - prevCm) >= 1) {
+        this.log('radar', cm > 0 ? `Radar: snow ${cm.toFixed(1)} cm/h where you are` : 'Radar: no snow falling here', cm > 0 ? 'warn' : 'info');
+      }
       this.radarLog.push({ t: this.radar.scanAt, cm: this.radar.cmPerHour });
       this.radarLog = this.radarLog.filter((r) => Date.now() - r.t < 48 * 3600_000);
       await this.store.setKV('radar-log', this.radarLog);
+      this.recomputeGame(this.shiftActive);
     } catch (e) {
       this.radarError = (e as Error).message;
     }
@@ -755,7 +1019,7 @@ export class App {
   forecast(now = Date.now()): Forecast | null {
     const rem = this.remaining();
     if (!rem.length) return null;
-    const first = this.track ? this.metresFromHere(rem[0]) : this.state.lastDoneAt ? 0 : 0;
+    const first = this.liveTrack ? this.metresFromHere(rem[0]) : 0;
     const legs = rem.map((s, i) => (i === 0 ? first : this.legMetres(rem[i - 1], s)));
     // Tonight's pace: completed stops, predicted vs actual minutes.
     const done = [...this.state.stops.entries()]
@@ -773,9 +1037,10 @@ export class App {
   }
 
   metresFromHere(seq: number): number {
-    if (!this.track) return 0;
-    const here = locate(this.graph, this.track.position);
-    if (!here || here.offset > 80) return dist(this.track.position, this.stop(seq).stopPoint) * 1.3;
+    const t = this.liveTrack;
+    if (!t) return 0;
+    const here = locate(this.graph, t.position);
+    if (!here || here.offset > 80) return dist(t.position, this.stop(seq).stopPoint) * 1.3;
     const tree = treeFrom(this.graph, here);
     const to = this.locs[this.index.get(seq)!];
     const e = this.graph.edges[to.edge];
@@ -790,8 +1055,8 @@ export class App {
     if (!seqs.length) return [];
     const out: LngLat[] = [];
     let from: Located | null = null;
-    if (this.track && this.view.gpsUsable) {
-      const here = locate(this.graph, this.track.position);
+    if (this.liveTrack && this.view.gpsUsable) {
+      const here = locate(this.graph, this.liveTrack.position);
       if (here && here.offset < 60) from = here;
     }
     for (const s of seqs) {
@@ -852,10 +1117,11 @@ export class App {
     const n = this.original.length;
     const idx = rem.map((s) => this.index.get(s)!);
     const fromHere = new Float64Array(n);
-    const anchor = this.track ? null : this.state.lastDoneAt ? [...this.state.stops.entries()].filter(([, v]) => v.status === 'done').sort((a, b) => (b[1].at ?? 0) - (a[1].at ?? 0))[0]?.[0] : null;
+    const live = this.liveTrack;
+    const anchor = live ? null : this.state.lastDoneAt ? [...this.state.stops.entries()].filter(([, v]) => v.status === 'done').sort((a, b) => (b[1].at ?? 0) - (a[1].at ?? 0))[0]?.[0] : null;
     for (const i of idx) {
       const seq = this.original[i];
-      fromHere[i] = this.track ? this.metresFromHere(seq) : anchor ? this.legMetres(anchor, seq) : 0;
+      fromHere[i] = live ? this.metresFromHere(seq) : anchor ? this.legMetres(anchor, seq) : 0;
     }
     const intel = this.routeIntel(now);
     const op = this.operation(now);
@@ -939,6 +1205,7 @@ export class App {
     if (this.shiftId) {
       this.events = await this.store.events(this.shiftId);
       this.state = reduce(this.original, this.events);
+      this.recomputeGame(false);
     }
     this.emit();
     return `Restored ${evs.length} events and ${(doc.service ?? []).length} City service records.`;
