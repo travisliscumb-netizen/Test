@@ -3,9 +3,10 @@
 
 import assert from 'node:assert/strict';
 import { BRICKS, BRICK_BY_ID, SYSTEM, TUBE_OUTER_DIAMETER, brickDimensions, spanMM, areaFromStuds, interiorArea, stackHeightMM } from '../src/bricks.js';
-import { BUILDS, BUILD_BY_ID, Shape, defaultParams, sanitizeParams } from '../src/shapes.js';
+import { BUILDS, BUILD_BY_ID, Shape, defaultParams, sanitizeParams, houseLot } from '../src/shapes.js';
 import { tile, validate, key } from '../src/tiler.js';
-import { planBuild, fitLargest, buildIdeas, inventoryStuds, inventoryCount } from '../src/planner.js';
+import { planBuild, fitLargest, buildIdeas, buildGallery, GALLERY, inventoryStuds, inventoryCount } from '../src/planner.js';
+import { colorFor, ROLE_COLORS, WHITE } from '../src/colors.js';
 import { layerPlan, isoThumb, brickIcon } from '../src/svg.js';
 import { load, save, cleanInventory, emptyInventory } from '../src/store.js';
 
@@ -261,6 +262,95 @@ test('storage round-trips and rejects junk', () => {
   mem.set('brick-planner:v1', '{not json');
   assert.deepEqual(load(storage).inventory, emptyInventory());
   assert.deepEqual(cleanInventory({ '2x4': -4, '1x1': 'abc', '2x2': 3.9, '1x2': 1e9 }), { ...emptyInventory(), '2x2': 3, '1x2': 99999 });
+});
+
+// ---------------------------------------------------------------- yards, trees, colours, gallery
+group('yards, trees, colours, gallery');
+const YARD = { width: 14, depth: 10, wallHeight: 6, thick: 1, roof: 'gable', door: true, windows: true, floor: false, yard: 'auto', trees: 3, path: true };
+test('house with a yard sits on the smallest baseplate that fits, with trees and a path', () => {
+  assert.equal(houseLot({ ...YARD, trees: 0 }).size, 16, 'no trees: 16 × 16 is enough');
+  const lot = houseLot(YARD);
+  assert.equal(lot.size, 32, 'trees asked for: needs room in front');
+  const s = BUILD_BY_ID.house.build(YARD);
+  assert.equal(s.baseplate, 32);
+  assert.ok(s.trees >= 1, 'at least one tree fits');
+  const doorX = lot.ox + Math.floor(14 / 2) - 1;
+  for (let y = 0; y < lot.oy; y++) assert.ok(s.has(doorX, y, 0), `path cell ${y}`);
+  assert.equal(s.has(doorX, lot.oy, 0), false, 'door opening is clear');
+  const r = tile(s, UNLIMITED);
+  assert.ok(r.ok);
+  assert.deepEqual(validate(s, r, UNLIMITED), []);
+});
+test('yard: a house too big for the chosen plate is planned without one', () => {
+  assert.equal(houseLot({ ...YARD, width: 40, yard: '32' }), null);
+  assert.equal(BUILD_BY_ID.house.build({ ...YARD, width: 40, yard: '32' }).baseplate, 0);
+});
+test('trees never overlap the house, the path or each other', () => {
+  const p = { ...YARD, yard: '48', trees: 16 };
+  const s = BUILD_BY_ID.house.build(p);
+  const lot = houseLot(p);
+  const leaves = s.layers.flatMap((l) => [...l.entries()].filter(([, r]) => r === 'leaves' || r === 'trunk').map(([k]) => k));
+  for (const k of leaves) {
+    const x = k % 4096, y = Math.floor(k / 4096);
+    const inHouse = x >= lot.ox && x < lot.ox + p.width && y >= lot.oy && y < lot.oy + p.depth;
+    assert.ok(!inHouse, `tree cell inside house at ${x},${y}`);
+  }
+  assert.ok(s.trees >= 6 && s.trees <= 16);
+  const r = tile(s, UNLIMITED);
+  assert.ok(r.ok);
+  assert.deepEqual(validate(s, r, UNLIMITED), []);
+});
+test('small and large trees tile and every canopy course is anchored', () => {
+  for (const size of ['small', 'large']) {
+    const s = BUILD_BY_ID.tree.build({ treeSize: size });
+    const r = tile(s, UNLIMITED);
+    assert.ok(r.ok, size);
+    assert.deepEqual(validate(s, r, UNLIMITED), [], size);
+  }
+});
+test('garden plants trees on its plate and keeps the path clear', () => {
+  const s = BUILD_BY_ID.garden.build({ plate: 32, trees: 5, treeSize: 'small', path: true });
+  assert.equal(s.baseplate, 32);
+  assert.equal(s.trees, 5);
+  for (let y = 0; y < 32; y++) assert.equal(s.layers[0].get(key(15, y)), 'path');
+});
+test('a missing baseplate goes on the shopping list; an owned one is used', () => {
+  const inv = { ...TUB };
+  const without = planBuild('garden', { plate: 32, trees: 3, treeSize: 'small', path: false }, inv);
+  assert.equal(without.baseplate.owned, false);
+  assert.equal(without.buildable, false);
+  const withPlate = planBuild('garden', { plate: 32, trees: 3, treeSize: 'small', path: false }, { ...inv, bp32: 1 });
+  assert.equal(withPlate.buildable, true);
+});
+test('yard "auto" prefers a plate you own over a smaller one you lack', () => {
+  const plan = planBuild('house', YARD, { ...TUB, bp32: 1 });
+  assert.equal(plan.baseplate.size, 32);
+  assert.equal(plan.baseplate.owned, true);
+});
+test('colour modes: white by default, one colour, multicolour, by size', () => {
+  const b = { type: '2x4', role: 'roof' };
+  assert.equal(colorFor(b, 'white'), WHITE);
+  assert.equal(colorFor(b, 'solid', '#0055bf'), '#0055bf');
+  assert.equal(colorFor(b, 'role'), ROLE_COLORS.roof);
+  assert.equal(colorFor(b, 'type'), '#e4ad89');
+  const st = load({ getItem: () => null, setItem() {} });
+  assert.equal(st.colorMode, 'white');
+});
+test('gallery: every design plans, buy mode never fails, ready ones need nothing', () => {
+  for (const inv of [{}, { '2x4': 10, '2x2': 4, '1x1': 8 }, { ...TUB, bp32: 1, bp48: 1 }]) {
+    const g = buildGallery(inv);
+    assert.equal(g.length, GALLERY.length);
+    for (const item of g) {
+      assert.ok(item.full.ok, `${item.label} failed to plan`);
+      if (item.full.buildable) assert.equal(item.full.boughtCount, 0);
+      if (item.fit) assert.equal(item.fit.boughtCount, 0);
+    }
+  }
+});
+test('gallery with a big tub and plates: everything is ready', () => {
+  const g = buildGallery({ ...TUB, bp32: 1, bp48: 1 });
+  const notReady = g.filter((x) => !x.full.buildable).map((x) => x.label);
+  assert.deepEqual(notReady, []);
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

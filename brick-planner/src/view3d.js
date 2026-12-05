@@ -11,13 +11,15 @@ import {
   LineSegments, LineBasicMaterial, SRGBColorSpace, DynamicDrawUsage, OrbitControls,
 } from '../vendor/three.bundle.js';
 import { SYSTEM } from './bricks.js';
-import { colorFor } from './colors.js';
+import { colorFor, BASEPLATE_COLOR, WHITE } from './colors.js';
 
 const H = SYSTEM.brickHeight / SYSTEM.studPitch;          // 1.2
 const GAP = (2 * SYSTEM.clearance) / SYSTEM.studPitch;     // 0.025
 const STUD_R = SYSTEM.studDiameter / 2 / SYSTEM.studPitch; // 0.3
 const STUD_H = SYSTEM.studHeight / SYSTEM.studPitch;       // 0.2125
 const MUTED = new Color('#3a4048');
+// Drawn thickness of a baseplate. A display choice, not a measured value.
+const PLATE_T = 0.2;
 
 export function webglAvailable() {
   try {
@@ -59,8 +61,9 @@ export class BrickView {
     this.bodyMat = new MeshLambertMaterial({ color: '#ffffff' });
     this.studMat = new MeshLambertMaterial({ color: '#ffffff' });
     this.lineMat = new LineBasicMaterial({ color: '#000000', transparent: true, opacity: 0.35 });
-    this.bodies = null; this.studs = null; this.lines = null;
-    this.plan = null; this.step = null; this.colorMode = 'type';
+    this.plateMat = new MeshLambertMaterial({ color: BASEPLATE_COLOR });
+    this.bodies = null; this.studs = null; this.lines = null; this.plate = null; this.plateStuds = null;
+    this.plan = null; this.step = null; this.colorMode = 'white'; this.solid = WHITE;
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
@@ -77,20 +80,21 @@ export class BrickView {
   }
 
   disposeModel() {
-    for (const m of [this.bodies, this.studs, this.lines]) {
+    for (const m of [this.bodies, this.studs, this.lines, this.plate, this.plateStuds]) {
       if (!m) continue;
       this.scene.remove(m);
-      if (m.isLineSegments) m.geometry.dispose();
+      if (m.isLineSegments || m === this.plate) m.geometry.dispose();
       else if (m.dispose) m.dispose();
     }
-    this.bodies = this.studs = this.lines = null;
+    this.bodies = this.studs = this.lines = this.plate = this.plateStuds = null;
   }
 
   /** Show a plan. Bricks must be sorted by layer (the tiler emits them that way). */
-  setPlan(plan, { colorMode = this.colorMode } = {}) {
+  setPlan(plan, { colorMode = this.colorMode, solid = this.solid } = {}) {
     this.disposeModel();
     this.plan = plan;
     this.colorMode = colorMode;
+    this.solid = solid;
     const bricks = plan.bricks;
     const studCount = bricks.reduce((n, b) => n + b.dx * b.dy, 0);
 
@@ -125,6 +129,7 @@ export class BrickView {
     lineGeo.setAttribute('position', new Float32BufferAttribute(linePos, 3));
     this.lines = new LineSegments(lineGeo, this.lineMat);
     this.scene.add(this.bodies, this.studs, this.lines);
+    if (plan.baseplate) this.addBaseplate(plan.baseplate.size);
 
     const [w, d] = [plan.footprintStuds[0], plan.footprintStuds[1]];
     const span = Math.max(w, d, plan.layers * H);
@@ -139,7 +144,22 @@ export class BrickView {
     this.applyStep();
   }
 
-  setColorMode(mode) { this.colorMode = mode; this.applyStep(); }
+  /** A thin green plate with studs under the build; bricks stand on its top face (y = 0). */
+  addBaseplate(n) {
+    const thick = PLATE_T;
+    this.plate = new Mesh(new BoxGeometry(n - GAP, thick, n - GAP), this.plateMat);
+    this.plate.position.set(n / 2, -thick / 2, n / 2);
+    this.plateStuds = new InstancedMesh(this.studGeo, this.plateMat, n * n);
+    const m = new Matrix4();
+    let i = 0;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      m.makeTranslation(x + 0.5, STUD_H / 2 - 0.02, y + 0.5);
+      this.plateStuds.setMatrixAt(i++, m);
+    }
+    this.scene.add(this.plate, this.plateStuds);
+  }
+
+  setColorMode(mode, solid = this.solid) { this.colorMode = mode; this.solid = solid; this.applyStep(); }
 
   /** Show layers 0..step (null = whole model). The current layer is full colour; earlier ones are dimmed. */
   setStep(step) { this.step = step; this.applyStep(); }
@@ -154,7 +174,7 @@ export class BrickView {
     let s = 0;
     for (let i = 0; i < nBricks; i++) {
       const b = bricks[i];
-      c.set(colorFor(b, this.colorMode));
+      c.set(colorFor(b, this.colorMode, this.solid));
       if (this.step !== null && b.z < this.step) c.lerp(MUTED, 0.55);
       this.bodies.setColorAt(i, c);
       for (let k = 0; k < b.dx * b.dy; k++) this.studs.setColorAt(s++, c);

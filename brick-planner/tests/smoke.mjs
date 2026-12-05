@@ -48,11 +48,12 @@ try {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
-  page.on('dialog', (d) => d.accept());
+  page.on('dialog', (d) => { problems.push(`native dialog used: ${d.message()}`); d.dismiss(); });
 
-  await check('loads with every brick listed', async () => {
+  await check('loads with every brick and baseplate listed', async () => {
     await page.goto(BASE);
-    assert.equal(await page.locator('.inv-row').count(), 11);
+    assert.equal(await page.locator('#inventory .inv-row').count(), 11);
+    assert.equal(await page.locator('#plates .inv-row').count(), 3);
     assert.match(await page.locator('#pile-summary').innerText(), /No bricks/);
   });
 
@@ -74,16 +75,32 @@ try {
   });
   await page.screenshot({ path: `${ROOT}.shots/1-bricks.png` });
 
-  await check('ideas are found for the example pile', async () => {
-    await page.click('.tabs a[data-tab="ideas"]');
-    await page.waitForSelector('.idea', { timeout: 20000 });
-    assert.ok(await page.locator('.idea').count() >= 1);
+  await check('gallery shows every design with a picture and what it needs', async () => {
+    await page.click('.tabs a[data-tab="gallery"]');
+    await page.waitForSelector('.idea', { timeout: 30000 });
+    assert.ok(await page.locator('.idea').count() >= 15);
     assert.ok(await page.locator('.idea svg.iso polygon').count() > 0);
+    assert.ok(await page.locator('.badge.ready').count() >= 1, 'something is ready for the example pile');
+    assert.ok(await page.locator('.badge.short').count() >= 1);
+    await page.click('[data-filter="ready"]');
+    const ready = await page.locator('.idea').count();
+    await page.click('[data-filter="all"]');
+    assert.ok(ready >= 1 && ready < await page.locator('.idea').count());
   });
-  await page.screenshot({ path: `${ROOT}.shots/2-ideas.png`, fullPage: true });
 
-  await check('opening an idea shows a buildable plan with a rendered 3D model', async () => {
-    await page.locator('[data-open="0"]').click();
+  await check('colour bar: white by default, one colour with swatches, multicolour', async () => {
+    assert.equal(await page.getAttribute('#view-gallery [data-color="white"]', 'aria-pressed'), 'true');
+    await page.click('#view-gallery [data-color="solid"]');
+    await page.click('#view-gallery [data-swatch="#0055bf"]');
+    assert.ok(await page.locator('#gallery polygon[fill="#0055bf"]').count() > 0, 'thumbnails repainted blue');
+    await page.click('#view-gallery [data-color="role"]');
+    assert.equal(await page.locator('#gallery polygon[fill="#0055bf"]').count(), 0);
+    await page.click('#view-gallery [data-color="white"]');
+  });
+  await page.screenshot({ path: `${ROOT}.shots/2-gallery.png`, fullPage: true });
+
+  await check('opening a ready design shows a buildable plan with a rendered 3D model', async () => {
+    await page.locator('.idea:has(.badge.ready) .actions [data-which="full"]').first().click();
     await page.waitForSelector('#result:not([hidden])');
     assert.match(await page.locator('#build-status').innerText(), /You have every brick/);
     await page.waitForSelector('#view3d canvas', { timeout: 10000 });
@@ -100,8 +117,8 @@ try {
     await page.click('#step-next');
     assert.match(await page.locator('#step-title').innerText(), /Step 2 of/);
     assert.ok(await page.locator('#step-list li').count() > 0);
-    await page.click('[data-color="role"]');
-    assert.equal(await page.getAttribute('[data-color="role"]', 'aria-pressed'), 'true');
+    await page.click('#view-build [data-color="role"]');
+    assert.equal(await page.getAttribute('#view-build [data-color="role"]', 'aria-pressed'), 'true');
     await page.click('#step-all');
     assert.match(await page.locator('#step-title').innerText(), /Whole model/);
   });
@@ -118,6 +135,10 @@ try {
   await check('100 × 2×4: biggest house that fits, with house area stats', async () => {
     await page.click('.tabs a[data-tab="bricks"]');
     await page.click('[data-preset="hundred"]');
+    await page.click('#confirm-cancel');
+    assert.match(await page.locator('#pile-summary').innerText(), /22 bricks/, 'cancel keeps the pile');
+    await page.click('[data-preset="hundred"]');
+    await page.click('#confirm-ok');
     await page.click('.tabs a[data-tab="build"]');
     await page.click('[data-build="house"]');
     await page.selectOption('#p-thick', '2');
@@ -132,6 +153,28 @@ try {
     assert.ok(width >= 8, `width ${width}`);
   });
   await page.screenshot({ path: `${ROOT}.shots/4-house.png`, fullPage: true });
+
+  await check('house with a yard: baseplate, trees, lot and yard stats, plate on the shopping list', async () => {
+    await page.click('[data-build="house"]');
+    await page.fill('#p-width', '14');
+    await page.fill('#p-depth', '10');
+    await page.selectOption('#p-thick', '1');
+    await page.selectOption('#p-roof', 'gable');
+    await page.selectOption('#p-yard', 'auto');
+    await page.fill('#p-trees', '3');
+    await page.click('#btn-plan');
+    await page.waitForFunction(() => /baseplate/.test(document.querySelector('#build-status').textContent), null, { timeout: 30000 });
+    const stats = await page.locator('#stats').innerText();
+    assert.match(stats, /Lot \(baseplate\)/);
+    assert.match(stats, /House footprint/);
+    assert.match(stats, /Yard/);
+    assert.match(await page.locator('#shopping').innerText(), /baseplate/);
+    await page.click('#view-build [data-color="role"]');
+    assert.match(await page.locator('#legend').innerText(), /Leaves/);
+    await page.waitForTimeout(300);
+    assert.ok(await distinctColors(page, '#view3d') > 20);
+  });
+  await page.screenshot({ path: `${ROOT}.shots/5-yard.png`, fullPage: true });
 
   await check('reference lists every brick with dimensions and sources', async () => {
     await page.click('.tabs a[data-tab="reference"]');
@@ -148,7 +191,7 @@ try {
     await p.goto(`${BASE}#bricks`);
     const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 0, `overflows by ${overflow}px`);
-    await p.screenshot({ path: `${ROOT}.shots/5-phone.png` });
+    await p.screenshot({ path: `${ROOT}.shots/6-phone.png` });
     await phone.close();
   });
 

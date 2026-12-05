@@ -1,30 +1,35 @@
-// UI controller: inventory, ideas, build planner and reference screens.
+// UI controller: inventory, gallery, build planner and reference screens.
 
-import { BRICKS, BRICK_BY_ID, TYPE_COLORS, REFERENCE, SYSTEM, brickDimensions, mmToIn } from './bricks.js';
+import { BRICKS, BASEPLATES, BRICK_BY_ID, BASEPLATE_BY_ID, TYPE_COLORS, REFERENCE, SYSTEM, brickDimensions, spanMM, mmToIn } from './bricks.js';
 import { BUILDS, BUILD_BY_ID, defaultParams, sanitizeParams } from './shapes.js';
-import { inventoryCount, inventoryStuds, planBuild, fitLargest, buildIdeas } from './planner.js';
+import { inventoryCount, inventoryStuds, planBuild, fitLargest, buildGallery, GROUPS } from './planner.js';
 import { brickIcon, layerPlan, isoThumb } from './svg.js';
-import { ROLE_COLORS, ROLE_LABELS } from './colors.js';
-import { load, save, emptyInventory, cleanInventory } from './store.js';
+import { ROLE_COLORS, ROLE_LABELS, SWATCHES, COLOR_MODE_LABELS, BASEPLATE_COLOR, colorFor } from './colors.js';
+import { load, save, emptyInventory, cleanInventory, COLOR_MODES } from './store.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const fmt = (n, d = 0) => Number(n).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const plural = (n, word) => `${fmt(n)} ${word}${n === 1 ? '' : 's'}`;
 
 const state = load();
 let currentPlan = null;
 let view3d = null;
 let view3dFailed = false;
-let step = null;           // null = whole model, else layer index
-let ideasFor = null;       // inventory signature the ideas were computed for
-let ideasCache = [];
+let step = null;            // null = whole model, else layer index
+let galleryFor = null;      // inventory signature the gallery was computed for
+let gallery = [];
+let galleryFilter = 'all';
 
 // ------------------------------------------------------------------ jobs
 // Planning runs in a module worker. If the browser cannot start one, jobs run
 // inline instead (slower UI, same results). Only the newest job of each kind
 // is delivered; older results are dropped.
 
+const pending = new Map();
+const latest = {};
+let seq = 0;
 let worker = null;
 try {
   worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
@@ -33,16 +38,12 @@ try {
     const { id, ok, result, error, progress } = e.data;
     const job = pending.get(id);
     if (!job) return;
-    if (progress) { job.onProgress && job.onProgress(...progress); return; }
+    if (progress) { if (job.onProgress) job.onProgress(...progress); return; }
     pending.delete(id);
-    if (latest[job.kind] !== id) return job.resolve({ stale: true });
-    ok ? job.resolve({ result }) : job.reject(new Error(error));
+    if (latest[job.kind] !== id) { job.resolve({ stale: true }); return; }
+    if (ok) job.resolve({ result }); else job.reject(new Error(error));
   };
 } catch { worker = null; }
-
-const pending = new Map();
-const latest = {};
-let seq = 0;
 
 function runInline(job) {
   setTimeout(() => {
@@ -50,7 +51,7 @@ function runInline(job) {
       const a = job.args;
       const result = job.kind === 'plan' ? planBuild(a.buildId, a.params, a.inventory)
         : job.kind === 'fit' ? fitLargest(a.buildId, a.params, a.inventory)
-          : buildIdeas(a.inventory, { onProgress: job.onProgress });
+          : buildGallery(a.inventory, { onProgress: job.onProgress });
       job.resolve(latest[job.kind] === job.id ? { result } : { stale: true });
     } catch (err) { job.reject(err); }
   }, 0);
@@ -66,33 +67,106 @@ function runJob(kind, args, onProgress) {
   });
 }
 
+// ------------------------------------------------------------------ confirm
+// window.confirm is blocked in sandboxed frames (the claude.ai viewer), so
+// confirmation is an in-page dialog. Resolves true only on the OK button.
+
+function askConfirm(message, okLabel = 'OK') {
+  const dlg = $('#confirm');
+  $('#confirm-msg').textContent = message;
+  $('#confirm-ok').textContent = okLabel;
+  dlg.hidden = false;
+  $('#confirm-ok').focus();
+  return new Promise((resolve) => {
+    const finish = (answer) => {
+      dlg.hidden = true;
+      dlg.onclick = null;
+      document.onkeydown = null;
+      resolve(answer);
+    };
+    dlg.onclick = (e) => {
+      if (e.target.id === 'confirm-ok') finish(true);
+      else if (e.target.id === 'confirm-cancel' || e.target === dlg) finish(false);
+    };
+    document.onkeydown = (e) => { if (e.key === 'Escape') finish(false); };
+  });
+}
+
+// ------------------------------------------------------------------ colours
+
+function colorOpts() { return { colorMode: state.colorMode, solid: state.solidColor }; }
+
+function renderColorBars() {
+  const html = `<div class="seg" role="group" aria-label="Colours">${COLOR_MODES.map((m) =>
+    `<button type="button" data-color="${m}" aria-pressed="${m === state.colorMode}">${COLOR_MODE_LABELS[m]}</button>`).join('')}</div>`
+    + (state.colorMode === 'solid'
+      ? `<div class="swatches" role="group" aria-label="Pick a colour">${SWATCHES.map(([hex, name]) =>
+        `<button type="button" class="swatch" data-swatch="${hex}" style="background:${hex}" aria-label="${name}" title="${name}" aria-pressed="${hex === state.solidColor}"></button>`).join('')}</div>`
+      : '');
+  $$('[data-colorbar]').forEach((el) => { el.innerHTML = html; });
+}
+
+function applyColors() {
+  persist();
+  renderColorBars();
+  if (view3d) view3d.setColorMode(state.colorMode, state.solidColor);
+  renderLegend();
+  renderLayer();
+  renderGallery();
+}
+
+function bindColorBars() {
+  document.addEventListener('click', (e) => {
+    const mode = e.target.closest('[data-colorbar] [data-color]');
+    if (mode) { state.colorMode = mode.dataset.color; applyColors(); return; }
+    const sw = e.target.closest('[data-colorbar] [data-swatch]');
+    if (sw) { state.solidColor = sw.dataset.swatch; applyColors(); }
+  });
+}
+
 // ------------------------------------------------------------------ inventory
 
 function persist() { save(state); }
 
 function renderPile() {
   const n = inventoryCount(state.inventory), s = inventoryStuds(state.inventory);
-  $('#pile-summary').innerHTML = n ? `<b>${fmt(n)}</b> bricks · <b>${fmt(s)}</b> studs` : 'No bricks entered yet';
+  const plates = BASEPLATES.reduce((a, b) => a + (state.inventory[b.id] || 0), 0);
+  $('#pile-summary').innerHTML = n || plates
+    ? `<b>${fmt(n)}</b> bricks · <b>${fmt(s)}</b> studs${plates ? ` · <b>${fmt(plates)}</b> baseplate${plates > 1 ? 's' : ''}` : ''}`
+    : 'No bricks entered yet';
+}
+
+function stepperRow(id, iconHtml, title, detail, n) {
+  return `<li class="inv-row${n ? ' has' : ''}" data-id="${id}">
+      <div class="inv-icon">${iconHtml}</div>
+      <div>
+        <div class="inv-name">${title}</div>
+        <div class="inv-dims">${detail}</div>
+      </div>
+      <div class="stepper">
+        <button type="button" data-step="-1" aria-label="One fewer ${esc(title)}">−</button>
+        <input type="number" inputmode="numeric" min="0" max="99999" step="1" value="${n}" aria-label="Number of ${esc(title)}">
+        <button type="button" data-step="1" aria-label="One more ${esc(title)}">+</button>
+      </div>
+    </li>`;
+}
+
+function plateIcon(size) {
+  const px = 12 + size / 2;
+  return `<svg width="${px}" height="${px}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><rect width="${size}" height="${size}" rx="${size / 16}" fill="${BASEPLATE_COLOR}"/>`
+    + `<g fill="#5fb562">${Array.from({ length: 4 }, (_, j) => Array.from({ length: 4 }, (_, i) =>
+      `<circle cx="${(i + 0.5) * size / 4}" cy="${(j + 0.5) * size / 4}" r="${size / 14}"/>`).join('')).join('')}</g></svg>`;
 }
 
 function renderInventory() {
-  const list = $('#inventory');
-  list.innerHTML = BRICKS.map((b) => {
+  $('#inventory').innerHTML = BRICKS.map((b) => {
     const d = brickDimensions(b);
-    const n = state.inventory[b.id];
-    return `<li class="inv-row${n ? ' has' : ''}" data-id="${b.id}">
-      <div class="inv-icon">${brickIcon(b.id, b.l > 4 ? 12 : 14)}</div>
-      <div>
-        <div class="inv-name">${b.w} × ${b.l} brick</div>
-        <div class="inv-dims">Part ${b.part} · ${fmt(d.length, 1)} × ${fmt(d.width, 1)} × ${fmt(d.height, 1)} mm · ${b.studs} stud${b.studs > 1 ? 's' : ''}</div>
-      </div>
-      <div class="stepper">
-        <button type="button" data-step="-1" aria-label="One fewer ${b.w} by ${b.l}">−</button>
-        <input type="number" inputmode="numeric" min="0" max="99999" step="1" value="${n}" aria-label="Number of ${b.w} by ${b.l} bricks">
-        <button type="button" data-step="1" aria-label="One more ${b.w} by ${b.l}">+</button>
-      </div>
-    </li>`;
+    return stepperRow(b.id, brickIcon(b.id, b.l > 4 ? 12 : 14), `${b.w} × ${b.l} brick`,
+      `Part ${b.part} · ${fmt(d.length, 1)} × ${fmt(d.width, 1)} × ${fmt(d.height, 1)} mm · ${plural(b.studs, 'stud')}`, state.inventory[b.id]);
   }).join('');
+  $('#plates').innerHTML = BASEPLATES.map((p) =>
+    stepperRow(p.id, plateIcon(p.size), `${p.size} × ${p.size} baseplate`,
+      `Part ${p.part} · ${fmt(spanMM(p.size) / 10, 1)} × ${fmt(spanMM(p.size) / 10, 1)} cm · ${fmt(p.size * p.size)} studs`, state.inventory[p.id])).join('');
 }
 
 function setCount(id, value) {
@@ -109,28 +183,30 @@ function setCount(id, value) {
 }
 
 function bindInventory() {
-  const list = $('#inventory');
-  list.addEventListener('click', (e) => {
-    const btn = e.target.closest('button[data-step]');
-    if (!btn) return;
-    const id = btn.closest('.inv-row').dataset.id;
-    setCount(id, state.inventory[id] + Number(btn.dataset.step));
-  });
-  list.addEventListener('input', (e) => {
-    if (e.target.matches('input')) setCount(e.target.closest('.inv-row').dataset.id, e.target.value);
-  });
-  list.addEventListener('change', (e) => {
-    if (e.target.matches('input')) e.target.value = state.inventory[e.target.closest('.inv-row').dataset.id];
-  });
+  for (const list of [$('#inventory'), $('#plates')]) {
+    list.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-step]');
+      if (!btn) return;
+      const id = btn.closest('.inv-row').dataset.id;
+      setCount(id, state.inventory[id] + Number(btn.dataset.step));
+    });
+    list.addEventListener('input', (e) => {
+      if (e.target.matches('input')) setCount(e.target.closest('.inv-row').dataset.id, e.target.value);
+    });
+    list.addEventListener('change', (e) => {
+      if (e.target.matches('input')) e.target.value = state.inventory[e.target.closest('.inv-row').dataset.id];
+    });
+  }
 
   const PRESETS = {
     clear: {},
     example: { '2x4': 10, '2x2': 4, '1x1': 8 },
     hundred: { '2x4': 100 },
-    tub: { '1x1': 40, '1x2': 80, '1x3': 30, '1x4': 60, '1x6': 30, '1x8': 20, '2x2': 80, '2x3': 40, '2x4': 200, '2x6': 30, '2x8': 20 },
+    tub: { '1x1': 40, '1x2': 80, '1x3': 30, '1x4': 60, '1x6': 30, '1x8': 20, '2x2': 80, '2x3': 40, '2x4': 200, '2x6': 30, '2x8': 20, bp32: 1 },
   };
-  $$('[data-preset]').forEach((btn) => btn.addEventListener('click', () => {
-    if (inventoryCount(state.inventory) > 0 && !confirm('Replace the bricks you entered?')) return;
+  $$('[data-preset]').forEach((btn) => btn.addEventListener('click', async () => {
+    const hasAny = inventoryCount(state.inventory) > 0 || BASEPLATES.some((p) => state.inventory[p.id] > 0);
+    if (hasAny && !(await askConfirm('Replace the bricks you entered?', 'Replace'))) return;
     state.inventory = cleanInventory({ ...emptyInventory(), ...PRESETS[btn.dataset.preset] });
     persist();
     renderInventory();
@@ -138,77 +214,93 @@ function bindInventory() {
   }));
 }
 
-// ------------------------------------------------------------------ ideas
+// ------------------------------------------------------------------ gallery
 
 const invSignature = () => JSON.stringify(state.inventory);
 
-async function refreshIdeas() {
-  const status = $('#ideas-status'), grid = $('#ideas');
-  if (inventoryCount(state.inventory) === 0) {
-    status.className = 'status';
-    status.innerHTML = 'Add some bricks on the <a href="#bricks">My bricks</a> tab first.';
-    grid.innerHTML = '';
-    ideasFor = null;
-    return;
-  }
+async function refreshGallery() {
   const sig = invSignature();
-  if (sig === ideasFor) return;
-  ideasFor = sig;
-  grid.innerHTML = '';
+  if (sig === galleryFor) { renderGallery(); return; }
+  galleryFor = sig;
+  const status = $('#gallery-status');
   status.className = 'status';
-  status.innerHTML = 'Finding builds that fit your bricks…<div class="progress"><span style="width:0%"></span></div>';
+  status.innerHTML = 'Checking every design against your bricks…<div class="progress"><span style="width:0%"></span></div>';
   try {
-    const out = await runJob('ideas', { inventory: { ...state.inventory } }, (done, total) => {
+    const out = await runJob('gallery', { inventory: { ...state.inventory } }, (done, total) => {
       const bar = $('.progress > span', status);
       if (bar) bar.style.width = `${Math.round((done / total) * 100)}%`;
     });
     if (out.stale) return;
-    ideasCache = out.result;
-    renderIdeas();
+    gallery = out.result;
+    renderGallery();
   } catch (err) {
-    ideasFor = null;
+    galleryFor = null;
     status.className = 'status bad';
-    status.textContent = `Could not compute ideas: ${err.message}`;
+    status.textContent = `Could not check the designs: ${err.message}`;
   }
 }
 
-function renderIdeas() {
-  const status = $('#ideas-status'), grid = $('#ideas');
+const isReady = (g) => g.full.ok && (g.full.buildable || g.fit);
+
+function renderGallery() {
+  if (!gallery.length) return;
+  const filters = [['all', 'Everything'], ['ready', 'I can build now'], ...GROUPS];
+  $('#gallery-filters').innerHTML = filters.map(([k, l]) =>
+    `<button type="button" class="chip" data-filter="${k}" aria-pressed="${k === galleryFilter}" aria-selected="${k === galleryFilter}">${esc(l)}</button>`).join('');
+  const shown = gallery.filter((g) => g.full.ok && (galleryFilter === 'all' || (galleryFilter === 'ready' ? isReady(g) : g.group === galleryFilter)));
+  const readyCount = gallery.filter((g) => g.full.ok && g.full.buildable).length;
+  const fitCount = gallery.filter((g) => g.full.ok && !g.full.buildable && g.fit).length;
+  const status = $('#gallery-status');
   const total = inventoryCount(state.inventory);
-  if (!ideasCache.length) {
-    status.className = 'status warn';
-    status.innerHTML = 'None of the builds fit this pile yet. Most need 1-wide bricks (1×2, 1×4…) for thin walls, or more bricks overall. Try the <a href="#build">Build</a> tab: it shows exactly what to add.';
-    grid.innerHTML = '';
-    return;
-  }
-  status.className = 'status good';
-  status.textContent = `${ideasCache.length} build${ideasCache.length > 1 ? 's' : ''} fit your ${fmt(total)} bricks.`;
-  grid.innerHTML = ideasCache.map((idea, i) => {
-    const pct = Math.round(idea.share * 100);
-    const [w, d] = idea.footprintStuds;
+  status.className = `status${readyCount ? ' good' : ''}`;
+  status.textContent = total === 0
+    ? 'You haven’t entered any bricks yet, so every design shows what you’d need. Add your bricks on the My bricks tab.'
+    : `${plural(readyCount, 'design')} ready to build at full size, and ${fmt(fitCount)} more in a smaller version, from your ${plural(total, 'brick')}.`;
+
+  $('#gallery').innerHTML = shown.length ? shown.map((g) => {
+    const i = gallery.indexOf(g);
+    const p = g.full;
+    const [w, d] = p.footprintStuds;
+    const missing = [];
+    if (p.boughtCount) missing.push(plural(p.boughtCount, 'brick'));
+    if (p.baseplate && !p.baseplate.owned) missing.push(`a ${p.baseplate.size} × ${p.baseplate.size} baseplate`);
+    const badge = p.buildable
+      ? '<span class="badge ready">Ready to build</span>'
+      : `<span class="badge short">Needs ${missing.join(' and ')} more</span>`;
+    const fitLine = !p.buildable && g.fit
+      ? `<div class="meta">A smaller version (${g.fit.footprintStuds[0]} × ${g.fit.footprintStuds[1]} studs, ${plural(g.fit.usedCount, 'brick')}) fits your pile now.</div>` : '';
     return `<article class="idea">
-      ${isoThumb(idea, { colorMode: 'role', size: 240 })}
-      <h3>${esc(idea.label)}</h3>
-      <div class="meta">${esc(idea.name)} · ${w} × ${d} studs · ${idea.layers} layers tall</div>
-      <div class="meta">${fmt(idea.footprint.widthMM / 10, 1)} × ${fmt(idea.footprint.depthMM / 10, 1)} cm footprint · ${fmt(idea.heightMM / 10, 1)} cm high</div>
-      <div class="meter" aria-hidden="true"><span style="width:${pct}%"></span></div>
-      <div class="meta">Uses ${fmt(idea.usedCount)} of your ${fmt(total)} bricks (${pct}%)</div>
-      <button type="button" class="btn primary" data-open="${i}">Open build plan</button>
+      <button type="button" class="pic" data-open="${i}" data-which="full" aria-label="Open ${esc(g.label)}">${isoThumb(p, { ...colorOpts(), size: 240 })}</button>
+      <h3>${esc(g.label)}</h3>
+      <div>${badge}</div>
+      <div class="meta">${esc(g.name)} · ${w} × ${d} studs · ${p.layers} bricks tall · ${plural(p.usedCount, 'brick')}${p.trees ? ` · ${plural(p.trees, 'tree')}` : ''}</div>
+      ${fitLine}
+      <div class="actions">
+        <button type="button" class="btn${p.buildable || !g.fit ? ' primary' : ''}" data-open="${i}" data-which="full">${p.buildable ? 'Open build plan' : 'Plan full size'}</button>
+        ${!p.buildable && g.fit ? `<button type="button" class="btn primary" data-open="${i}" data-which="fit">Build the version that fits</button>` : ''}
+      </div>
     </article>`;
-  }).join('');
+  }).join('') : '<p class="hint">Nothing in this group fits your bricks yet. Try “Everything” to see what each design needs.</p>';
 }
 
-function bindIdeas() {
-  $('#ideas').addEventListener('click', (e) => {
+function bindGallery() {
+  $('#gallery-filters').addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-filter]');
+    if (!chip) return;
+    galleryFilter = chip.dataset.filter;
+    renderGallery();
+  });
+  $('#gallery').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-open]');
     if (!btn) return;
-    const idea = ideasCache[Number(btn.dataset.open)];
-    state.lastBuild = idea.buildId;
-    state.params[idea.buildId] = idea.params;
+    const g = gallery[Number(btn.dataset.open)];
+    const plan = btn.dataset.which === 'fit' ? g.fit : g.full;
+    state.lastBuild = plan.buildId;
+    state.params[plan.buildId] = plan.params;
     persist();
     location.hash = '#build';
     renderBuildForm();
-    showPlan({ ok: true, buildable: idea.boughtCount === 0, ...idea });
+    showPlan(plan, `${g.label}: `);
   });
 }
 
@@ -253,20 +345,24 @@ function setBusy(busy) {
   $('#btn-fit').disabled = busy;
 }
 
+function setStatus(kind, html) {
+  const el = $('#build-status');
+  el.className = `status${kind ? ` ${kind}` : ''}`;
+  el.innerHTML = html;
+}
+
 async function doPlan() {
   const build = currentBuild();
   const params = readParams();
   renderBuildForm();
   setBusy(true);
-  $('#build-status').className = 'status';
-  $('#build-status').textContent = 'Planning…';
+  setStatus('', 'Planning…');
   try {
     const out = await runJob('plan', { buildId: build.id, params, inventory: { ...state.inventory } });
     if (out.stale) return;
     showPlan(out.result);
   } catch (err) {
-    $('#build-status').className = 'status bad';
-    $('#build-status').textContent = `Planning failed: ${err.message}`;
+    setStatus('bad', `Planning failed: ${esc(err.message)}`);
   } finally { setBusy(false); }
 }
 
@@ -274,19 +370,16 @@ async function doFit() {
   const build = currentBuild();
   const params = readParams();
   if (inventoryCount(state.inventory) === 0) {
-    $('#build-status').className = 'status warn';
-    $('#build-status').innerHTML = 'Enter your bricks on the <a href="#bricks">My bricks</a> tab first.';
+    setStatus('warn', 'Enter your bricks on the <a href="#bricks">My bricks</a> tab first.');
     return;
   }
   setBusy(true);
-  $('#build-status').className = 'status';
-  $('#build-status').textContent = `Searching for the biggest ${build.name.toLowerCase()} your bricks can make…`;
+  setStatus('', `Searching for the biggest ${esc(build.name.toLowerCase())} your bricks can make…`);
   try {
     const out = await runJob('fit', { buildId: build.id, params, inventory: { ...state.inventory } });
     if (out.stale) return;
     if (!out.result) {
-      $('#build-status').className = 'status warn';
-      $('#build-status').textContent = `Your bricks can't make a ${build.name.toLowerCase()} with these settings, even at the smallest size. Use "Plan it" to see what to add, or try a thicker wall (2-wide bricks) or no roof.`;
+      setStatus('warn', `Your bricks can't make a ${esc(build.name.toLowerCase())} with these settings, even at the smallest size. Press “Plan it” to see what to add${build.id === 'house' ? ', or try 2-stud walls, no roof, or no yard' : ''}.`);
       return;
     }
     state.params[build.id] = out.result.params;
@@ -294,8 +387,7 @@ async function doFit() {
     renderBuildForm();
     showPlan(out.result, 'Biggest that fits: ');
   } catch (err) {
-    $('#build-status').className = 'status bad';
-    $('#build-status').textContent = `Search failed: ${err.message}`;
+    setStatus('bad', `Search failed: ${esc(err.message)}`);
   } finally { setBusy(false); }
 }
 
@@ -316,18 +408,6 @@ function bindBuild() {
   $('#step-next').addEventListener('click', () => setStep(step === null ? 0 : (step + 1 >= currentPlan.layers ? null : step + 1)));
   $('#step-all').addEventListener('click', () => setStep(null));
   $('#step-range').addEventListener('input', (e) => setStep(Number(e.target.value)));
-  $$('.seg [data-color]').forEach((b) => b.addEventListener('click', () => {
-    state.colorMode = b.dataset.color;
-    persist();
-    syncColorButtons();
-    if (view3d) view3d.setColorMode(state.colorMode);
-    renderLegend();
-    renderLayer();
-  }));
-}
-
-function syncColorButtons() {
-  $$('.seg [data-color]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.color === state.colorMode)));
 }
 
 // ------------------------------------------------------------------ plan output
@@ -336,50 +416,73 @@ function stat(k, v, s = '') {
   return `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div>${s ? `<div class="s">${s}</div>` : ''}</div>`;
 }
 
+const areaLine = (a) => `${fmt(a.cm2, 0)} cm² · ${fmt(a.in2, 1)} in² · ${fmt(a.ft2, 3)} ft²`;
+
 function showPlan(plan, prefix = '') {
-  const status = $('#build-status');
   if (!plan.ok) {
     $('#result').hidden = true;
-    status.className = 'status bad';
-    status.textContent = plan.reason;
+    setStatus('bad', esc(plan.reason));
     return;
   }
   currentPlan = plan;
   const build = BUILD_BY_ID[plan.buildId];
+  const plate = plan.baseplate;
+  const needPlate = plate && !plate.owned;
   if (plan.buildable) {
-    status.className = 'status good';
-    status.textContent = `${prefix}You have every brick for this ${build.name.toLowerCase()} (${fmt(plan.usedCount)} bricks).`;
+    setStatus('good', `${esc(prefix)}You have every brick${plate ? ' and the baseplate' : ''} for this ${esc(build.name.toLowerCase())} (${plural(plan.usedCount, 'brick')}).`);
   } else {
-    status.className = 'status warn';
-    status.textContent = `${prefix}You're short ${fmt(plan.boughtCount)} brick${plan.boughtCount > 1 ? 's' : ''}. The plan uses your bricks first; the shopping list shows the rest.`;
+    const parts = [];
+    if (plan.boughtCount) parts.push(plural(plan.boughtCount, 'brick'));
+    if (needPlate) parts.push(`a ${plate.size} × ${plate.size} baseplate`);
+    setStatus('warn', `${esc(prefix)}You're short ${parts.join(' and ')}. The plan uses your bricks first; the shopping list shows the rest.`);
   }
 
   const [w, d] = plan.footprintStuds;
   const fp = plan.footprint, ia = plan.interior;
   const [iw, id] = plan.interiorStuds;
-  $('#stats').innerHTML = [
-    stat('Bricks', fmt(plan.usedCount), plan.boughtCount ? `${fmt(plan.boughtCount)} to buy` : 'all from your pile'),
-    stat('Footprint', `${w} × ${d} studs`, `${fmt(fp.widthMM / 10, 1)} × ${fmt(fp.depthMM / 10, 1)} cm · ${fmt(mmToIn(fp.widthMM), 2)} × ${fmt(mmToIn(fp.depthMM), 2)} in`),
-    stat('Footprint area', `${fmt(fp.cm2, 0)} cm²`, `${fmt(fp.in2, 1)} in² · ${fmt(fp.ft2, 3)} ft² · ${fmt(fp.studs)} stud squares`),
-    iw > 0 && id > 0 ? stat('Interior floor', `${iw} × ${id} studs`, `${fmt(ia.cm2, 0)} cm² · ${fmt(ia.in2, 1)} in² · ${fmt(ia.ft2, 3)} ft²`) : '',
-    stat('Height', `${plan.layers} bricks`, `${fmt(plan.heightMM / 10, 1)} cm · ${fmt(mmToIn(plan.heightMM), 2)} in (with top studs)`),
-  ].join('');
+  const [bw, bd] = plan.buildingStuds;
+  const cards = [stat('Bricks', fmt(plan.usedCount), plan.boughtCount ? `${fmt(plan.boughtCount)} to buy` : 'all from your pile')];
+  if (plate) {
+    cards.push(stat('Lot (baseplate)', `${plate.size} × ${plate.size} studs`, `${fmt(fp.widthMM / 10, 1)} × ${fmt(fp.depthMM / 10, 1)} cm · ${areaLine(plan.lot)}`));
+    if (plan.buildId === 'house') {
+      cards.push(stat('House footprint', `${bw} × ${bd} studs`, areaLine(plan.buildingArea)));
+      cards.push(stat('Yard', `${fmt(plan.yardStuds)} stud squares`, `${fmt(Math.round((plan.yardStuds / (plate.size * plate.size)) * 100))}% of the lot${plan.trees ? ` · ${plural(plan.trees, 'tree')}` : ''}`));
+    } else if (plan.trees) {
+      cards.push(stat('Trees', fmt(plan.trees), plan.params.trees > plan.trees ? `${plan.params.trees} asked; that's all that fit` : ''));
+    }
+  } else {
+    cards.push(stat('Footprint', `${w} × ${d} studs`, `${fmt(fp.widthMM / 10, 1)} × ${fmt(fp.depthMM / 10, 1)} cm · ${fmt(mmToIn(fp.widthMM), 2)} × ${fmt(mmToIn(fp.depthMM), 2)} in`));
+    cards.push(stat('Footprint area', `${fmt(fp.cm2, 0)} cm²`, `${fmt(fp.in2, 1)} in² · ${fmt(fp.ft2, 3)} ft² · ${fmt(fp.studs)} stud squares`));
+  }
+  if (iw > 0 && id > 0) cards.push(stat('Interior floor', `${iw} × ${id} studs`, areaLine(ia)));
+  if (plan.buildId === 'house' && plan.params.yard !== 'none' && !plate) {
+    cards.push(stat('Yard', 'Too big for a baseplate', 'This house is too big for the chosen baseplate, so it was planned without a yard.'));
+  }
+  cards.push(stat('Height', `${plural(plan.layers, 'brick')}`, `${fmt(plan.heightMM / 10, 1)} cm · ${fmt(mmToIn(plan.heightMM), 2)} in (with top studs)`));
+  $('#stats').innerHTML = cards.join('');
 
   const types = BRICKS.filter((b) => plan.used[b.id]);
-  $('#parts').innerHTML = `<thead><tr><th>Brick</th><th>Needed</th><th>You have</th><th>Short</th></tr></thead><tbody>${types.map((b) => {
+  const rows = types.map((b) => {
     const need = plan.used[b.id], have = state.inventory[b.id] || 0, short = Math.max(0, need - have);
     return `<tr><td><span class="sw" style="background:${TYPE_COLORS[b.id]}"></span>${b.w} × ${b.l} <span class="note">(${b.part})</span></td><td>${fmt(need)}</td><td>${fmt(have)}</td><td class="${short ? 'short' : 'ok'}">${short ? fmt(short) : '✓'}</td></tr>`;
-  }).join('')}</tbody>`;
+  });
+  if (plate) {
+    const have = state.inventory[plate.id] || 0;
+    rows.push(`<tr><td><span class="sw" style="background:${BASEPLATE_COLOR}"></span>${plate.size} × ${plate.size} baseplate <span class="note">(${plate.part})</span></td><td>1</td><td>${fmt(have)}</td><td class="${have ? 'ok' : 'short'}">${have ? '✓' : '1'}</td></tr>`);
+  }
+  $('#parts').innerHTML = `<thead><tr><th>Part</th><th>Needed</th><th>You have</th><th>Short</th></tr></thead><tbody>${rows.join('')}</tbody>`;
 
   const buy = BRICKS.filter((b) => plan.bought[b.id]);
-  $('#shopping').innerHTML = buy.length
-    ? `<ul class="step-list">${buy.map((b) => `<li>${brickIcon(b.id, 10)} ${fmt(plan.bought[b.id])} × ${b.w}×${b.l} <span class="note">part ${b.part}</span></li>`).join('')}</ul>`
-    : '<p class="ok">Nothing to buy. You have every brick you need.</p>';
+  const items = buy.map((b) => `<li>${brickIcon(b.id, 10)} ${fmt(plan.bought[b.id])} × ${b.w}×${b.l} <span class="note">part ${b.part}</span></li>`);
+  if (needPlate) items.push(`<li>${plateIcon(16)} 1 × ${plate.size}×${plate.size} baseplate <span class="note">part ${plate.part}</span></li>`);
+  $('#shopping').innerHTML = items.length
+    ? `<ul class="step-list">${items.join('')}</ul>`
+    : '<p class="ok">Nothing to buy. You have every part you need.</p>';
 
   $('#result').hidden = false;
   $('#step-range').max = String(plan.layers - 1);
   ensureView();
-  if (view3d) { view3d.setPlan(plan, { colorMode: state.colorMode }); }
+  if (view3d) view3d.setPlan(plan, colorOpts());
   setStep(null);
   renderLegend();
 }
@@ -391,7 +494,7 @@ function ensureView() {
   import('./view3d.js').then(({ BrickView, webglAvailable }) => {
     if (!webglAvailable()) throw new Error('WebGL is not available');
     view3d = new BrickView(host);
-    if (currentPlan) { view3d.setPlan(currentPlan, { colorMode: state.colorMode }); view3d.setStep(step); }
+    if (currentPlan) { view3d.setPlan(currentPlan, colorOpts()); view3d.setStep(step); }
   }).catch((err) => {
     view3dFailed = true;
     host.innerHTML = `<p class="nogl">3D view unavailable (${esc(err.message)}). The layer plans below still show every step.</p>`;
@@ -412,7 +515,7 @@ function renderLayer() {
   if (!currentPlan) return;
   const z = step === null ? 0 : step;
   $('#layer-title').textContent = `Layer plan: layer ${z + 1} of ${currentPlan.layers}`;
-  $('#layer-plan').innerHTML = layerPlan(currentPlan, z, { colorMode: state.colorMode, unit: currentPlan.footprintStuds[0] > 40 ? 14 : 22 });
+  $('#layer-plan').innerHTML = layerPlan(currentPlan, z, { ...colorOpts(), unit: currentPlan.footprintStuds[0] > 40 ? 14 : 22 });
   const counts = {};
   for (const b of currentPlan.bricks) if (b.z === z) counts[b.type] = (counts[b.type] || 0) + 1;
   $('#step-list').innerHTML = BRICKS.filter((b) => counts[b.id]).map((b) =>
@@ -421,13 +524,18 @@ function renderLayer() {
 
 function renderLegend() {
   if (!currentPlan) return;
+  const el = $('#legend');
   if (state.colorMode === 'type') {
-    $('#legend').innerHTML = BRICKS.filter((b) => currentPlan.used[b.id]).map((b) =>
+    el.innerHTML = BRICKS.filter((b) => currentPlan.used[b.id]).map((b) =>
       `<span><i style="background:${TYPE_COLORS[b.id]}"></i>${b.w}×${b.l}</span>`).join('');
-  } else {
+  } else if (state.colorMode === 'role') {
     const roles = [...new Set(currentPlan.bricks.map((b) => b.role))];
-    $('#legend').innerHTML = roles.map((r) => `<span><i style="background:${ROLE_COLORS[r]}"></i>${esc(ROLE_LABELS[r] || r)}</span>`).join('');
+    el.innerHTML = roles.map((r) => `<span><i style="background:${ROLE_COLORS[r]}"></i>${esc(ROLE_LABELS[r] || r)}</span>`).join('');
+  } else {
+    const c = colorFor({}, state.colorMode, state.solidColor);
+    el.innerHTML = `<span><i style="background:${c}"></i>Every brick shown in one colour. Pick yours with the colour buttons, or choose Multicolour.</span>`;
   }
+  if (currentPlan.baseplate) el.innerHTML += `<span><i style="background:${BASEPLATE_COLOR}"></i>Baseplate</span>`;
 }
 
 // ------------------------------------------------------------------ reference
@@ -440,6 +548,8 @@ function renderReference() {
       <td class="n">${fmt(d.footprintMM2, 1)}</td><td class="n">${fmt(mmToIn(d.length), 3)} × ${fmt(mmToIn(d.width), 3)}</td>
       <td class="n">${d.lengthLDU} × ${d.widthLDU} × ${d.heightLDU}</td></tr>`;
   }).join('');
+  const plateRows = BASEPLATES.map((p) => `<tr><td>${p.size} × ${p.size}</td><td>${p.part}</td><td class="n">${fmt(p.size * p.size)}</td>
+    <td class="n">${fmt(spanMM(p.size) / 10, 2)} × ${fmt(spanMM(p.size) / 10, 2)} cm</td><td class="n">${fmt(mmToIn(spanMM(p.size)), 2)} in</td></tr>`).join('');
   $('#reference').innerHTML = `
     <div class="panel">
       <h3>The grid</h3>
@@ -455,6 +565,14 @@ function renderReference() {
       <p class="note">The 2 × 4 (part 3001) is the original stud-and-tube brick. The 2 × 2 is part 3003 and the 1 × 1 is part 3005. Weights are left out: the catalogue figures found during research covered only an older mould of the 2 × 4, so none could be checked for current parts.</p>
     </div>
     <div class="panel">
+      <h3>Baseplates</h3>
+      <div class="table-scroll"><table class="ref-table">
+        <thead><tr><th>Size</th><th>Part</th><th>Studs</th><th>Side</th><th>Side (in)</th></tr></thead>
+        <tbody>${plateRows}</tbody>
+      </table></div>
+      <p class="note">Side lengths follow the same grid rule as bricks. Baseplates come in several colours; the app draws them green.</p>
+    </div>
+    <div class="panel">
       <h3>Sources</h3>
       <ul class="sources">${REFERENCE.sources.map(([t, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a></li>`).join('')}</ul>
       <p class="note">Nominal values are the design grid; measured values differ by hundredths of a millimetre. Where sources disagree, the range is shown.</p>
@@ -463,13 +581,15 @@ function renderReference() {
 
 // ------------------------------------------------------------------ routing
 
-const VIEWS = ['bricks', 'ideas', 'build', 'reference'];
+const VIEWS = ['bricks', 'gallery', 'build', 'reference'];
 
 function route() {
-  const name = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'bricks';
+  let name = location.hash.slice(1);
+  if (name === 'ideas') name = 'gallery'; // old links
+  if (!VIEWS.includes(name)) name = 'bricks';
   for (const v of VIEWS) $(`#view-${v}`).hidden = v !== name;
   $$('.tabs a').forEach((a) => (a.dataset.tab === name ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-  if (name === 'ideas') refreshIdeas();
+  if (name === 'gallery') refreshGallery();
   if (name === 'build' && view3d) view3d.resize();
   window.scrollTo(0, 0);
 }
@@ -479,10 +599,11 @@ function route() {
 renderInventory();
 renderPile();
 bindInventory();
-bindIdeas();
+bindGallery();
 renderBuildForm();
 bindBuild();
-syncColorButtons();
+renderColorBars();
+bindColorBars();
 renderReference();
 window.addEventListener('hashchange', route);
 route();

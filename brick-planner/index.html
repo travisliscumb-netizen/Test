@@ -26,7 +26,7 @@
 
 <nav class="tabs" aria-label="Sections">
   <a href="#bricks" data-tab="bricks">My bricks</a>
-  <a href="#ideas" data-tab="ideas">Ideas</a>
+  <a href="#gallery" data-tab="gallery">Gallery</a>
   <a href="#build" data-tab="build">Build</a>
   <a href="#reference" data-tab="reference">Dimensions</a>
 </nav>
@@ -44,18 +44,23 @@
       <button type="button" class="btn ghost" data-preset="tub">Big mixed tub</button>
     </div>
     <ul class="inventory" id="inventory"></ul>
+    <h3 class="sub">Baseplates</h3>
+    <p class="hint">Baseplates are the ground for yards and gardens. Count the ones you have.</p>
+    <ul class="inventory" id="plates"></ul>
     <div class="cta-row">
-      <a class="btn primary" href="#ideas">Show me what I can build</a>
+      <a class="btn primary" href="#gallery">Show me what I can build</a>
     </div>
   </section>
 
-  <section id="view-ideas" class="view" aria-labelledby="h-ideas" hidden>
+  <section id="view-gallery" class="view" aria-labelledby="h-gallery" hidden>
     <div class="view-head">
-      <h2 id="h-ideas">Build ideas</h2>
-      <p class="hint">The biggest version of each build that your bricks can make, ranked by how much of your pile it uses.</p>
+      <h2 id="h-gallery">Gallery</h2>
+      <p class="hint">Everything the app can build, checked against your bricks. Tap a picture to open its plan. Where the full size needs more bricks, there's often a smaller version you can build right now.</p>
     </div>
-    <div id="ideas-status" class="status" aria-live="polite"></div>
-    <div id="ideas" class="ideas"></div>
+    <div class="colorbar" data-colorbar></div>
+    <div class="filters" id="gallery-filters" role="group" aria-label="Show"></div>
+    <div id="gallery-status" class="status" aria-live="polite"></div>
+    <div id="gallery" class="ideas"></div>
   </section>
 
   <section id="view-build" class="view" aria-labelledby="h-build" hidden>
@@ -87,11 +92,8 @@
       <div class="panel viewer">
         <div class="viewer-bar">
           <h3 id="step-title">Whole model</h3>
-          <div class="seg" role="group" aria-label="Colour by">
-            <button type="button" data-color="type">Colour by brick</button>
-            <button type="button" data-color="role">Colour by part</button>
-          </div>
         </div>
+        <div class="colorbar" data-colorbar></div>
         <div class="view3d" id="view3d"></div>
         <div class="steps">
           <button type="button" class="btn small" id="step-prev" aria-label="Previous layer">◀</button>
@@ -119,6 +121,16 @@
     <div id="reference"></div>
   </section>
 </main>
+
+<div class="modal" id="confirm" role="dialog" aria-modal="true" aria-labelledby="confirm-msg" hidden>
+  <div class="modal-box">
+    <p id="confirm-msg"></p>
+    <div class="cta-row">
+      <button type="button" class="btn primary" id="confirm-ok">OK</button>
+      <button type="button" class="btn" id="confirm-cancel">Cancel</button>
+    </div>
+  </div>
+</div>
 
 <footer class="foot">
   <p>Brick Planner is an independent tool for stud-and-tube building bricks. It is not affiliated with or endorsed by the LEGO Group. LEGO® is a trademark of the LEGO Group.</p>

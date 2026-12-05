@@ -1,8 +1,8 @@
 // Runs the search-heavy planning off the main thread so the UI never freezes.
-// Protocol: { id, kind: 'plan' | 'fit' | 'ideas', args } -> { id, ok, result }
-//           progress for 'ideas': { id, progress: [done, total] }
+// Protocol: { id, kind: 'plan' | 'fit' | 'gallery' | 'ideas', args } -> { id, ok, result }
+//           progress for 'gallery' and 'ideas': { id, progress: [done, total] }
 
-import { planBuild, fitLargest, buildIdeas } from './planner.js';
+import { planBuild, fitLargest, buildIdeas, buildGallery } from './planner.js';
 
 self.onmessage = (event) => {
   const { id, kind, args } = event.data || {};
@@ -10,6 +10,7 @@ self.onmessage = (event) => {
     let result;
     if (kind === 'plan') result = planBuild(args.buildId, args.params, args.inventory);
     else if (kind === 'fit') result = fitLargest(args.buildId, args.params, args.inventory);
+    else if (kind === 'gallery') result = buildGallery(args.inventory, { onProgress: (d, t) => self.postMessage({ id, progress: [d, t] }) });
     else if (kind === 'ideas') result = buildIdeas(args.inventory, { onProgress: (d, t) => self.postMessage({ id, progress: [d, t] }) });
     else throw new Error(`Unknown job: ${kind}`);
     self.postMessage({ id, ok: true, result });

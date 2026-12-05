@@ -41,7 +41,19 @@ export const BRICKS = Object.freeze([
 ].map((b) => Object.freeze({ ...b, studs: b.w * b.l })));
 
 export const BRICK_BY_ID = Object.freeze(Object.fromEntries(BRICKS.map((b) => [b.id, b])));
+
+// Baseplates: thin plates with studs on top, used as the ground under a
+// build (a yard, a garden). Design IDs as listed by BrickLink and Brick Architect.
+// Colours vary by set; the app draws them green.
+export const BASEPLATES = Object.freeze([
+  { id: 'bp16', size: 16, part: '3867', name: 'Baseplate 16 × 16' },
+  { id: 'bp32', size: 32, part: '3811', name: 'Baseplate 32 × 32' },
+  { id: 'bp48', size: 48, part: '4186', name: 'Baseplate 48 × 48' },
+].map(Object.freeze));
+export const BASEPLATE_BY_ID = Object.freeze(Object.fromEntries(BASEPLATES.map((b) => [b.id, b])));
+export const BASEPLATE_BY_SIZE = Object.freeze(Object.fromEntries(BASEPLATES.map((b) => [b.size, b])));
 export const BRICK_IDS = Object.freeze(BRICKS.map((b) => b.id));
+export const PART_IDS = Object.freeze([...BRICK_IDS, ...BASEPLATES.map((b) => b.id)]);
 
 // One colour per brick type, so a step in the instructions can say
 // "the orange ones are 2 × 4". Chosen to stay distinct from each other.

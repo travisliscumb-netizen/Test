@@ -10,6 +10,8 @@ export class Shape {
     this.width = width;
     this.depth = depth;
     this.layers = [];
+    this.baseplate = 0; // stud size of the baseplate under the build, 0 = none
+    this.trees = 0;     // trees actually planted (may be fewer than asked)
   }
   layer(z) {
     while (this.layers.length <= z) this.layers.push(new Map());
@@ -112,13 +114,118 @@ function windowSlots(len, t) {
   return out;
 }
 
+// ------------------------------------------------------------------ house, yard, trees
+
+/** Walls, door, windows and roof of a house with its front-left corner at (ox, oy). */
+function addHouse(s, p, ox, oy) {
+  const w = clampInt(p.width, 4, 64), d = clampInt(p.depth, 4, 64);
+  const H = clampInt(p.wallHeight, 2, 20), t = clampInt(p.thick, 1, 2);
+  const base = p.floor ? 1 : 0;
+  if (p.floor) s.rect(ox, oy, w, d, 0, 'floor');
+  for (let z = 0; z < H; z++) s.ring(ox, oy, w, d, t, base + z, 'wall');
+
+  const doorX = Math.floor(w / 2) - 1;
+  const hasDoor = p.door && H >= 2 && w >= 2 * t + 4;
+  if (hasDoor) {
+    const doorH = H >= 4 ? H - 2 : H - 1;
+    for (let z = 0; z < doorH; z++) for (let x = doorX; x < doorX + 2; x++) for (let y = 0; y < t; y++) s.remove(ox + x, oy + y, base + z);
+  }
+  const rows = p.windows ? windowRows(H) : null;
+  if (rows) {
+    // A window is a 2-stud gap two courses tall, cut through the wall's full thickness.
+    const cut = (len, alongX, far, isFront) => {
+      for (const a of windowSlots(len, t)) {
+        if (isFront && hasDoor && a + 2 > doorX - 1 && a < doorX + 3) continue;
+        for (let z = rows[0]; z < rows[1]; z++) for (let i = 0; i < 2; i++) for (let j = 0; j < t; j++) {
+          if (alongX) s.remove(ox + a + i, oy + (far ? d - 1 - j : j), base + z);
+          else s.remove(ox + (far ? w - 1 - j : j), oy + a + i, base + z);
+        }
+      }
+    };
+    cut(w, true, false, true);
+    cut(w, true, true, false);
+    cut(d, false, false, false);
+    cut(d, false, true, false);
+  }
+  if (p.roof === 'hip') hipRoof(s, ox, oy, w, d, base + H, 'roof');
+  else if (p.roof === 'gable') gableRoof(s, ox, oy, w, d, t, base + H, 'roof', 'wall');
+}
+
+const PLATE_SIZES = [16, 32, 48];
+
+/**
+ * Where a house sits on its baseplate: centred left to right, near the back,
+ * leaving the front for the yard. Returns null for no yard, or when the house
+ * is too big for the chosen plate (the caller then builds it without one).
+ */
+export function houseLot(p) {
+  const yard = String(p.yard ?? 'none');
+  if (yard === 'none') return null;
+  const w = clampInt(p.width, 4, 64), d = clampInt(p.depth, 4, 64);
+  const fits = (n) => n - w >= 2 && n - d >= 4;
+  // "Auto" also leaves a front yard deep enough for a tree (4 studs plus a
+  // stud of space each side) when trees were asked for.
+  const roomy = (n) => fits(n) && (clampInt(p.trees, 0, 16) === 0 || n - d >= 2 + TREE_SIZES.small.box + 2);
+  const size = yard === 'auto' ? (PLATE_SIZES.find(roomy) || PLATE_SIZES.find(fits)) : Number(yard);
+  if (!size || !fits(size)) return null;
+  const back = Math.min(2, size - d - 4);
+  return { size, ox: Math.floor((size - w) / 2), oy: size - d - back };
+}
+
+// Trees: a 2 × 2 trunk with a stepped canopy. Every canopy course overhangs
+// the course below by one stud at most, so the tiler can always anchor it.
+export const TREE_SIZES = Object.freeze({
+  small: { box: 4, trunk: 3, canopy: [4, 4, 2] },
+  large: { box: 6, trunk: 5, canopy: [4, 6, 6, 4, 2] },
+});
+
+/** Add a tree whose canopy box has its top-left corner at (x, y). */
+export function addTree(s, x, y, size = 'small') {
+  const t = TREE_SIZES[size] || TREE_SIZES.small;
+  const c = Math.floor(t.box / 2) - 1; // trunk offset inside the box
+  for (let z = 0; z < t.trunk; z++) s.rect(x + c, y + c, 2, 2, z, 'trunk');
+  t.canopy.forEach((n, k) => {
+    const o = Math.floor((t.box - n) / 2);
+    s.rect(x + o, y + o, n, n, t.trunk + k, 'leaves');
+  });
+}
+
+/**
+ * Plant up to `count` trees on an n × n lot, one stud apart, away from the
+ * rectangles in `keepOut`. Positions are chosen far-from-each-other first, so
+ * a few trees spread across the yard instead of bunching in a corner.
+ * Returns how many were planted.
+ */
+function plantTrees(s, n, count, keepOut, size) {
+  if (count <= 0) return 0;
+  const box = TREE_SIZES[size].box;
+  const clear = (x, y) => keepOut.every(([kx, ky, kw, kd]) => x + box <= kx || x >= kx + kw || y + box <= ky || y >= ky + kd);
+  const spots = [];
+  for (let y = 0; y + box <= n; y++) for (let x = 0; x + box <= n; x++) if (clear(x, y)) spots.push([x, y]);
+  const chosen = [];
+  while (chosen.length < count) {
+    let best = null, bestScore = -1;
+    for (const [x, y] of spots) {
+      if (chosen.some(([cx, cy]) => Math.abs(cx - x) < box + 1 && Math.abs(cy - y) < box + 1)) continue;
+      // Farthest from trees already planted; the first goes to the front-left.
+      const score = chosen.length ? Math.min(...chosen.map(([cx, cy]) => (cx - x) ** 2 + (cy - y) ** 2)) : (n - x) + (n - y);
+      if (score > bestScore) { best = [x, y]; bestScore = score; }
+    }
+    if (!best) break;
+    chosen.push(best);
+  }
+  for (const [x, y] of chosen) addTree(s, x, y, size);
+  return chosen.length;
+}
+
 // ------------------------------------------------------------------ builds
 
 export const BUILDS = [
   {
     id: 'house',
     name: 'House',
-    blurb: 'Four walls, a door, windows with lintels, and a stepped roof. The house planner reports its footprint and interior floor area.',
+    group: 'houses',
+    blurb: 'Four walls, a door, windows with lintels and a stepped roof. Put it on a baseplate to add a yard with trees and a path to the door.',
     params: [
       { key: 'width', label: 'Width (studs)', type: 'int', min: 4, max: 64, default: 16 },
       { key: 'depth', label: 'Depth (studs)', type: 'int', min: 4, max: 64, default: 12 },
@@ -128,44 +235,34 @@ export const BUILDS = [
       { key: 'door', label: 'Door', type: 'bool', default: true },
       { key: 'windows', label: 'Windows', type: 'bool', default: true },
       { key: 'floor', label: 'Solid floor layer', type: 'bool', default: false },
+      { key: 'yard', label: 'Yard (baseplate)', type: 'select', options: [['none', 'No yard'], ['auto', 'Smallest baseplate that fits'], ['16', '16 × 16 baseplate'], ['32', '32 × 32 baseplate'], ['48', '48 × 48 baseplate']], default: 'none' },
+      { key: 'trees', label: 'Trees in the yard', type: 'int', min: 0, max: 16, default: 3 },
+      { key: 'path', label: 'Path to the door', type: 'bool', default: true },
     ],
     build(p) {
       const w = clampInt(p.width, 4, 64), d = clampInt(p.depth, 4, 64);
-      const H = clampInt(p.wallHeight, 2, 20), t = clampInt(p.thick, 1, 2);
-      const s = new Shape(w, d);
-      const base = p.floor ? 1 : 0;
-      if (p.floor) s.rect(0, 0, w, d, 0, 'floor');
-      for (let z = 0; z < H; z++) s.ring(0, 0, w, d, t, base + z, 'wall');
-
-      if (p.door && H >= 2 && w >= 2 * t + 4) {
-        const doorH = H >= 4 ? H - 2 : H - 1;
-        const dx = Math.floor(w / 2) - 1;
-        for (let z = 0; z < doorH; z++) for (let x = dx; x < dx + 2; x++) for (let y = 0; y < t; y++) s.remove(x, y, base + z);
+      const lot = houseLot(p);
+      if (!lot) {
+        const s = new Shape(w, d);
+        addHouse(s, p, 0, 0);
+        return s;
       }
-      const rows = p.windows ? windowRows(H) : null;
-      if (rows) {
-        const doorX = Math.floor(w / 2) - 1;
-        const cut = (along, len, fixed, axisX, isFront) => {
-          for (const a of windowSlots(len, t)) {
-            if (isFront && p.door && a + 2 > doorX - 1 && a < doorX + 3) continue;
-            for (let z = rows[0]; z < rows[1]; z++) for (let i = 0; i < 2; i++) for (let j = 0; j < t; j++) {
-              if (axisX) s.remove(a + i, fixed === 0 ? j : fixed - j, base + z);
-              else s.remove(fixed === 0 ? j : fixed - j, a + i, base + z);
-            }
-          }
-        };
-        cut('x', w, 0, true, true);
-        cut('x', w, d - 1, true, false);
-        cut('y', d, 0, false, false);
-        cut('y', d, w - 1, false, false);
+      const s = new Shape(lot.size, lot.size);
+      s.baseplate = lot.size;
+      addHouse(s, p, lot.ox, lot.oy);
+      const doorX = lot.ox + Math.floor(w / 2) - 1;
+      const keepOut = [[lot.ox - 1, lot.oy - 1, w + 2, d + 2]];
+      if (p.path && p.door) {
+        for (let y = 0; y < lot.oy; y++) for (let x = doorX; x < doorX + 2; x++) s.add(x, y, 0, 'path');
+        keepOut.push([doorX - 1, 0, 4, lot.oy]);
       }
-      if (p.roof === 'hip') hipRoof(s, 0, 0, w, d, base + H, 'roof');
-      else if (p.roof === 'gable') gableRoof(s, 0, 0, w, d, t, base + H, 'roof', 'wall');
+      s.trees = plantTrees(s, lot.size, clampInt(p.trees, 0, 16), keepOut, 'small');
       return s;
     },
     metrics(p) {
-      const t = clampInt(p.thick, 1, 2);
-      return { footprint: [clampInt(p.width, 4, 64), clampInt(p.depth, 4, 64)], interior: [clampInt(p.width, 4, 64) - 2 * t, clampInt(p.depth, 4, 64) - 2 * t] };
+      const t = clampInt(p.thick, 1, 2), w = clampInt(p.width, 4, 64), d = clampInt(p.depth, 4, 64);
+      const lot = houseLot(p);
+      return { footprint: [w, d], interior: [w - 2 * t, d - 2 * t], lot: lot ? lot.size : 0 };
     },
     // Size ladder for "biggest that fits": scale width, keep the depth ratio.
     ladder(p) {
@@ -181,6 +278,7 @@ export const BUILDS = [
   {
     id: 'castle',
     name: 'Castle',
+    group: 'castles',
     blurb: 'A walled courtyard with four corner towers, battlements and a gatehouse opening.',
     params: [
       { key: 'size', label: 'Size (studs)', type: 'int', min: 12, max: 64, default: 20 },
@@ -212,6 +310,7 @@ export const BUILDS = [
   {
     id: 'tower',
     name: 'Tower',
+    group: 'castles',
     blurb: 'A hollow square tower with battlements, the classic way to stack a pile of one brick type high.',
     params: [
       { key: 'size', label: 'Size (studs)', type: 'int', min: 3, max: 24, default: 6 },
@@ -231,6 +330,7 @@ export const BUILDS = [
   {
     id: 'pyramid',
     name: 'Step pyramid',
+    group: 'other',
     blurb: 'A ziggurat that steps in one stud per layer. Solid uses lots of bricks; hollow saves them.',
     params: [
       { key: 'base', label: 'Base (studs)', type: 'int', min: 2, max: 48, default: 12 },
@@ -251,6 +351,7 @@ export const BUILDS = [
   {
     id: 'bridge',
     name: 'Arch bridge',
+    group: 'other',
     blurb: 'A corbelled arch: each course reaches one stud further over the gap until it closes, then a deck with railings.',
     params: [
       { key: 'length', label: 'Length (studs)', type: 'int', min: 8, max: 64, default: 20 },
@@ -280,6 +381,7 @@ export const BUILDS = [
   {
     id: 'stairs',
     name: 'Staircase',
+    group: 'other',
     blurb: 'Solid steps, one brick tall and two studs deep each. Makes a good use of a big pile of one type.',
     params: [
       { key: 'steps', label: 'Steps', type: 'int', min: 1, max: 24, default: 6 },
@@ -293,6 +395,51 @@ export const BUILDS = [
     },
     metrics(p) { return { footprint: [2 * clampInt(p.steps, 1, 24), clampInt(p.width, 1, 16)], interior: [0, 0] }; },
     ladder(p) { const out = []; for (let n = 1; n <= 24; n++) out.push({ ...p, steps: n }); return out; },
+  },
+  {
+    id: 'garden',
+    name: 'Garden',
+    group: 'yards',
+    blurb: 'A baseplate planted with trees, with an optional path through the middle.',
+    params: [
+      { key: 'plate', label: 'Baseplate', type: 'select', options: [[16, '16 × 16'], [32, '32 × 32'], [48, '48 × 48']], default: 32 },
+      { key: 'trees', label: 'Trees', type: 'int', min: 1, max: 30, default: 5 },
+      { key: 'treeSize', label: 'Tree size', type: 'select', options: [['small', 'Small (4 × 4)'], ['large', 'Large (6 × 6)']], default: 'small' },
+      { key: 'path', label: 'Path through the middle', type: 'bool', default: true },
+    ],
+    build(p) {
+      const n = Number(p.plate) || 32;
+      const s = new Shape(n, n);
+      s.baseplate = n;
+      const keepOut = [];
+      if (p.path) {
+        const px = Math.floor(n / 2) - 1;
+        for (let y = 0; y < n; y++) for (let x = px; x < px + 2; x++) s.add(x, y, 0, 'path');
+        keepOut.push([px - 1, 0, 4, n]);
+      }
+      s.trees = plantTrees(s, n, clampInt(p.trees, 1, 30), keepOut, p.treeSize === 'large' ? 'large' : 'small');
+      return s;
+    },
+    metrics(p) { const n = Number(p.plate) || 32; return { footprint: [n, n], interior: [0, 0], lot: n }; },
+    ladder(p) { const out = []; for (let t = 1; t <= 30; t++) out.push({ ...p, trees: t }); return out; },
+  },
+  {
+    id: 'tree',
+    name: 'Tree',
+    group: 'yards',
+    blurb: 'One tree: a 2 × 2 trunk with a stepped canopy. Stands on its own or on a baseplate.',
+    params: [
+      { key: 'treeSize', label: 'Tree size', type: 'select', options: [['small', 'Small (4 × 4, 6 high)'], ['large', 'Large (6 × 6, 10 high)']], default: 'small' },
+    ],
+    build(p) {
+      const size = p.treeSize === 'large' ? 'large' : 'small';
+      const box = TREE_SIZES[size].box;
+      const s = new Shape(box, box);
+      addTree(s, 0, 0, size);
+      return s;
+    },
+    metrics(p) { const b = TREE_SIZES[p.treeSize === 'large' ? 'large' : 'small'].box; return { footprint: [b, b], interior: [0, 0] }; },
+    ladder(p) { return [{ ...p, treeSize: 'small' }, { ...p, treeSize: 'large' }]; },
   },
 ];
 

@@ -9,21 +9,26 @@ brick counts are stored in this browser only.
 ## What it does
 
 - **My bricks**: count 11 common full-height bricks (1×1, 1×2, 1×3, 1×4,
-  1×6, 1×8, 2×2, 2×3, 2×4, 2×6, 2×8). Each row shows the part number and the
-  real size in millimetres.
-- **Ideas**: the largest version of each build your pile can make, ranked by
-  how much of the pile it uses. Builds: house (several styles), castle,
-  tower, step pyramid, arch bridge, staircase.
-- **Build**: size any build yourself, or press *Biggest that fits my bricks*.
+  1×6, 1×8, 2×2, 2×3, 2×4, 2×6, 2×8) and your baseplates (16×16, 32×32,
+  48×48). Each row shows the part number and the real size.
+- **Gallery**: every design (houses, houses with yards, gardens, trees,
+  castles, towers, pyramids, a bridge, a staircase) with a picture, checked
+  against your pile: "Ready to build", or what it still needs. When the full
+  size is out of reach, a smaller version that fits your bricks is offered.
+  Filter by group or show only what you can build now.
+- **Colours**: everything is drawn in plain white by default, so you choose
+  the colours. Switch to one colour of your choice, multicolour (walls, roof,
+  leaves, trunks...), or colour by brick size to follow the layer plans.
+- **Build**: size any design, or press *Biggest that fits my bricks*.
+  Houses take a yard on a baseplate, with trees and a path to the door.
   You get:
-  - the brick list, compared with what you own;
-  - a shopping list for anything you're short (the plan uses your bricks first);
-  - the footprint in studs, cm, inches, and its area in cm², in² and ft²,
-    plus the interior floor area for houses, castles and towers;
-  - a 3D model you can orbit, and step-by-step layer plans (the layer below
-    in grey, each new brick labelled with its size).
-- **Dimensions**: the measurements of the stud-and-tube system and of every
-  brick, with sources.
+  - the parts list compared with what you own, and a shopping list
+    (bricks and baseplate) for anything you're short;
+  - footprint and area in studs, cm², in² and ft²; for a yard, the lot,
+    the house footprint and the yard area; interior floor area;
+  - a 3D model you can orbit, and step-by-step layer plans.
+- **Dimensions**: the measurements of the stud-and-tube system, every
+  brick and every baseplate, with sources.
 
 "Square footage" is the physical area the model covers on your table, not a
 scaled real-world house.

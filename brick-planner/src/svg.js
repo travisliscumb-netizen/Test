@@ -2,7 +2,7 @@
 // isometric thumbnails for build ideas. Pure functions, no DOM.
 
 import { BRICK_BY_ID, TYPE_COLORS } from './bricks.js';
-import { colorFor } from './colors.js';
+import { colorFor, BASEPLATE_COLOR } from './colors.js';
 import { KEY } from './tiler.js';
 
 const f = (n) => Math.round(n * 1000) / 1000;
@@ -30,11 +30,12 @@ export function brickIcon(id, unit = 14) {
  * Instruction plan for one layer: the previous layer as a grey ghost, this
  * layer's bricks in colour with studs and a size label.
  */
-export function layerPlan(plan, z, { colorMode = 'type', unit = 24 } = {}) {
+export function layerPlan(plan, z, { colorMode = 'white', solid, unit = 24 } = {}) {
   const [W, D] = plan.footprintStuds;
   const pad = 0.5;
   const vb = `${-pad} ${-pad} ${W + 2 * pad} ${D + 2 * pad}`;
   let out = `<svg class="layer-plan" viewBox="${vb}" width="${(W + 2 * pad) * unit}" height="${(D + 2 * pad) * unit}" role="img" aria-label="Layer ${z + 1} plan, ${W} by ${D} studs">`;
+  if (plan.baseplate) out += `<rect x="0" y="0" width="${W}" height="${D}" fill="${BASEPLATE_COLOR}" opacity="0.35"/>`;
   // Grid
   out += `<g stroke="#2d333b" stroke-width="0.02">`;
   for (let x = 0; x <= W; x++) out += `<line x1="${x}" y1="0" x2="${x}" y2="${D}"/>`;
@@ -47,7 +48,7 @@ export function layerPlan(plan, z, { colorMode = 'type', unit = 24 } = {}) {
   // This layer
   for (const b of plan.bricks) {
     if (b.z !== z) continue;
-    const c = colorFor(b, colorMode), edge = shade(c, 0.55);
+    const c = colorFor(b, colorMode, solid), edge = shade(c, 0.55);
     out += `<g class="pb" data-type="${b.type}"><rect x="${b.x + 0.06}" y="${b.y + 0.06}" width="${b.dx - 0.12}" height="${b.dy - 0.12}" rx="0.1" fill="${c}" stroke="${edge}" stroke-width="0.08"/>`;
     for (let j = 0; j < b.dy; j++) for (let i = 0; i < b.dx; i++) {
       out += `<circle cx="${b.x + i + 0.5}" cy="${b.y + j + 0.5}" r="0.3" fill="${c}" stroke="${edge}" stroke-width="0.05"/>`;
@@ -69,11 +70,11 @@ export function layerPlan(plan, z, { colorMode = 'type', unit = 24 } = {}) {
  * ascending), and only faces whose neighbour is empty, so painter's order is
  * exact for this viewing direction.
  */
-export function isoThumb(plan, { colorMode = 'role', size = 160 } = {}) {
+export function isoThumb(plan, { colorMode = 'white', solid, size = 160 } = {}) {
   const cells = new Map(); // "x,y,z" packed -> colour
   const pack = (x, y, z) => (z * KEY + y) * KEY + x;
   for (const b of plan.bricks) {
-    const c = colorFor(b, colorMode);
+    const c = colorFor(b, colorMode, solid);
     for (let j = 0; j < b.dy; j++) for (let i = 0; i < b.dx; i++) cells.set(pack(b.x + i, b.y + j, b.z), c);
   }
   const cos = Math.cos(Math.PI / 6), sin = Math.sin(Math.PI / 6), hz = 1.2;
@@ -90,6 +91,12 @@ export function isoThumb(plan, { colorMode = 'role', size = 160 } = {}) {
     const s = pts.map(([x, y, z]) => { const [px, py] = P(x, y, z); minX = Math.min(minX, px); maxX = Math.max(maxX, px); minY = Math.min(minY, py); maxY = Math.max(maxY, py); return `${f(px)},${f(py)}`; }).join(' ');
     polys.push(`<polygon points="${s}" fill="${fill}"/>`);
   };
+  if (plan.baseplate) { // the plate's top face and its two front edges, under everything
+    const n = plan.baseplate.size, t = 0.15;
+    poly([[0, 0, 0], [n, 0, 0], [n, n, 0], [0, n, 0]], BASEPLATE_COLOR);
+    poly([[n, 0, -t], [n, n, -t], [n, n, 0], [n, 0, 0]], shade(BASEPLATE_COLOR, 0.78));
+    poly([[0, n, -t], [n, n, -t], [n, n, 0], [0, n, 0]], shade(BASEPLATE_COLOR, 0.62));
+  }
   for (const [x, y, z, c] of list) {
     if (!cells.has(pack(x, y, z + 1))) poly([[x, y, z + 1], [x + 1, y, z + 1], [x + 1, y + 1, z + 1], [x, y + 1, z + 1]], c);
     if (!cells.has(pack(x + 1, y, z))) poly([[x + 1, y, z], [x + 1, y + 1, z], [x + 1, y + 1, z + 1], [x + 1, y, z + 1]], shade(c, 0.78));
