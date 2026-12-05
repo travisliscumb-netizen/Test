@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121418">
+<meta name="description" content="Count your bricks, get build ideas sized to your pile, and plan houses layer by layer in 3D.">
+<title>Brick Planner</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="src/styles.css">
+<script type="module" src="src/app.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="logo" aria-hidden="true"></span>
+    <div>
+      <h1>Brick Planner</h1>
+      <p class="tag">Count your bricks. Plan what to build.</p>
+    </div>
+  </div>
+  <div class="pile" id="pile-summary" aria-live="polite"></div>
+</header>
+
+<nav class="tabs" aria-label="Sections">
+  <a href="#bricks" data-tab="bricks">My bricks</a>
+  <a href="#ideas" data-tab="ideas">Ideas</a>
+  <a href="#build" data-tab="build">Build</a>
+  <a href="#reference" data-tab="reference">Dimensions</a>
+</nav>
+
+<main>
+  <section id="view-bricks" class="view" aria-labelledby="h-bricks">
+    <div class="view-head">
+      <h2 id="h-bricks">My bricks</h2>
+      <p class="hint">Enter how many of each brick you have. Everything is saved on this device.</p>
+    </div>
+    <div class="presets" role="group" aria-label="Quick fill">
+      <button type="button" class="btn ghost" data-preset="clear">Clear all</button>
+      <button type="button" class="btn ghost" data-preset="example">10 × 2×4, 4 × 2×2, 8 × 1×1</button>
+      <button type="button" class="btn ghost" data-preset="hundred">100 × 2×4</button>
+      <button type="button" class="btn ghost" data-preset="tub">Big mixed tub</button>
+    </div>
+    <ul class="inventory" id="inventory"></ul>
+    <div class="cta-row">
+      <a class="btn primary" href="#ideas">Show me what I can build</a>
+    </div>
+  </section>
+
+  <section id="view-ideas" class="view" aria-labelledby="h-ideas" hidden>
+    <div class="view-head">
+      <h2 id="h-ideas">Build ideas</h2>
+      <p class="hint">The biggest version of each build that your bricks can make, ranked by how much of your pile it uses.</p>
+    </div>
+    <div id="ideas-status" class="status" aria-live="polite"></div>
+    <div id="ideas" class="ideas"></div>
+  </section>
+
+  <section id="view-build" class="view" aria-labelledby="h-build" hidden>
+    <div class="view-head">
+      <h2 id="h-build">Build planner</h2>
+      <p class="hint">Pick a build and size it. You get a brick list, a shopping list for anything you're short, a 3D model and step-by-step layer plans.</p>
+    </div>
+    <div class="build-picker" id="build-picker" role="tablist" aria-label="Build type"></div>
+    <form id="params" class="params" novalidate></form>
+    <div class="cta-row">
+      <button type="button" class="btn primary" id="btn-plan">Plan it</button>
+      <button type="button" class="btn" id="btn-fit">Biggest that fits my bricks</button>
+    </div>
+    <div id="build-status" class="status" aria-live="polite"></div>
+
+    <div id="result" hidden>
+      <div class="stats" id="stats"></div>
+      <div class="split">
+        <div class="panel">
+          <h3>Bricks</h3>
+          <table class="parts" id="parts"></table>
+        </div>
+        <div class="panel" id="shopping-panel">
+          <h3>Shopping list</h3>
+          <div id="shopping"></div>
+        </div>
+      </div>
+
+      <div class="panel viewer">
+        <div class="viewer-bar">
+          <h3 id="step-title">Whole model</h3>
+          <div class="seg" role="group" aria-label="Colour by">
+            <button type="button" data-color="type">Colour by brick</button>
+            <button type="button" data-color="role">Colour by part</button>
+          </div>
+        </div>
+        <div class="view3d" id="view3d"></div>
+        <div class="steps">
+          <button type="button" class="btn small" id="step-prev" aria-label="Previous layer">◀</button>
+          <input type="range" id="step-range" min="0" max="0" value="0" aria-label="Layer">
+          <button type="button" class="btn small" id="step-next" aria-label="Next layer">▶</button>
+          <button type="button" class="btn small" id="step-all">Whole model</button>
+        </div>
+        <div class="legend" id="legend"></div>
+      </div>
+
+      <div class="panel">
+        <h3 id="layer-title">Layer plan</h3>
+        <p class="hint">Grey shows the layer underneath. Each coloured brick is labelled with its size. Rotated labels mean the brick runs top to bottom.</p>
+        <div class="layer-wrap" id="layer-plan"></div>
+        <ul class="step-list" id="step-list"></ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-reference" class="view" aria-labelledby="h-ref" hidden>
+    <div class="view-head">
+      <h2 id="h-ref">Brick dimensions</h2>
+      <p class="hint">How the system is sized, and the measurements of every brick in this app.</p>
+    </div>
+    <div id="reference"></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>Brick Planner is an independent tool for stud-and-tube building bricks. It is not affiliated with or endorsed by the LEGO Group. LEGO® is a trademark of the LEGO Group.</p>
+</footer>
+</body>
+</html>

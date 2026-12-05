@@ -1,0 +1,270 @@
+// Brick Planner logic tests. Pure modules only (no DOM, no network).
+// Run: node tests/run.mjs
+
+import assert from 'node:assert/strict';
+import { BRICKS, BRICK_BY_ID, SYSTEM, TUBE_OUTER_DIAMETER, brickDimensions, spanMM, areaFromStuds, interiorArea, stackHeightMM } from '../src/bricks.js';
+import { BUILDS, BUILD_BY_ID, Shape, defaultParams, sanitizeParams } from '../src/shapes.js';
+import { tile, validate, key } from '../src/tiler.js';
+import { planBuild, fitLargest, buildIdeas, inventoryStuds, inventoryCount } from '../src/planner.js';
+import { layerPlan, isoThumb, brickIcon } from '../src/svg.js';
+import { load, save, cleanInventory, emptyInventory } from '../src/store.js';
+
+let pass = 0, fail = 0;
+const failures = [];
+function test(name, fn) {
+  try { fn(); pass++; console.log(`  ok   ${name}`); }
+  catch (err) { fail++; failures.push([name, err]); console.log(`  FAIL ${name}\n       ${err.message}`); }
+}
+function group(name) { console.log(`\n${name}`); }
+const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps, `${a} != ${b}`);
+
+// Seeded PRNG so property tests are reproducible.
+function rng(seed) {
+  let s = seed >>> 0;
+  return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+const UNLIMITED = Object.fromEntries(BRICKS.map((b) => [b.id, Infinity]));
+const TUB = { '1x1': 40, '1x2': 80, '1x3': 30, '1x4': 60, '1x6': 30, '1x8': 20, '2x2': 80, '2x3': 40, '2x4': 200, '2x6': 30, '2x8': 20 };
+
+// ---------------------------------------------------------------- dimensions
+group('dimensions');
+test('2 × 4 brick is 31.8 × 15.8 × 9.6 mm', () => {
+  const d = brickDimensions(BRICK_BY_ID['2x4']);
+  near(d.length, 31.8, 1e-9); near(d.width, 15.8, 1e-9); near(d.height, 9.6);
+  near(d.heightWithStuds, 11.3, 1e-9);
+});
+test('2 × 2 brick is 15.8 × 15.8 mm and 1 × 1 is 7.8 × 7.8 mm', () => {
+  const a = brickDimensions(BRICK_BY_ID['2x2']), b = brickDimensions(BRICK_BY_ID['1x1']);
+  near(a.length, 15.8, 1e-9); near(a.width, 15.8, 1e-9);
+  near(b.length, 7.8, 1e-9); near(b.width, 7.8, 1e-9);
+});
+test('width : height is 5 : 6, and five plates equal two studs', () => {
+  near(SYSTEM.studPitch / SYSTEM.brickHeight, 5 / 6, 1e-12);
+  near(5 * SYSTEM.plateHeight, 2 * SYSTEM.studPitch, 1e-12);
+  near(3 * SYSTEM.plateHeight, SYSTEM.brickHeight, 1e-12);
+});
+test('LDU: stud 20, brick 24, plate 8', () => {
+  near(SYSTEM.studPitch / SYSTEM.ldu, 20, 1e-9);
+  near(SYSTEM.brickHeight / SYSTEM.ldu, 24, 1e-9);
+  near(SYSTEM.plateHeight / SYSTEM.ldu, 8, 1e-9);
+});
+test('bottom tube touches four studs: 8√2 − 4.8 ≈ 6.51 mm', () => near(TUBE_OUTER_DIAMETER, 6.5137, 1e-4));
+test('catalog: 11 types, unique ids and part numbers, w ≤ l', () => {
+  assert.equal(BRICKS.length, 11);
+  assert.equal(new Set(BRICKS.map((b) => b.id)).size, 11);
+  assert.equal(new Set(BRICKS.map((b) => b.part)).size, 11);
+  for (const b of BRICKS) { assert.ok(b.w <= b.l); assert.equal(b.studs, b.w * b.l); }
+  assert.equal(BRICK_BY_ID['2x4'].part, '3001');
+  assert.equal(BRICK_BY_ID['2x2'].part, '3003');
+  assert.equal(BRICK_BY_ID['1x1'].part, '3005');
+});
+test('area conversions are consistent', () => {
+  const a = areaFromStuds(32, 32);
+  near(a.widthMM, 255.8, 1e-9);
+  near(a.cm2, (255.8 * 255.8) / 100, 1e-9);
+  near(a.in2, a.cm2 * 100 / 645.16, 1e-9);
+  near(a.ft2, a.in2 / 144, 1e-12);
+  assert.equal(areaFromStuds(0, 5).cm2, 0);
+  near(interiorArea(14, 10).widthMM, 112.2, 1e-9);
+  near(stackHeightMM(6), 6 * 9.6 + 1.7, 1e-9);
+  assert.equal(stackHeightMM(0), 0);
+  near(spanMM(1), 7.8, 1e-12);
+});
+
+// ---------------------------------------------------------------- tiler
+group('tiler');
+test('every default build tiles exactly with unlimited bricks', () => {
+  for (const b of BUILDS) {
+    const shape = b.build(defaultParams(b));
+    const r = tile(shape, UNLIMITED);
+    assert.ok(r.ok, `${b.id} failed at layer ${r.layer}`);
+    assert.deepEqual(validate(shape, r, UNLIMITED), [], b.id);
+  }
+});
+test('a lone cell needs a 1 × 1: fails without one, succeeds with one', () => {
+  const s = new Shape(1, 1); s.add(0, 0, 0, 'wall');
+  assert.equal(tile(s, { '2x4': 50 }).ok, false);
+  const r = tile(s, { '1x1': 1 });
+  assert.ok(r.ok); assert.deepEqual(r.used, { '1x1': 1 });
+});
+test('never uses more than the inventory', () => {
+  const s = new Shape(8, 2); for (let z = 0; z < 3; z++) s.rect(0, 0, 8, 2, z, 'wall');
+  const inv = { '2x4': 5, '2x2': 2 };
+  const r = tile(s, inv);
+  assert.ok(r.ok);
+  assert.deepEqual(validate(s, r, inv), []);
+  assert.ok((r.used['2x4'] || 0) <= 5 && (r.used['2x2'] || 0) <= 2);
+});
+test('buy mode records exactly the shortfall', () => {
+  const shape = BUILD_BY_ID.tower.build(defaultParams(BUILD_BY_ID.tower));
+  const inv = { '2x4': 3 };
+  const r = tile(shape, inv, { buy: true });
+  assert.ok(r.ok);
+  for (const b of BRICKS) assert.equal(r.bought[b.id] || 0, Math.max(0, (r.used[b.id] || 0) - (inv[b.id] || 0)), b.id);
+});
+test('bricks over door and window openings rest on something', () => {
+  const p = { ...defaultParams(BUILD_BY_ID.house), width: 20, depth: 14, wallHeight: 7 };
+  const shape = BUILD_BY_ID.house.build(p);
+  const r = tile(shape, UNLIMITED);
+  assert.ok(r.ok);
+  assert.deepEqual(validate(shape, r, UNLIMITED), []); // includes the support check
+});
+test('walls are laid in running bond: under 5% of joints sit on joints', () => {
+  const cases = [
+    { width: 24, depth: 16, wallHeight: 10, thick: 1, roof: 'none', door: false, windows: false, floor: false },
+    { width: 16, depth: 12, wallHeight: 8, thick: 1, roof: 'gable', door: true, windows: true, floor: false },
+    { width: 20, depth: 20, wallHeight: 8, thick: 2, roof: 'none', door: true, windows: true, floor: false },
+  ];
+  for (const p of cases) {
+    const shape = BUILD_BY_ID.house.build(p);
+    const r = tile(shape, TUB);
+    assert.ok(r.ok);
+    // A joint is a boundary between two different bricks in one layer. Count
+    // the joints that also exist directly below (a "stacked" joint).
+    const at = shape.layers.map(() => new Map());
+    r.bricks.forEach((b, i) => { for (let j = 0; j < b.dy; j++) for (let k = 0; k < b.dx; k++) at[b.z].set(key(b.x + k, b.y + j), i); });
+    let joints = 0, stacked = 0;
+    for (let z = 1; z < shape.layers.length; z++) {
+      for (const [c, id] of at[z]) {
+        for (const n of [c + 1, c + 4096]) {
+          if (!at[z].has(n) || at[z].get(n) === id) continue;
+          joints++;
+          const a = at[z - 1].get(c), b = at[z - 1].get(n);
+          if (a !== undefined && b !== undefined && a !== b) stacked++;
+        }
+      }
+    }
+    assert.ok(joints > 0);
+    assert.ok(stacked / joints < 0.05, `${JSON.stringify(p)}: ${stacked}/${joints} joints stacked`);
+  }
+});
+test('deterministic: same input, same plan', () => {
+  const a = planBuild('castle', {}, TUB), b = planBuild('castle', {}, TUB);
+  assert.deepEqual(a.bricks, b.bricks);
+});
+
+// ---------------------------------------------------------------- shapes
+group('shapes');
+test('house has a door gap in the front wall and windows', () => {
+  const p = { width: 16, depth: 12, wallHeight: 6, thick: 1, roof: 'none', door: true, windows: true, floor: false };
+  const s = BUILD_BY_ID.house.build(p);
+  assert.equal(s.has(7, 0, 0), false); assert.equal(s.has(8, 0, 0), false); // door
+  assert.equal(s.has(7, 0, 5), true); // lintel course above the door
+  let windowGaps = 0;
+  for (let x = 0; x < 16; x++) if (!s.has(x, 11, 2)) windowGaps++;
+  assert.ok(windowGaps >= 2, 'back wall has a window');
+});
+test('hip roof closes and every course overlaps the one below', () => {
+  const s = BUILD_BY_ID.house.build({ width: 20, depth: 14, wallHeight: 4, thick: 1, roof: 'hip', door: false, windows: false, floor: false });
+  for (let z = 1; z < s.height; z++) {
+    let overlap = 0;
+    for (const c of s.layers[z].keys()) if (s.layers[z - 1].has(c)) overlap++;
+    assert.ok(overlap > 0, `layer ${z} floats`);
+  }
+  assert.ok(s.height > 4);
+});
+test('interior area for a 16 × 12 house with 1-stud walls is 14 × 10', () => {
+  const m = BUILD_BY_ID.house.metrics({ width: 16, depth: 12, thick: 1 });
+  assert.deepEqual(m.interior, [14, 10]);
+});
+test('sanitizeParams clamps and coerces', () => {
+  const p = sanitizeParams(BUILD_BY_ID.house, { width: '999', depth: -3, thick: '2', roof: 'castle', door: 'false', windows: true });
+  assert.equal(p.width, 64); assert.equal(p.depth, 4); assert.equal(p.thick, 2);
+  assert.equal(p.roof, 'gable'); assert.equal(p.door, false); assert.equal(p.windows, true);
+});
+test('every build at its extremes still produces a tileable shape', () => {
+  for (const b of BUILDS) {
+    for (const pick of ['min', 'max']) {
+      const raw = Object.fromEntries(b.params.map((d) => [d.key, d.type === 'int' ? d[pick] : d.default]));
+      if (pick === 'max' && b.id !== 'stairs') continue; // max sizes are large; min covers the edge cases
+      const shape = b.build(sanitizeParams(b, raw));
+      const r = tile(shape, UNLIMITED);
+      assert.ok(r.ok, `${b.id} ${pick}`);
+      assert.deepEqual(validate(shape, r, UNLIMITED), []);
+    }
+  }
+});
+
+// ---------------------------------------------------------------- planner
+group('planner');
+test('empty pile: the whole build is the shopping list', () => {
+  const p = planBuild('house', {}, {});
+  assert.ok(p.ok); assert.equal(p.buildable, false);
+  assert.deepEqual(p.bought, p.used);
+  assert.equal(p.boughtCount, p.usedCount);
+});
+test('big pile: default house needs nothing bought', () => {
+  const p = planBuild('house', {}, TUB);
+  assert.ok(p.ok && p.buildable, JSON.stringify(p.bought));
+});
+test('your example pile (10 × 2×4, 4 × 2×2, 8 × 1×1) gets valid ideas', () => {
+  const inv = { '2x4': 10, '2x2': 4, '1x1': 8 };
+  const ideas = buildIdeas(inv);
+  assert.ok(ideas.length > 0);
+  for (const i of ideas) {
+    assert.equal(i.boughtCount, 0);
+    for (const [id, n] of Object.entries(i.used)) assert.ok(n <= (inv[id] || 0), `${i.label} uses ${n} × ${id}`);
+  }
+});
+test('100 × 2×4 alone can make a house with 2-stud walls', () => {
+  const plan = fitLargest('house', { width: 12, depth: 12, wallHeight: 4, thick: 2, roof: 'none', door: false, windows: false, floor: false }, { '2x4': 100 });
+  assert.ok(plan, 'no house found');
+  assert.deepEqual(Object.keys(plan.used), ['2x4']);
+  assert.ok(plan.used['2x4'] <= 100);
+  assert.ok(plan.interiorStuds[0] >= 4);
+});
+test('fitLargest output always validates against the pile (property, 40 random piles)', () => {
+  const rand = rng(1234);
+  for (let t = 0; t < 40; t++) {
+    const inv = Object.fromEntries(BRICKS.map((b) => [b.id, rand() < 0.35 ? 0 : Math.floor(rand() * 60)]));
+    const build = BUILDS[t % BUILDS.length];
+    const plan = fitLargest(build.id, defaultParams(build), inv, { maxAttempts: 4 });
+    if (!plan) continue;
+    const shape = build.build(plan.params);
+    assert.deepEqual(validate(shape, plan, inv), [], `pile ${t} ${build.id}`);
+  }
+});
+test('ideas are ranked by share of the pile used', () => {
+  const ideas = buildIdeas(TUB);
+  for (let i = 1; i < ideas.length; i++) assert.ok(ideas[i - 1].share >= ideas[i].share);
+  assert.ok(ideas.some((i) => i.buildId === 'house'));
+});
+test('inventory totals', () => {
+  assert.equal(inventoryCount({ '2x4': 3, '1x1': 2, bogus: 9 }), 5);
+  assert.equal(inventoryStuds({ '2x4': 3, '1x1': 2 }), 26);
+});
+
+// ---------------------------------------------------------------- svg + store
+group('svg and storage');
+test('layer plan draws one group per brick in that layer', () => {
+  const p = planBuild('tower', {}, TUB);
+  const svg = layerPlan(p, 2);
+  const n = p.bricks.filter((b) => b.z === 2).length;
+  assert.equal((svg.match(/class="pb"/g) || []).length, n);
+  assert.ok(svg.startsWith('<svg') && svg.endsWith('</svg>'));
+});
+test('iso thumbnail and icons are well-formed SVG', () => {
+  const p = planBuild('pyramid', {}, TUB);
+  const svg = isoThumb(p);
+  assert.ok(/<polygon/.test(svg) && !/NaN/.test(svg));
+  for (const b of BRICKS) assert.ok(!/NaN/.test(brickIcon(b.id)));
+});
+test('storage round-trips and rejects junk', () => {
+  const mem = new Map();
+  const storage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  const st = load(storage);
+  assert.deepEqual(st.inventory, emptyInventory());
+  st.inventory['2x4'] = 7;
+  assert.ok(save(st, storage));
+  assert.equal(load(storage).inventory['2x4'], 7);
+  mem.set('brick-planner:v1', '{not json');
+  assert.deepEqual(load(storage).inventory, emptyInventory());
+  assert.deepEqual(cleanInventory({ '2x4': -4, '1x1': 'abc', '2x2': 3.9, '1x2': 1e9 }), { ...emptyInventory(), '2x2': 3, '1x2': 99999 });
+});
+
+console.log(`\n${pass} passed, ${fail} failed`);
+if (fail) {
+  for (const [name, err] of failures) console.error(`\n${name}\n${err.stack}`);
+  process.exit(1);
+}
