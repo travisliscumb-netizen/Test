@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#121418">
-<meta name="description" content="Count your bricks, get build ideas sized to your pile, and plan houses layer by layer in 3D.">
+<meta name="theme-color" content="#c8201a">
+<meta name="description" content="Count your bricks and see what you can build: houses, castles, towers, cars, trucks, boats and more, with 3D models and layer-by-layer plans.">
 <title>Brick Planner</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
@@ -15,20 +15,20 @@
 <body>
 <header class="top">
   <div class="brand">
-    <span class="logo" aria-hidden="true"></span>
+    <svg class="logo" viewBox="0 0 44 34" aria-hidden="true"><g fill="#ffcf1f" stroke="#7d5a00" stroke-width="1.5"><rect x="5" y="2" width="9" height="6" rx="1.5"/><rect x="17.5" y="2" width="9" height="6" rx="1.5"/><rect x="30" y="2" width="9" height="6" rx="1.5"/><rect x="1" y="7" width="42" height="25" rx="3"/></g><path d="M3 26h38" stroke="#d9a800" stroke-width="3"/></svg>
     <div>
       <h1>Brick Planner</h1>
-      <p class="tag">Count your bricks. Plan what to build.</p>
+      <p class="tag">Count your bricks. See what you can build.</p>
     </div>
   </div>
   <div class="pile" id="pile-summary" aria-live="polite"></div>
 </header>
 
 <nav class="tabs" aria-label="Sections">
-  <a href="#bricks" data-tab="bricks">My bricks</a>
-  <a href="#gallery" data-tab="gallery">Gallery</a>
-  <a href="#build" data-tab="build">Build</a>
-  <a href="#reference" data-tab="reference">Dimensions</a>
+  <a href="#bricks" data-tab="bricks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="9" width="19" height="11" rx="2"/><path d="M6 9V6h4v3M14 9V6h4v3"/></svg><span>My bricks</span></a>
+  <a href="#gallery" data-tab="gallery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg><span>Gallery</span></a>
+  <a href="#build" data-tab="build"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5 21 7.5v9L12 21.5 3 16.5v-9z"/><path d="M3 7.5 12 12.5l9-5M12 12.5v9"/></svg><span>Build</span></a>
+  <a href="#reference" data-tab="reference"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="7" width="19" height="10" rx="1.5"/><path d="M6.5 7v4M10.5 7v3M14.5 7v4M18.5 7v3"/></svg><span>Dimensions</span></a>
 </nav>
 
 <main>
@@ -42,10 +42,14 @@
       <button type="button" class="btn ghost" data-preset="example">10 × 2×4, 4 × 2×2, 8 × 1×1</button>
       <button type="button" class="btn ghost" data-preset="hundred">100 × 2×4</button>
       <button type="button" class="btn ghost" data-preset="tub">Big mixed tub</button>
+      <button type="button" class="btn ghost" data-preset="huge">Huge collection</button>
     </div>
     <ul class="inventory" id="inventory"></ul>
+    <h3 class="sub">Wheel sets</h3>
+    <p class="hint">One wheel set is an axle with a wheel on each end (like part 4600 with two wheels). Cars need two, longer trucks and buses need three.</p>
+    <ul class="inventory" id="wheels"></ul>
     <h3 class="sub">Baseplates</h3>
-    <p class="hint">Baseplates are the ground for yards and gardens. Count the ones you have.</p>
+    <p class="hint">Baseplates are the ground for yards, gardens and mosaics. Count the ones you have.</p>
     <ul class="inventory" id="plates"></ul>
     <div class="cta-row">
       <a class="btn primary" href="#gallery">Show me what I can build</a>
@@ -55,20 +59,24 @@
   <section id="view-gallery" class="view" aria-labelledby="h-gallery" hidden>
     <div class="view-head">
       <h2 id="h-gallery">Gallery</h2>
-      <p class="hint">Everything the app can build, checked against your bricks. Tap a picture to open its plan. Where the full size needs more bricks, there's often a smaller version you can build right now.</p>
+      <p class="hint">Everything the app can build, checked against your bricks. Tap a picture to open its plan. When the full size needs more bricks, there's often a smaller version you can build right now.</p>
     </div>
-    <div class="colorbar" data-colorbar></div>
-    <div class="filters" id="gallery-filters" role="group" aria-label="Show"></div>
+    <div class="gallery-tools">
+      <label class="visually-hidden" for="gallery-search">Search the gallery</label>
+      <input type="search" id="gallery-search" class="search" placeholder="Search: castle, car, tree…" autocomplete="off" enterkeyhint="search">
+      <div class="filters" id="gallery-filters" role="group" aria-label="Show"></div>
+      <div class="colorbar" data-colorbar></div>
+    </div>
     <div id="gallery-status" class="status" aria-live="polite"></div>
-    <div id="gallery" class="ideas"></div>
+    <div id="gallery"></div>
   </section>
 
   <section id="view-build" class="view" aria-labelledby="h-build" hidden>
     <div class="view-head">
       <h2 id="h-build">Build planner</h2>
-      <p class="hint">Pick a build and size it. You get a brick list, a shopping list for anything you're short, a 3D model and step-by-step layer plans.</p>
+      <p class="hint">Pick something to build and set its options. You get a parts list, a shopping list for anything you're short, a 3D model and step-by-step layer plans.</p>
     </div>
-    <div class="build-picker" id="build-picker" role="tablist" aria-label="Build type"></div>
+    <div class="picker" id="build-picker" role="group" aria-label="What to build"></div>
     <form id="params" class="params" novalidate></form>
     <div class="cta-row">
       <button type="button" class="btn primary" id="btn-plan">Plan it</button>
@@ -94,7 +102,7 @@
           <h3 id="step-title">Whole model</h3>
         </div>
         <div class="colorbar" data-colorbar></div>
-        <div class="view3d" id="view3d"></div>
+        <div class="view3d" id="view3d"><span class="tip">Drag to turn · pinch or scroll to zoom</span></div>
         <div class="steps">
           <button type="button" class="btn small" id="step-prev" aria-label="Previous layer">◀</button>
           <input type="range" id="step-range" min="0" max="0" value="0" aria-label="Layer">
@@ -106,7 +114,7 @@
 
       <div class="panel">
         <h3 id="layer-title">Layer plan</h3>
-        <p class="hint">Grey shows the layer underneath. Each coloured brick is labelled with its size. Rotated labels mean the brick runs top to bottom.</p>
+        <p class="hint">Seen from above with the front of the build at the bottom. Grey shows the layer underneath. Each brick is labelled with its size; rotated labels mean the brick runs front to back.</p>
         <div class="layer-wrap" id="layer-plan"></div>
         <ul class="step-list" id="step-list"></ul>
       </div>

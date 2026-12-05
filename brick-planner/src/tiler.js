@@ -9,7 +9,10 @@
 //   * support: every brick above the ground sits on at least one stud of the
 //     layer below, so the model is connected to the ground by induction;
 //   * strength: prefer bricks that bridge two or more bricks below and avoid
-//     joints that line up with joints below (running bond).
+//     joints that line up with joints below (running bond);
+//   * one colour per brick: a brick only covers cells of one role (wall,
+//     roof, glass...), so the multicolour view never asks for a brick that is
+//     half one colour and half another.
 //
 // The cover is found by depth-first search over the first uncovered cell in
 // scan order. Because every earlier cell is already covered, that cell must be
@@ -56,12 +59,21 @@ const TYPES = BRICKS.map((b) => ({ brick: b, orients: orientations(b) }));
  */
 export function tile(shape, inventory, opts = {}) {
   let last = null;
+  let firstOk = null;
   for (const strategy of STRATEGIES) {
     const result = tileWith(shape, inventory, opts, strategy);
-    if (result.ok) return result;
+    if (result.ok) {
+      // Models that must hold together on their own (vehicles, anything not on
+      // a baseplate) need their bricks to form one connected piece.
+      if (!opts.connected || isConnected(shape, result.bricks)) return result;
+      const fixed = repairConnectivity(shape, result, inventory, opts);
+      if (isConnected(shape, fixed.bricks)) return fixed;
+      firstOk = firstOk || { ...fixed, disconnected: true };
+      continue;
+    }
     last = last && last.layer >= result.layer ? last : result;
   }
-  return last;
+  return firstOk || last;
 }
 
 function tileWith(shape, inventory, opts, w) {
@@ -95,11 +107,12 @@ function tileWith(shape, inventory, opts, w) {
         if (!have && !opts.buy) continue;
         for (const [dx, dy, rot] of t.orients) {
           let fits = true, supported = z === 0;
+          const role = cells.get(key(ax, ay));
           const belowIds = new Set();
           for (let j = 0; j < dy && fits; j++) {
             for (let i = 0; i < dx; i++) {
               const k = key(ax + i, ay + j);
-              if (!cells.has(k) || covered.has(k)) { fits = false; break; }
+              if (cells.get(k) !== role || covered.has(k)) { fits = false; break; }
               if (below && below.has(k)) { supported = true; belowIds.add(below.get(k)); }
             }
           }
@@ -119,6 +132,39 @@ function tileWith(shape, inventory, opts, w) {
       return out;
     };
 
+    // Forward check: after placing a brick, every uncovered neighbour that has
+    // nothing underneath must still be coverable by some brick that reaches a
+    // supported cell. Overhangs are where the search dead-ends, and catching
+    // them at once instead of many cells later keeps the search small.
+    const coverable = (cx, cy) => {
+      const role = cells.get(key(cx, cy));
+      for (const t of types) {
+        if (remaining[t.brick.id] <= 0 && !opts.buy) continue;
+        for (const [dx, dy] of t.orients) {
+          for (let oy = 0; oy < dy; oy++) for (let ox = 0; ox < dx; ox++) {
+            const ax = cx - ox, ay = cy - oy;
+            let fits = true, sup = false;
+            for (let j = 0; j < dy && fits; j++) for (let i = 0; i < dx; i++) {
+              const k = key(ax + i, ay + j);
+              if (cells.get(k) !== role || covered.has(k)) { fits = false; break; }
+              if (below.has(k)) sup = true;
+            }
+            if (fits && sup) return true;
+          }
+        }
+      }
+      return false;
+    };
+    const neighboursOk = (ax, ay, dx, dy) => {
+      if (z === 0 || !below) return true;
+      for (let i = -1; i <= dx; i++) for (let j = -1; j <= dy; j++) {
+        if ((i >= 0 && i < dx && j >= 0 && j < dy) || ((i < 0 || i >= dx) && (j < 0 || j >= dy))) continue;
+        const k = key(ax + i, ay + j);
+        if (cells.has(k) && !covered.has(k) && !below.has(k) && !coverable(ax + i, ay + j)) return false;
+      }
+      return true;
+    };
+
     let cursor = 0;
     const solve = () => {
       while (cursor < order.length && covered.has(order[cursor])) cursor++;
@@ -131,7 +177,7 @@ function tileWith(shape, inventory, opts, w) {
         placed.push({ type: c.id, x: ax, y: ay, z, rot: c.rot, dx: c.dx, dy: c.dy });
         for (let j = 0; j < c.dy; j++) for (let i = 0; i < c.dx; i++) covered.set(key(ax + i, ay + j), idx);
         remaining[c.id]--;
-        if (solve()) return true;
+        if (neighboursOk(ax, ay, c.dx, c.dy) && solve()) return true;
         remaining[c.id]++;
         for (let j = 0; j < c.dy; j++) for (let i = 0; i < c.dx; i++) covered.delete(key(ax + i, ay + j));
         placed.pop();
@@ -162,6 +208,103 @@ function tileWith(shape, inventory, opts, w) {
     if (extra > 0) bought[b.id] = extra;
   }
   return { ok: true, layer: shape.layers.length, strategy: w.name, bricks, used, bought };
+}
+
+/** Brick type and rotation for a dx × dy footprint, or null. */
+function typeFor(dx, dy) {
+  for (const b of BRICKS) {
+    if (b.l === dx && b.w === dy) return { type: b.id, rot: 0 };
+    if (b.w === dx && b.l === dy && b.w !== b.l) return { type: b.id, rot: 1 };
+  }
+  return null;
+}
+
+/** Union-find roots for every brick (see `components`). */
+function componentRoots(shape, bricks) {
+  const parent = bricks.map((_, i) => i);
+  const find = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
+  const layers = [];
+  bricks.forEach((b, i) => {
+    const m = layers[b.z] || (layers[b.z] = new Map());
+    for (let j = 0; j < b.dy; j++) for (let k = 0; k < b.dx; k++) m.set(key(b.x + k, b.y + j), i);
+  });
+  let ground = -1;
+  bricks.forEach((b, i) => {
+    if (b.z === 0 && shape.baseplate) { if (ground < 0) ground = i; else parent[find(i)] = find(ground); }
+    const under = layers[b.z - 1];
+    if (!under) return;
+    for (let j = 0; j < b.dy; j++) for (let k = 0; k < b.dx; k++) {
+      const o = under.get(key(b.x + k, b.y + j));
+      if (o !== undefined) { const a = find(i), c = find(o); if (a !== c) parent[a] = c; }
+    }
+  });
+  return { roots: bricks.map((_, i) => find(i)), layers };
+}
+
+/**
+ * Join separate pieces by moving the joint between two neighbouring bricks
+ * of one colour. Two bricks side by side in a line (say a 1 × 4 and a 1 × 4)
+ * are re-cut into another pair covering the same strip (a 1 × 2 and a 1 × 6),
+ * so the joint no longer lines up with the joints above and below. Only
+ * changes that keep every brick supported and within the inventory (unless
+ * buying is allowed) are made, and only when they reduce the piece count.
+ */
+function repairConnectivity(shape, result, inventory, opts) {
+  const bricks = result.bricks.map((b) => ({ ...b }));
+  const used = { ...result.used };
+  const allowed = new Set(opts.allowed || BRICKS.map((b) => b.id));
+  const owned = (id) => (allowed.has(id) ? Math.max(0, Math.floor(Number(inventory[id]) || 0)) : 0);
+  for (let round = 0; round < 60; round++) {
+    const { roots, layers } = componentRoots(shape, bricks);
+    const pieces = new Set(roots).size;
+    if (pieces <= 1) break;
+    let improved = false;
+    for (let i = 0; i < bricks.length && !improved; i++) {
+      const a = bricks[i];
+      const layer = layers[a.z];
+      for (const horizontal of [true, false]) {
+        const nk = horizontal ? key(a.x + a.dx, a.y) : key(a.x, a.y + a.dy);
+        const j = layer.get(nk);
+        if (j === undefined || roots[j] === roots[i]) continue;
+        const b = bricks[j];
+        if (b.role !== a.role || b.z !== a.z) continue;
+        if (horizontal ? (b.y !== a.y || b.dy !== a.dy || b.x !== a.x + a.dx) : (b.x !== a.x || b.dx !== a.dx || b.y !== a.y + a.dy)) continue;
+        const n = horizontal ? a.dx + b.dx : a.dy + b.dy, cross = horizontal ? a.dy : a.dx;
+        const lenA = horizontal ? a.dx : a.dy;
+        for (let cut = 1; cut < n && !improved; cut++) {
+          if (cut === lenA) continue;
+          const ta = horizontal ? typeFor(cut, cross) : typeFor(cross, cut);
+          const tb = horizontal ? typeFor(n - cut, cross) : typeFor(cross, n - cut);
+          if (!ta || !tb || !allowed.has(ta.type) || !allowed.has(tb.type)) continue;
+          const na = { ...a, ...ta, dx: horizontal ? cut : a.dx, dy: horizontal ? a.dy : cut };
+          const nb = { ...a, ...tb, x: horizontal ? a.x + cut : a.x, y: horizontal ? a.y : a.y + cut, dx: horizontal ? n - cut : a.dx, dy: horizontal ? a.dy : n - cut };
+          const delta = { ...used };
+          delta[a.type]--; delta[b.type]--; delta[na.type] = (delta[na.type] || 0) + 1; delta[nb.type] = (delta[nb.type] || 0) + 1;
+          if (!opts.buy && [na.type, nb.type].some((id) => delta[id] > owned(id))) continue;
+          if (a.z > 0) {
+            const under = layers[a.z - 1];
+            const rests = (q) => { for (let y = q.y; y < q.y + q.dy; y++) for (let x = q.x; x < q.x + q.dx; x++) if (under && under.has(key(x, y))) return true; return false; };
+            if (!rests(na) || !rests(nb)) continue;
+          }
+          const trial = bricks.slice();
+          trial[i] = na; trial[j] = nb;
+          if (components(shape, trial) < pieces) {
+            bricks[i] = na; bricks[j] = nb;
+            Object.assign(used, delta);
+            improved = true;
+          }
+        }
+      }
+    }
+    if (!improved) break;
+  }
+  for (const id of Object.keys(used)) if (!used[id]) delete used[id];
+  const bought = {};
+  for (const b of BRICKS) {
+    const extra = (used[b.id] || 0) - owned(b.id);
+    if (extra > 0) bought[b.id] = extra;
+  }
+  return { ...result, bricks, used, bought };
 }
 
 /** Count rows/columns where this brick's edge would sit directly on a joint below. */
@@ -198,6 +341,7 @@ export function validate(shape, result, inventory, { buy = false } = {}) {
       const c = key(b.x + k, b.y + j);
       if (!layer.has(c)) errors.push(`brick ${i}: covers (${b.x + k},${b.y + j},${b.z}) outside shape`);
       if (occ[b.z].has(c)) errors.push(`brick ${i}: overlaps brick ${occ[b.z].get(c)}`);
+      if (layer.has(c) && layer.get(c) !== b.role) errors.push(`brick ${i}: role ${b.role} covers a ${layer.get(c)} cell`);
       occ[b.z].set(c, i);
     }
   });
@@ -216,6 +360,37 @@ export function validate(shape, result, inventory, { buy = false } = {}) {
   }
   return errors;
 }
+
+/**
+ * Connected pieces of a tiled model. Two bricks are joined when one sits on
+ * the other with at least one stud overlapping. Bricks on a baseplate all
+ * join through the plate. Returns the number of separate pieces.
+ */
+export function components(shape, bricks) {
+  const parent = bricks.map((_, i) => i);
+  const find = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
+  const join = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent[ra] = rb; };
+  const layers = [];
+  bricks.forEach((b, i) => {
+    const m = layers[b.z] || (layers[b.z] = new Map());
+    for (let j = 0; j < b.dy; j++) for (let k = 0; k < b.dx; k++) m.set(key(b.x + k, b.y + j), i);
+  });
+  let ground = -1;
+  bricks.forEach((b, i) => {
+    if (b.z === 0 && shape.baseplate) { if (ground < 0) ground = i; else join(ground, i); }
+    const under = layers[b.z - 1];
+    if (!under) return;
+    for (let j = 0; j < b.dy; j++) for (let k = 0; k < b.dx; k++) {
+      const o = under.get(key(b.x + k, b.y + j));
+      if (o !== undefined) join(i, o);
+    }
+  });
+  const roots = new Set();
+  bricks.forEach((_, i) => roots.add(find(i)));
+  return roots.size;
+}
+
+export const isConnected = (shape, bricks) => bricks.length === 0 || components(shape, bricks) === 1;
 
 /** Total stud-cells a shape needs. */
 export function cellCount(shape) {

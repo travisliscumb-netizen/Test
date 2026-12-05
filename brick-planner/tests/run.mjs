@@ -2,12 +2,13 @@
 // Run: node tests/run.mjs
 
 import assert from 'node:assert/strict';
-import { BRICKS, BRICK_BY_ID, SYSTEM, TUBE_OUTER_DIAMETER, brickDimensions, spanMM, areaFromStuds, interiorArea, stackHeightMM } from '../src/bricks.js';
+import { BRICKS, BRICK_BY_ID, INVENTORY_PRESETS, WHEEL_SET, SYSTEM, TUBE_OUTER_DIAMETER, brickDimensions, spanMM, areaFromStuds, interiorArea, stackHeightMM } from '../src/bricks.js';
 import { BUILDS, BUILD_BY_ID, Shape, defaultParams, sanitizeParams, houseLot } from '../src/shapes.js';
-import { tile, validate, key } from '../src/tiler.js';
+import { tile, validate, key, components } from '../src/tiler.js';
 import { planBuild, fitLargest, buildIdeas, buildGallery, GALLERY, inventoryStuds, inventoryCount } from '../src/planner.js';
-import { colorFor, ROLE_COLORS, WHITE } from '../src/colors.js';
-import { layerPlan, isoThumb, brickIcon } from '../src/svg.js';
+import { colorFor, ROLE_COLORS, ROLE_LABELS, WHITE } from '../src/colors.js';
+import { cleanSignText, SIGN_MAX } from '../src/builds/fun.js';
+import { layerPlan, isoThumb, brickIcon, WHEEL } from '../src/svg.js';
 import { load, save, cleanInventory, emptyInventory } from '../src/store.js';
 
 let pass = 0, fail = 0;
@@ -26,7 +27,10 @@ function rng(seed) {
 }
 
 const UNLIMITED = Object.fromEntries(BRICKS.map((b) => [b.id, Infinity]));
-const TUB = { '1x1': 40, '1x2': 80, '1x3': 30, '1x4': 60, '1x6': 30, '1x8': 20, '2x2': 80, '2x3': 40, '2x4': 200, '2x6': 30, '2x8': 20 };
+// Bricks only (no plates or wheels), so tests choose those explicitly.
+const bricksOnly = (inv) => Object.fromEntries(Object.entries(inv).filter(([id]) => BRICK_BY_ID[id]));
+const TUB = bricksOnly(INVENTORY_PRESETS.tub);
+const HUGE = INVENTORY_PRESETS.huge;
 
 // ---------------------------------------------------------------- dimensions
 group('dimensions');
@@ -111,18 +115,22 @@ test('bricks over door and window openings rest on something', () => {
   assert.ok(r.ok);
   assert.deepEqual(validate(shape, r, UNLIMITED), []); // includes the support check
 });
-test('walls are laid in running bond: under 5% of joints sit on joints', () => {
+test('walls are laid in running bond: under 5% of same-colour joints sit on joints', () => {
   const cases = [
-    { width: 24, depth: 16, wallHeight: 10, thick: 1, roof: 'none', door: false, windows: false, floor: false },
-    { width: 16, depth: 12, wallHeight: 8, thick: 1, roof: 'gable', door: true, windows: true, floor: false },
-    { width: 20, depth: 20, wallHeight: 8, thick: 2, roof: 'none', door: true, windows: true, floor: false },
+    { width: 24, depth: 16, wallHeight: 10, thick: 1, roof: 'none', door: 'none', windows: false, floor: false },
+    { width: 16, depth: 12, wallHeight: 8, thick: 1, roof: 'gable', door: 'single', windows: true, floor: false },
+    { width: 20, depth: 20, wallHeight: 8, thick: 2, roof: 'none', door: 'single', windows: true, floor: false },
   ];
   for (const p of cases) {
     const shape = BUILD_BY_ID.house.build(p);
     const r = tile(shape, TUB);
     assert.ok(r.ok);
     // A joint is a boundary between two different bricks in one layer. Count
-    // the joints that also exist directly below (a "stacked" joint).
+    // the joints that also exist directly below (a "stacked" joint). Where
+    // two colours meet (a window sill against the wall, say) a joint is
+    // forced in every course, since one brick never spans two colours, so
+    // those are left out.
+    const role = (z, c) => shape.layers[z].get(c);
     const at = shape.layers.map(() => new Map());
     r.bricks.forEach((b, i) => { for (let j = 0; j < b.dy; j++) for (let k = 0; k < b.dx; k++) at[b.z].set(key(b.x + k, b.y + j), i); });
     let joints = 0, stacked = 0;
@@ -130,6 +138,7 @@ test('walls are laid in running bond: under 5% of joints sit on joints', () => {
       for (const [c, id] of at[z]) {
         for (const n of [c + 1, c + 4096]) {
           if (!at[z].has(n) || at[z].get(n) === id) continue;
+          if (role(z, c) !== role(z, n) || role(z - 1, c) !== role(z - 1, n)) continue;
           joints++;
           const a = at[z - 1].get(c), b = at[z - 1].get(n);
           if (a !== undefined && b !== undefined && a !== b) stacked++;
@@ -148,7 +157,7 @@ test('deterministic: same input, same plan', () => {
 // ---------------------------------------------------------------- shapes
 group('shapes');
 test('house has a door gap in the front wall and windows', () => {
-  const p = { width: 16, depth: 12, wallHeight: 6, thick: 1, roof: 'none', door: true, windows: true, floor: false };
+  const p = sanitizeParams(BUILD_BY_ID.house, { width: 16, depth: 12, wallHeight: 6, thick: 1, roof: 'none', door: 'single', windows: true, floor: false });
   const s = BUILD_BY_ID.house.build(p);
   assert.equal(s.has(7, 0, 0), false); assert.equal(s.has(8, 0, 0), false); // door
   assert.equal(s.has(7, 0, 5), true); // lintel course above the door
@@ -170,21 +179,61 @@ test('interior area for a 16 × 12 house with 1-stud walls is 14 × 10', () => {
   assert.deepEqual(m.interior, [14, 10]);
 });
 test('sanitizeParams clamps and coerces', () => {
-  const p = sanitizeParams(BUILD_BY_ID.house, { width: '999', depth: -3, thick: '2', roof: 'castle', door: 'false', windows: true });
+  const p = sanitizeParams(BUILD_BY_ID.house, { width: '999', depth: -3, thick: '2', roof: 'castle', door: 'revolving', windows: true });
   assert.equal(p.width, 64); assert.equal(p.depth, 4); assert.equal(p.thick, 2);
-  assert.equal(p.roof, 'gable'); assert.equal(p.door, false); assert.equal(p.windows, true);
+  assert.equal(p.roof, 'gable'); assert.equal(p.door, 'single'); assert.equal(p.windows, true);
 });
-test('every build at its extremes still produces a tileable shape', () => {
+test('sanitizeParams maps the old door checkbox onto the door choice', () => {
+  assert.equal(sanitizeParams(BUILD_BY_ID.house, { door: false }).door, 'none');
+  assert.equal(sanitizeParams(BUILD_BY_ID.house, { door: true }).door, 'single');
+  assert.equal(sanitizeParams(BUILD_BY_ID.house, { door: 'double' }).door, 'double');
+});
+test('sign text is cleaned: upper case, allowed characters only, capped length', () => {
+  assert.equal(cleanSignText('hello'), 'HELLO');
+  assert.equal(cleanSignText('<b>hi</b>'), 'BHIB');
+  assert.equal(cleanSignText('x'.repeat(40)).length, SIGN_MAX);
+  assert.equal(sanitizeParams(BUILD_BY_ID.sign, { text: 'Go team!' }).text, 'GO TEAM!');
+  const s = BUILD_BY_ID.sign.build({ text: 'AB' });
+  const r = tile(s, UNLIMITED, { connected: true });
+  assert.ok(r.ok); assert.deepEqual(validate(s, r, UNLIMITED), []);
+});
+test('every build, every option and every size limit tiles in one piece', () => {
+  // One change at a time from the defaults: each int at its min and max, each
+  // select option, each checkbox flipped, plus everything at its minimum.
+  let n = 0;
   for (const b of BUILDS) {
-    for (const pick of ['min', 'max']) {
-      const raw = Object.fromEntries(b.params.map((d) => [d.key, d.type === 'int' ? d[pick] : d.default]));
-      if (pick === 'max' && b.id !== 'stairs') continue; // max sizes are large; min covers the edge cases
-      const shape = b.build(sanitizeParams(b, raw));
-      const r = tile(shape, UNLIMITED);
-      assert.ok(r.ok, `${b.id} ${pick}`);
-      assert.deepEqual(validate(shape, r, UNLIMITED), []);
+    const def = defaultParams(b);
+    const variants = [Object.fromEntries(b.params.map((d) => [d.key, d.type === 'int' ? d.min : d.default]))];
+    for (const d of b.params) {
+      if (d.type === 'int') variants.push({ ...def, [d.key]: d.min }, { ...def, [d.key]: d.max });
+      if (d.type === 'select') for (const [v] of d.options) variants.push({ ...def, [d.key]: v });
+      if (d.type === 'bool') variants.push({ ...def, [d.key]: !d.default });
+    }
+    for (const v of variants) {
+      const p = sanitizeParams(b, v);
+      const shape = b.build(p);
+      const label = `${b.id} ${JSON.stringify(p)}`;
+      assert.ok(shape.cellCount() > 0, `${label}: empty`);
+      const r = tile(shape, UNLIMITED, { connected: !shape.baseplate });
+      assert.ok(r.ok, `${label}: no tiling at layer ${r.layer}`);
+      assert.deepEqual(validate(shape, r, UNLIMITED), [], label);
+      if (!shape.baseplate) assert.equal(components(shape, r.bricks), 1, `${label}: comes apart`);
+      n++;
     }
   }
+  assert.ok(n > 200, `only ${n} variants`);
+});
+test('every brick colour role a build uses has a colour and a legend label', () => {
+  const roles = new Set();
+  for (const item of GALLERY) {
+    const b = BUILD_BY_ID[item.buildId];
+    for (const l of b.build(sanitizeParams(b, item.params)).layers) for (const r of l.values()) roles.add(r);
+  }
+  for (const r of roles) {
+    assert.match(ROLE_COLORS[r] || '', /^#[0-9a-f]{6}$/i, `colour for ${r}`);
+    assert.ok(ROLE_LABELS[r], `label for ${r}`);
+  }
+  assert.ok(roles.size > 30);
 });
 
 // ---------------------------------------------------------------- planner
@@ -337,7 +386,7 @@ test('colour modes: white by default, one colour, multicolour, by size', () => {
   assert.equal(st.colorMode, 'white');
 });
 test('gallery: every design plans, buy mode never fails, ready ones need nothing', () => {
-  for (const inv of [{}, { '2x4': 10, '2x2': 4, '1x1': 8 }, { ...TUB, bp32: 1, bp48: 1 }]) {
+  for (const inv of [{}, { '2x4': 10, '2x2': 4, '1x1': 8 }, INVENTORY_PRESETS.tub]) {
     const g = buildGallery(inv);
     assert.equal(g.length, GALLERY.length);
     for (const item of g) {
@@ -347,10 +396,67 @@ test('gallery: every design plans, buy mode never fails, ready ones need nothing
     }
   }
 });
-test('gallery with a big tub and plates: everything is ready', () => {
-  const g = buildGallery({ ...TUB, bp32: 1, bp48: 1 });
+test('gallery with the huge collection: everything is ready', () => {
+  const g = buildGallery(HUGE);
   const notReady = g.filter((x) => !x.full.buildable).map((x) => x.label);
   assert.deepEqual(notReady, []);
+});
+test('gallery: at least 75 designs in six groups, unique keys, each in one piece', () => {
+  assert.ok(GALLERY.length >= 75, `${GALLERY.length} designs`);
+  assert.equal(new Set(GALLERY.map((g) => g.key)).size, GALLERY.length);
+  const groups = new Set(GALLERY.map((g) => BUILD_BY_ID[g.buildId].group));
+  assert.deepEqual([...groups].sort(), ['castles', 'fun', 'houses', 'nature', 'towers', 'vehicles']);
+  for (const item of GALLERY) {
+    const p = planBuild(item.buildId, item.params, UNLIMITED);
+    assert.ok(p.ok, item.label);
+    if (!p.baseplate) assert.equal(p.pieces, 1, `${item.label} comes apart`);
+  }
+});
+
+group('vehicles and wheels');
+test('a car needs two wheel sets: short without them, buildable with them', () => {
+  const none = planBuild('car', {}, TUB);
+  assert.ok(none.ok);
+  assert.equal(none.wheels.need, 2);
+  assert.equal(none.wheels.short, 2);
+  assert.equal(none.buildable, false, 'no wheels, not buildable');
+  const withWheels = planBuild('car', {}, { ...TUB, [WHEEL_SET.id]: 2 });
+  assert.equal(withWheels.wheels.short, 0);
+  assert.equal(withWheels.buildable, true);
+  assert.equal(fitLargest('car', {}, { ...TUB, [WHEEL_SET.id]: 1 }), null, 'one wheel set is not enough for any car');
+});
+test('long trucks and buses get a third axle; boats and rockets have none', () => {
+  assert.equal(planBuild('truck', { cargo: 'box', length: 18 }, UNLIMITED).wheels.need, 3);
+  assert.equal(planBuild('boat', {}, UNLIMITED).wheels, null);
+  assert.equal(planBuild('rocket', {}, UNLIMITED).wheels, null);
+});
+test('axles sit under the chassis and never overlap', () => {
+  for (const item of GALLERY.filter((g) => BUILD_BY_ID[g.buildId].wheeled)) {
+    const b = BUILD_BY_ID[item.buildId];
+    const s = b.build(sanitizeParams(b, item.params));
+    assert.ok(s.wheels.length >= 2, item.label);
+    const xs = s.wheels.map((w) => w.x).sort((a, c) => a - c);
+    for (let i = 1; i < xs.length; i++) assert.ok(xs[i] - xs[i - 1] >= 2 * WHEEL.radius, `${item.label}: tyres overlap`); // wheel centres are 1 stud in from x
+    for (const w of s.wheels) for (let dx = 0; dx < 2; dx++) for (let dy = 0; dy < w.w; dy++) {
+      assert.ok(s.has(w.x + dx, w.y + dy, 0), `${item.label}: axle at ${w.x},${w.y} not under the chassis`);
+    }
+  }
+});
+test('vehicle pictures draw the wheels', () => {
+  const car = planBuild('car', {}, UNLIMITED);
+  const tower = planBuild('tower', {}, UNLIMITED);
+  const tyres = (svg) => (svg.match(/#202226/gi) || []).length; // the iso tyre colour
+  assert.ok(tyres(isoThumb(car)) >= 4, 'four tyre faces at least');
+  assert.equal(tyres(isoThumb(tower)), 0);
+  assert.ok(!/NaN/.test(isoThumb(car)));
+});
+test('a missing wheel set goes on the shopping list count', () => {
+  const p = planBuild('bus', { length: 20, decks: 1 }, HUGE);
+  assert.ok(p.buildable);
+  const q = planBuild('bus', { length: 20, decks: 1 }, { ...HUGE, [WHEEL_SET.id]: 1 });
+  assert.equal(q.buildable, false);
+  assert.equal(q.wheels.short, q.wheels.need - 1);
+  assert.equal(q.boughtCount, 0, 'bricks are all there; only wheels are short');
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

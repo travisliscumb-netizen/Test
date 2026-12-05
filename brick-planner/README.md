@@ -9,26 +9,44 @@ brick counts are stored in this browser only.
 ## What it does
 
 - **My bricks**: count 11 common full-height bricks (1×1, 1×2, 1×3, 1×4,
-  1×6, 1×8, 2×2, 2×3, 2×4, 2×6, 2×8) and your baseplates (16×16, 32×32,
-  48×48). Each row shows the part number and the real size.
-- **Gallery**: every design (houses, houses with yards, gardens, trees,
-  castles, towers, pyramids, a bridge, a staircase) with a picture, checked
-  against your pile: "Ready to build", or what it still needs. When the full
-  size is out of reach, a smaller version that fits your bricks is offered.
-  Filter by group or show only what you can build now.
+  1×6, 1×8, 2×2, 2×3, 2×4, 2×6, 2×8), your wheel sets (an axle with a
+  wheel on each end) and your baseplates (16×16, 32×32, 48×48). Each row
+  shows the part number and the real size. Quick-fill piles help you try it.
+- **Gallery**: 79 designs in six groups, each with a picture, checked
+  against your pile: "Ready to build", or exactly what it still needs
+  (bricks, a baseplate, wheel sets). When the full size is out of reach,
+  another size that fits your bricks is offered. Search by name, filter by
+  group, or show only what you can build now.
+  - *Houses*: cottages, brick, stone, log and timber-frame houses, a barn
+    with a gambrel roof, garages, chimneys, 1–3 storeys, flat, hip and gable
+    roofs, modern villas, row houses, and houses on a baseplate with a yard,
+    trees and a path.
+  - *Castles*: square or round towers, battlements or cone roofs, a keep,
+    ruins, a fortress keep with turrets, gatehouses.
+  - *Towers*: watchtowers, spires, round and wizard's towers, lighthouses,
+    skyscrapers, a clock tower.
+  - *Vehicles*: hatchback, sedan, pickup, van, race car, convertible, box,
+    flatbed and tanker trucks, a fire engine, single and double-decker buses,
+    a tractor, a steam train, planes, boats and rockets.
+  - *Gardens & nature*: trees (round, big, pine, palm, bush), gardens, a
+    park with a pond, a forest, an orchard, Christmas trees.
+  - *Fun & more*: pyramids, an arch bridge, stairs, a snowman, a wishing
+    well, a name sign with your own text, and mosaics.
 - **Colours**: everything is drawn in plain white by default, so you choose
   the colours. Switch to one colour of your choice, multicolour (walls, roof,
-  leaves, trunks...), or colour by brick size to follow the layer plans.
-- **Build**: size any design, or press *Biggest that fits my bricks*.
-  Houses take a yard on a baseplate, with trees and a path to the door.
-  You get:
+  glass, paint, leaves...), or colour by brick size to follow the layer plans.
+  A brick never spans two colours, so a multicolour plan can be built as shown.
+- **Build**: pick any design and set its options, or press *Biggest that
+  fits my bricks*. You get:
   - the parts list compared with what you own, and a shopping list
-    (bricks and baseplate) for anything you're short;
+    (bricks, baseplate, wheel sets) for anything you're short;
   - footprint and area in studs, cm², in² and ft²; for a yard, the lot,
     the house footprint and the yard area; interior floor area;
-  - a 3D model you can orbit, and step-by-step layer plans.
+  - a 3D model with shadows that you can orbit, and step-by-step layer
+    plans with the front of the build at the bottom.
 - **Dimensions**: the measurements of the stud-and-tube system, every
   brick and every baseplate, with sources.
+- Light and dark themes follow your system setting.
 
 "Square footage" is the physical area the model covers on your table, not a
 scaled real-world house.
@@ -44,8 +62,13 @@ Each build is a parametric voxel shape (layers of 1-stud cells). The tiler
    the layer below. By induction, the whole model connects to the ground.
    Lintels over doors and windows, corbelled arches and stepped roofs follow
    from this rule.
-3. **Strength**: joints are staggered (running bond). Under 5% of joints sit
-   directly on a joint below, and the test suite enforces that.
+3. **Strength**: joints are staggered (running bond). Under 5% of
+   same-colour joints sit directly on a joint below, and the test suite
+   enforces that.
+4. **Colour**: a brick covers cells of one colour role only.
+5. **One piece**: builds without a baseplate must hold together. If a
+   tiling splits into separate pieces, the tiler re-cuts pairs of bricks
+   across the split (a 1×4 + 1×4 becomes a 1×2 + 1×6) until it joins.
 
 Search is depth-first over the first uncovered cell. That cell must be the
 top-left corner of whichever brick covers it, so the branching stays small.
@@ -55,8 +78,13 @@ different weighting (save small bricks, use what you have most of, compact).
 The search is a heuristic. "Doesn't fit" means none of the four strategies
 found an arrangement, not a proof that none exists.
 
-Every plan is checked by an independent validator (`validate()`) before it is
-shown.
+Plans use only your bricks when that is possible, and fall back to buying
+only when it isn't. Every plan is checked by an independent validator
+(`validate()`) before it is shown.
+
+Build generators live in `src/builds/` (one module per group) on top of the
+shared voxel primitives in `src/geometry.js` (rings, discs, cones, roofs,
+battlements).
 
 ## Run it
 
@@ -71,7 +99,7 @@ The dev server sends the same security headers as production (read from
 ## Test it
 
 ```bash
-node tests/run.mjs            # logic: dimensions, tiler, shapes, planner, svg, storage
+node tests/run.mjs            # logic: dimensions, tiler, every build option, planner, wheels, svg, storage
 node tests/smoke.mjs          # headless Chromium end-to-end, screenshots in .shots/
 ```
 
@@ -98,12 +126,15 @@ npm install && node tools/vendor.mjs
 | Path | Purpose |
 | --- | --- |
 | `src/bricks.js` | Catalog, system dimensions, area and height maths, research notes |
-| `src/shapes.js` | Build generators (house, castle, tower, pyramid, bridge, stairs) |
+| `src/shapes.js` | Registry of every build, parameter sanitising |
+| `src/geometry.js` | Voxel shape and primitives: rings, discs, cones, roofs, battlements |
+| `src/builds/*.js` | Build generators: houses, castles, towers, vehicles, nature, fun |
+| `src/colors.js` | Colour modes and the multicolour palette |
 | `src/tiler.js` | Exact-cover layer tiler and validator |
 | `src/planner.js` | Plan with a shopping list, biggest-that-fits, ranked ideas |
 | `src/worker.js` | Runs planning off the main thread |
-| `src/view3d.js` | Instanced three.js renderer, on-demand rendering |
-| `src/svg.js` | Brick icons, layer plans, isometric thumbnails |
+| `src/view3d.js` | Instanced three.js renderer with shadows and wheels, on-demand rendering |
+| `src/svg.js` | Brick icons, layer plans, isometric pictures with studs and wheels |
 | `src/app.js` | UI controller |
 
 Not affiliated with or endorsed by the LEGO Group. LEGO® is a trademark of

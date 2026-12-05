@@ -1,16 +1,32 @@
 {
   "name": "Brick Planner",
   "short_name": "Bricks",
-  "description": "Count your bricks, get build ideas sized to your pile, and plan houses layer by layer in 3D.",
+  "description": "Count your bricks and see what you can build: houses, castles, towers, cars, trucks, boats and more, with 3D models and layer-by-layer plans.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#121418",
-  "theme_color": "#121418",
-  "categories": ["entertainment", "utilities"],
+  "background_color": "#f5f2ea",
+  "theme_color": "#c8201a",
+  "categories": [
+    "entertainment",
+    "utilities"
+  ],
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

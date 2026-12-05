@@ -22,24 +22,38 @@ export const SWATCHES = Object.freeze([
   ['#e4cd9e', 'Tan'], ['#582a12', 'Brown'], ['#fe8a18', 'Orange'], ['#c870a0', 'Pink'],
 ]);
 
+// Default colours for the multicolour view, close to real brick colours.
 export const ROLE_COLORS = Object.freeze({
-  wall: '#e6dcc6',
-  roof: '#a83d2b',
-  floor: '#6c7178',
-  stone: '#a7adb3',
-  tower: '#8d949b',
-  crenel: '#6f767d',
-  sand: '#d9b86c',
-  deck: '#8d5a32',
-  trunk: '#6b4423',
-  leaves: '#2f8a3e',
-  path: '#9b9a96',
+  // buildings
+  wall: '#e8dfc8', brick: '#b4482f', stone: '#a7adb3', barn: '#a5251c', log: '#8a5a33', log2: '#6f4526',
+  timber: '#4a3222', trim: '#f4f4f1', roof: '#a83d2b', chimney: '#7d3c2c', floor: '#6c7178', slab: '#5b6168',
+  glass: '#9fd3ef',
+  // castles
+  tower: '#8d949b', crenel: '#6f767d',
+  // vehicles
+  chassis: '#3a3f45', body: '#d22b1f', body2: '#1f5fb4', body3: '#f2c21b', body4: '#2e8b3d',
+  boiler: '#22303d', metal: '#a9b0b7', seat: '#2b2b2b', light: '#ffd84a', stripe: '#c91a09',
+  crate: '#a8773f', hull: '#6b4226', deck: '#b98b56', sail: '#f7f5ee',
+  // nature
+  trunk: '#6b4423', leaves: '#2f8a3e', path: '#9b9a96', water: '#3c8dd6', flower: '#e8569a', flower2: '#f7c531',
+  // fun
+  sand: '#d9b86c', snow: '#fbfcfd', hat: '#1d1d1f', carrot: '#f07f1c', star: '#ffcf2e', letter: '#1b2a4a', sign: '#f2cd37', clock: '#f7f2df',
+  'm-red': '#c91a09', 'm-orange': '#fe8a18', 'm-yellow': '#f5cd2f', 'm-green': '#4b9f4a', 'm-blue': '#1e5aa8',
+  'm-purple': '#81007b', 'm-pink': '#e4879f', 'm-black': '#1b1b1b',
 });
 
 export const ROLE_LABELS = Object.freeze({
-  wall: 'Walls', roof: 'Roof', floor: 'Floor', stone: 'Stone', tower: 'Towers',
-  crenel: 'Battlements & railings', sand: 'Sandstone', deck: 'Deck',
-  trunk: 'Tree trunks', leaves: 'Leaves', path: 'Path',
+  wall: 'Walls', brick: 'Red-brick walls', stone: 'Stone', barn: 'Barn walls', log: 'Logs', log2: 'Logs (dark)',
+  timber: 'Timber beams', trim: 'Trim', roof: 'Roof', chimney: 'Chimney', floor: 'Floor', slab: 'Floor slabs',
+  glass: 'Clear bricks (windows)',
+  tower: 'Towers', crenel: 'Battlements & railings',
+  chassis: 'Chassis', body: 'Paint', body2: 'Second paint', body3: 'Yellow paint', body4: 'Green paint',
+  boiler: 'Boiler', metal: 'Metal', seat: 'Seats', light: 'Lights', stripe: 'Red stripes & lights',
+  crate: 'Crates', hull: 'Hull', deck: 'Deck', sail: 'Sail',
+  trunk: 'Tree trunks', leaves: 'Leaves', path: 'Path', water: 'Water', flower: 'Pink flowers', flower2: 'Yellow flowers',
+  sand: 'Sandstone', snow: 'Snow', hat: 'Black', carrot: 'Carrot', star: 'Star', letter: 'Letters', sign: 'Sign', clock: 'Clock face',
+  'm-red': 'Red', 'm-orange': 'Orange', 'm-yellow': 'Yellow', 'm-green': 'Green', 'm-blue': 'Blue',
+  'm-purple': 'Purple', 'm-pink': 'Pink', 'm-black': 'Black',
 });
 
 /** mode: 'white' | 'solid' | 'role' | 'type'; solid is the hex used in 'solid' mode. */

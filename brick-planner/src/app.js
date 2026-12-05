@@ -1,7 +1,8 @@
 // UI controller: inventory, gallery, build planner and reference screens.
 
-import { BRICKS, BASEPLATES, BRICK_BY_ID, BASEPLATE_BY_ID, TYPE_COLORS, REFERENCE, SYSTEM, brickDimensions, spanMM, mmToIn } from './bricks.js';
+import { BRICKS, BASEPLATES, WHEEL_SET, INVENTORY_PRESETS, TYPE_COLORS, REFERENCE, SYSTEM, brickDimensions, spanMM, mmToIn } from './bricks.js';
 import { BUILDS, BUILD_BY_ID, defaultParams, sanitizeParams } from './shapes.js';
+import { SIGN_MAX } from './builds/fun.js';
 import { inventoryCount, inventoryStuds, planBuild, fitLargest, buildGallery, GROUPS } from './planner.js';
 import { brickIcon, layerPlan, isoThumb } from './svg.js';
 import { ROLE_COLORS, ROLE_LABELS, SWATCHES, COLOR_MODE_LABELS, BASEPLATE_COLOR, colorFor } from './colors.js';
@@ -21,6 +22,7 @@ let step = null;            // null = whole model, else layer index
 let galleryFor = null;      // inventory signature the gallery was computed for
 let gallery = [];
 let galleryFilter = 'all';
+let galleryQuery = '';
 
 // ------------------------------------------------------------------ jobs
 // Planning runs in a module worker. If the browser cannot start one, jobs run
@@ -131,9 +133,12 @@ function persist() { save(state); }
 function renderPile() {
   const n = inventoryCount(state.inventory), s = inventoryStuds(state.inventory);
   const plates = BASEPLATES.reduce((a, b) => a + (state.inventory[b.id] || 0), 0);
-  $('#pile-summary').innerHTML = n || plates
-    ? `<b>${fmt(n)}</b> bricks · <b>${fmt(s)}</b> studs${plates ? ` · <b>${fmt(plates)}</b> baseplate${plates > 1 ? 's' : ''}` : ''}`
-    : 'No bricks entered yet';
+  const wheels = state.inventory[WHEEL_SET.id] || 0;
+  const bits = [];
+  if (n) bits.push(`<b>${fmt(n)}</b> bricks · <b>${fmt(s)}</b> studs`);
+  if (plates) bits.push(`<b>${fmt(plates)}</b> baseplate${plates > 1 ? 's' : ''}`);
+  if (wheels) bits.push(`<b>${fmt(wheels)}</b> wheel set${wheels > 1 ? 's' : ''}`);
+  $('#pile-summary').innerHTML = bits.length ? bits.join(' · ') : 'No bricks entered yet';
 }
 
 function stepperRow(id, iconHtml, title, detail, n) {
@@ -158,6 +163,16 @@ function plateIcon(size) {
       `<circle cx="${(i + 0.5) * size / 4}" cy="${(j + 0.5) * size / 4}" r="${size / 14}"/>`).join('')).join('')}</g></svg>`;
 }
 
+/** Side view of a wheel set: two tyres on an axle under a holder plate. */
+function wheelIcon(px = 52) {
+  return `<svg width="${px}" height="${px * 0.6}" viewBox="0 0 50 30" aria-hidden="true">`
+    + `<rect x="9" y="4" width="32" height="7" rx="1.5" fill="#4a4f57"/><rect x="5" y="15" width="40" height="3" fill="#9aa1a9"/>`
+    + `<g fill="#1d1f23"><circle cx="9" cy="17" r="11"/><circle cx="41" cy="17" r="11"/></g>`
+    + `<g fill="#c8cdd3"><circle cx="9" cy="17" r="5"/><circle cx="41" cy="17" r="5"/></g></svg>`;
+}
+
+const hasAnything = () => Object.values(state.inventory).some((n) => n > 0);
+
 function renderInventory() {
   $('#inventory').innerHTML = BRICKS.map((b) => {
     const d = brickDimensions(b);
@@ -167,6 +182,8 @@ function renderInventory() {
   $('#plates').innerHTML = BASEPLATES.map((p) =>
     stepperRow(p.id, plateIcon(p.size), `${p.size} × ${p.size} baseplate`,
       `Part ${p.part} · ${fmt(spanMM(p.size) / 10, 1)} × ${fmt(spanMM(p.size) / 10, 1)} cm · ${fmt(p.size * p.size)} studs`, state.inventory[p.id])).join('');
+  $('#wheels').innerHTML = stepperRow(WHEEL_SET.id, wheelIcon(), 'Wheel set',
+    'An axle with a wheel on each end, clipped under the chassis', state.inventory[WHEEL_SET.id]);
 }
 
 function setCount(id, value) {
@@ -183,7 +200,7 @@ function setCount(id, value) {
 }
 
 function bindInventory() {
-  for (const list of [$('#inventory'), $('#plates')]) {
+  for (const list of [$('#inventory'), $('#wheels'), $('#plates')]) {
     list.addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-step]');
       if (!btn) return;
@@ -198,15 +215,9 @@ function bindInventory() {
     });
   }
 
-  const PRESETS = {
-    clear: {},
-    example: { '2x4': 10, '2x2': 4, '1x1': 8 },
-    hundred: { '2x4': 100 },
-    tub: { '1x1': 40, '1x2': 80, '1x3': 30, '1x4': 60, '1x6': 30, '1x8': 20, '2x2': 80, '2x3': 40, '2x4': 200, '2x6': 30, '2x8': 20, bp32: 1 },
-  };
+  const PRESETS = INVENTORY_PRESETS;
   $$('[data-preset]').forEach((btn) => btn.addEventListener('click', async () => {
-    const hasAny = inventoryCount(state.inventory) > 0 || BASEPLATES.some((p) => state.inventory[p.id] > 0);
-    if (hasAny && !(await askConfirm('Replace the bricks you entered?', 'Replace'))) return;
+    if (hasAnything() && !(await askConfirm('Replace the bricks you entered?', 'Replace'))) return;
     state.inventory = cleanInventory({ ...emptyInventory(), ...PRESETS[btn.dataset.preset] });
     persist();
     renderInventory();
@@ -242,45 +253,81 @@ async function refreshGallery() {
 
 const isReady = (g) => g.full.ok && (g.full.buildable || g.fit);
 
+/** What a full-size plan still needs, in words: bricks, a baseplate, wheel sets. */
+function missingParts(p) {
+  const out = [];
+  if (p.boughtCount) out.push(plural(p.boughtCount, 'brick'));
+  if (p.baseplate && !p.baseplate.owned) out.push(`a ${p.baseplate.size} × ${p.baseplate.size} baseplate`);
+  if (p.wheels && p.wheels.short) out.push(plural(p.wheels.short, 'wheel set'));
+  return out;
+}
+
+const joinWords = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
+
+/** Lower-case words a search can match: the label, the build's name and its group. */
+const searchText = (g) => `${g.label} ${g.name} ${(GROUPS.find(([k]) => k === g.group) || ['', ''])[1]}`.toLowerCase();
+
+function matchesQuery(g) {
+  const words = galleryQuery.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const text = searchText(g);
+  return words.every((w) => text.includes(w));
+}
+
+function ideaCard(g) {
+  const i = gallery.indexOf(g);
+  const p = g.full;
+  const [w, d] = p.footprintStuds;
+  const missing = missingParts(p);
+  const badge = p.buildable
+    ? '<span class="badge ready">Ready to build</span>'
+    : `<span class="badge short">Needs ${esc(joinWords(missing))}</span>`;
+  const fitLine = !p.buildable && g.fit
+    ? `<div class="meta">A version that fits your pile now (${g.fit.footprintStuds[0]} × ${g.fit.footprintStuds[1]} studs, ${plural(g.fit.usedCount, 'brick')}).</div>` : '';
+  const extras = [];
+  if (p.trees) extras.push(plural(p.trees, 'tree'));
+  if (p.wheels) extras.push(plural(p.wheels.need, 'wheel set'));
+  return `<article class="idea">
+      <button type="button" class="pic" data-open="${i}" data-which="full" aria-label="Open ${esc(g.label)}">${isoThumb(p, { ...colorOpts(), size: 260 })}</button>
+      <h3>${esc(g.label)}</h3>
+      <div>${badge}</div>
+      <div class="meta">${w} × ${d} studs · ${p.layers} tall · ${plural(p.usedCount, 'brick')}${extras.length ? ` · ${extras.join(' · ')}` : ''}</div>
+      ${fitLine}
+      <div class="actions">
+        <button type="button" class="btn${p.buildable || !g.fit ? ' primary' : ''}" data-open="${i}" data-which="full">${p.buildable ? 'Open build plan' : 'Plan full size'}</button>
+        ${!p.buildable && g.fit ? `<button type="button" class="btn primary" data-open="${i}" data-which="fit">Build the one that fits</button>` : ''}
+      </div>
+    </article>`;
+}
+
 function renderGallery() {
   if (!gallery.length) return;
   const filters = [['all', 'Everything'], ['ready', 'I can build now'], ...GROUPS];
   $('#gallery-filters').innerHTML = filters.map(([k, l]) =>
-    `<button type="button" class="chip" data-filter="${k}" aria-pressed="${k === galleryFilter}" aria-selected="${k === galleryFilter}">${esc(l)}</button>`).join('');
-  const shown = gallery.filter((g) => g.full.ok && (galleryFilter === 'all' || (galleryFilter === 'ready' ? isReady(g) : g.group === galleryFilter)));
+    `<button type="button" class="chip" data-filter="${k}" aria-pressed="${k === galleryFilter}">${esc(l)}</button>`).join('');
+  const shown = gallery.filter((g) => g.full.ok && matchesQuery(g)
+    && (galleryFilter === 'all' || (galleryFilter === 'ready' ? isReady(g) : g.group === galleryFilter)));
   const readyCount = gallery.filter((g) => g.full.ok && g.full.buildable).length;
   const fitCount = gallery.filter((g) => g.full.ok && !g.full.buildable && g.fit).length;
   const status = $('#gallery-status');
-  const total = inventoryCount(state.inventory);
   status.className = `status${readyCount ? ' good' : ''}`;
-  status.textContent = total === 0
-    ? 'You haven’t entered any bricks yet, so every design shows what you’d need. Add your bricks on the My bricks tab.'
-    : `${plural(readyCount, 'design')} ready to build at full size, and ${fmt(fitCount)} more in a smaller version, from your ${plural(total, 'brick')}.`;
+  status.textContent = !hasAnything()
+    ? `${plural(gallery.length, 'design')} to choose from. You haven’t entered any bricks yet, so each one shows what you’d need. Add yours on the My bricks tab.`
+    : `${plural(readyCount, 'design')} ready to build as shown, and ${fmt(fitCount)} more in another size, from your ${plural(inventoryCount(state.inventory), 'brick')}.`;
 
-  $('#gallery').innerHTML = shown.length ? shown.map((g) => {
-    const i = gallery.indexOf(g);
-    const p = g.full;
-    const [w, d] = p.footprintStuds;
-    const missing = [];
-    if (p.boughtCount) missing.push(plural(p.boughtCount, 'brick'));
-    if (p.baseplate && !p.baseplate.owned) missing.push(`a ${p.baseplate.size} × ${p.baseplate.size} baseplate`);
-    const badge = p.buildable
-      ? '<span class="badge ready">Ready to build</span>'
-      : `<span class="badge short">Needs ${missing.join(' and ')} more</span>`;
-    const fitLine = !p.buildable && g.fit
-      ? `<div class="meta">A smaller version (${g.fit.footprintStuds[0]} × ${g.fit.footprintStuds[1]} studs, ${plural(g.fit.usedCount, 'brick')}) fits your pile now.</div>` : '';
-    return `<article class="idea">
-      <button type="button" class="pic" data-open="${i}" data-which="full" aria-label="Open ${esc(g.label)}">${isoThumb(p, { ...colorOpts(), size: 240 })}</button>
-      <h3>${esc(g.label)}</h3>
-      <div>${badge}</div>
-      <div class="meta">${esc(g.name)} · ${w} × ${d} studs · ${p.layers} bricks tall · ${plural(p.usedCount, 'brick')}${p.trees ? ` · ${plural(p.trees, 'tree')}` : ''}</div>
-      ${fitLine}
-      <div class="actions">
-        <button type="button" class="btn${p.buildable || !g.fit ? ' primary' : ''}" data-open="${i}" data-which="full">${p.buildable ? 'Open build plan' : 'Plan full size'}</button>
-        ${!p.buildable && g.fit ? `<button type="button" class="btn primary" data-open="${i}" data-which="fit">Build the version that fits</button>` : ''}
-      </div>
-    </article>`;
-  }).join('') : '<p class="hint">Nothing in this group fits your bricks yet. Try “Everything” to see what each design needs.</p>';
+  if (!shown.length) {
+    $('#gallery').innerHTML = galleryQuery
+      ? `<p class="hint">Nothing matches “${esc(galleryQuery)}”${galleryFilter === 'all' ? '' : ' in this group'}. Try another word, or pick “Everything”.</p>`
+      : '<p class="hint">Nothing in this group fits your bricks yet. Pick “Everything” to see what each design needs.</p>';
+    return;
+  }
+  // Sections by group, in catalogue order.
+  $('#gallery').innerHTML = GROUPS.map(([k, label]) => {
+    const items = shown.filter((g) => g.group === k);
+    if (!items.length) return '';
+    return `<section aria-label="${esc(label)}"><h3 class="group-title">${esc(label)} <span class="count">${items.length}</span></h3>
+      <div class="ideas">${items.map(ideaCard).join('')}</div></section>`;
+  }).join('');
 }
 
 function bindGallery() {
@@ -290,6 +337,7 @@ function bindGallery() {
     galleryFilter = chip.dataset.filter;
     renderGallery();
   });
+  $('#gallery-search').addEventListener('input', (e) => { galleryQuery = e.target.value.trim(); renderGallery(); });
   $('#gallery').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-open]');
     if (!btn) return;
@@ -311,11 +359,17 @@ const currentParams = () => sanitizeParams(currentBuild(), state.params[currentB
 
 function renderBuildForm() {
   const build = currentBuild();
-  $('#build-picker').innerHTML = BUILDS.map((b) =>
-    `<button type="button" class="chip" role="tab" data-build="${b.id}" aria-selected="${b.id === build.id}">${esc(b.name)}</button>`).join('');
+  $('#build-picker').innerHTML = GROUPS.map(([k, label]) => {
+    const items = BUILDS.filter((b) => b.group === k);
+    return `<div class="picker-group" role="group" aria-labelledby="pg-${k}"><h3 id="pg-${k}">${esc(label)}</h3><div class="picker-row">${items.map((b) =>
+      `<button type="button" class="chip" data-build="${b.id}" aria-pressed="${b.id === build.id}">${esc(b.name)}</button>`).join('')}</div></div>`;
+  }).join('');
   const p = currentParams();
-  $('#params').innerHTML = `<p class="hint" style="grid-column:1/-1;margin:0 0 4px">${esc(build.blurb)}</p>` + build.params.map((def) => {
+  $('#params').innerHTML = `<p class="blurb">${esc(build.blurb)}</p>` + build.params.map((def) => {
     const id = `p-${def.key}`;
+    if (def.type === 'text') {
+      return `<div class="field"><label for="${id}">${esc(def.label)} <span class="note">(up to ${def.maxLength || SIGN_MAX})</span></label><input type="text" id="${id}" name="${def.key}" maxlength="${def.maxLength || SIGN_MAX}" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(p[def.key])}"></div>`;
+    }
     if (def.type === 'bool') {
       return `<div class="field check"><label for="${id}">${esc(def.label)}</label><input type="checkbox" id="${id}" name="${def.key}"${p[def.key] ? ' checked' : ''}></div>`;
     }
@@ -379,7 +433,7 @@ async function doFit() {
     const out = await runJob('fit', { buildId: build.id, params, inventory: { ...state.inventory } });
     if (out.stale) return;
     if (!out.result) {
-      setStatus('warn', `Your bricks can't make a ${esc(build.name.toLowerCase())} with these settings, even at the smallest size. Press “Plan it” to see what to add${build.id === 'house' ? ', or try 2-stud walls, no roof, or no yard' : ''}.`);
+      setStatus('warn', `Your bricks can't make a ${esc(build.name.toLowerCase())} with these settings, even at the smallest size. Press “Plan it” to see what to add${build.id === 'house' ? ', or try 1-stud walls, no roof, or no yard' : ''}${build.wheeled ? '. Vehicles also need enough wheel sets' : ''}.`);
       return;
     }
     state.params[build.id] = out.result.params;
@@ -428,13 +482,14 @@ function showPlan(plan, prefix = '') {
   const build = BUILD_BY_ID[plan.buildId];
   const plate = plan.baseplate;
   const needPlate = plate && !plate.owned;
+  const wheels = plan.wheels;
+  const pieceNote = plan.pieces > 1 && !plate
+    ? ` It comes apart into ${plan.pieces} pieces with these bricks; stand them together where the plan shows.` : '';
   if (plan.buildable) {
-    setStatus('good', `${esc(prefix)}You have every brick${plate ? ' and the baseplate' : ''} for this ${esc(build.name.toLowerCase())} (${plural(plan.usedCount, 'brick')}).`);
+    const also = [plate ? 'the baseplate' : '', wheels ? `${plural(wheels.need, 'wheel set')}` : ''].filter(Boolean);
+    setStatus('good', `${esc(prefix)}You have every brick${also.length ? ` and ${also.join(' and ')}` : ''} for this ${esc(build.name.toLowerCase())} (${plural(plan.usedCount, 'brick')}).${pieceNote}`);
   } else {
-    const parts = [];
-    if (plan.boughtCount) parts.push(plural(plan.boughtCount, 'brick'));
-    if (needPlate) parts.push(`a ${plate.size} × ${plate.size} baseplate`);
-    setStatus('warn', `${esc(prefix)}You're short ${parts.join(' and ')}. The plan uses your bricks first; the shopping list shows the rest.`);
+    setStatus('warn', `${esc(prefix)}You're short ${esc(joinWords(missingParts(plan)))}. The plan uses your bricks first; the shopping list shows the rest.${pieceNote}`);
   }
 
   const [w, d] = plan.footprintStuds;
@@ -458,6 +513,7 @@ function showPlan(plan, prefix = '') {
   if (plan.buildId === 'house' && plan.params.yard !== 'none' && !plate) {
     cards.push(stat('Yard', 'Too big for a baseplate', 'This house is too big for the chosen baseplate, so it was planned without a yard.'));
   }
+  if (wheels) cards.push(stat('Wheel sets', fmt(wheels.need), wheels.short ? `you have ${fmt(wheels.have)}` : 'all from your pile'));
   cards.push(stat('Height', `${plural(plan.layers, 'brick')}`, `${fmt(plan.heightMM / 10, 1)} cm · ${fmt(mmToIn(plan.heightMM), 2)} in (with top studs)`));
   $('#stats').innerHTML = cards.join('');
 
@@ -470,11 +526,15 @@ function showPlan(plan, prefix = '') {
     const have = state.inventory[plate.id] || 0;
     rows.push(`<tr><td><span class="sw" style="background:${BASEPLATE_COLOR}"></span>${plate.size} × ${plate.size} baseplate <span class="note">(${plate.part})</span></td><td>1</td><td>${fmt(have)}</td><td class="${have ? 'ok' : 'short'}">${have ? '✓' : '1'}</td></tr>`);
   }
+  if (wheels) {
+    rows.push(`<tr><td><span class="sw" style="background:#1d1f23"></span>Wheel set <span class="note">(${WHEEL_SET.part} + 2 wheels)</span></td><td>${fmt(wheels.need)}</td><td>${fmt(wheels.have)}</td><td class="${wheels.short ? 'short' : 'ok'}">${wheels.short ? fmt(wheels.short) : '✓'}</td></tr>`);
+  }
   $('#parts').innerHTML = `<thead><tr><th>Part</th><th>Needed</th><th>You have</th><th>Short</th></tr></thead><tbody>${rows.join('')}</tbody>`;
 
   const buy = BRICKS.filter((b) => plan.bought[b.id]);
   const items = buy.map((b) => `<li>${brickIcon(b.id, 10)} ${fmt(plan.bought[b.id])} × ${b.w}×${b.l} <span class="note">part ${b.part}</span></li>`);
   if (needPlate) items.push(`<li>${plateIcon(16)} 1 × ${plate.size}×${plate.size} baseplate <span class="note">part ${plate.part}</span></li>`);
+  if (wheels && wheels.short) items.push(`<li>${wheelIcon(34)} ${fmt(wheels.short)} × wheel set <span class="note">part ${WHEEL_SET.part} + 2 wheels each</span></li>`);
   $('#shopping').innerHTML = items.length
     ? `<ul class="step-list">${items.join('')}</ul>`
     : '<p class="ok">Nothing to buy. You have every part you need.</p>';
@@ -493,12 +553,18 @@ function ensureView() {
   // Imported lazily so the rest of the app works even if WebGL or the module fails.
   import('./view3d.js').then(({ BrickView, webglAvailable }) => {
     if (!webglAvailable()) throw new Error('WebGL is not available');
-    view3d = new BrickView(host);
+    view3d = new BrickView(host, { background: stageColor() });
     if (currentPlan) { view3d.setPlan(currentPlan, colorOpts()); view3d.setStep(step); }
   }).catch((err) => {
     view3dFailed = true;
     host.innerHTML = `<p class="nogl">3D view unavailable (${esc(err.message)}). The layer plans below still show every step.</p>`;
   });
+}
+
+/** The 3D stage colour from the current theme (CSS custom property --stage). */
+function stageColor() {
+  const v = getComputedStyle(document.documentElement).getPropertyValue('--stage').trim();
+  return /^#[0-9a-f]{6}$/i.test(v) ? v : '#e7ecf2';
 }
 
 function setStep(s) {
@@ -536,6 +602,7 @@ function renderLegend() {
     el.innerHTML = `<span><i style="background:${c}"></i>Every brick shown in one colour. Pick yours with the colour buttons, or choose Multicolour.</span>`;
   }
   if (currentPlan.baseplate) el.innerHTML += `<span><i style="background:${BASEPLATE_COLOR}"></i>Baseplate</span>`;
+  if (currentPlan.wheels) el.innerHTML += `<span><i style="background:#1d1f23"></i>Wheel sets</span>`;
 }
 
 // ------------------------------------------------------------------ reference
@@ -606,6 +673,7 @@ renderColorBars();
 bindColorBars();
 renderReference();
 window.addEventListener('hashchange', route);
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (view3d) view3d.setBackground(stageColor()); });
 route();
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {

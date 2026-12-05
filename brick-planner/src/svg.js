@@ -1,5 +1,10 @@
 // SVG drawings as strings: brick icons, per-layer instruction plans, and
-// isometric thumbnails for build ideas. Pure functions, no DOM.
+// isometric pictures of whole builds. Pure functions, no DOM.
+//
+// Viewpoint: the front of a build is its y = 0 side. Pictures look at it
+// from the front right and above (camera towards +x, -y, +z), so you see the
+// top, the front (-y) and the right side (+x). Layer plans are drawn as seen
+// from above with the front at the bottom, matching the picture.
 
 import { BRICK_BY_ID, TYPE_COLORS } from './bricks.js';
 import { colorFor, BASEPLATE_COLOR } from './colors.js';
@@ -7,11 +12,11 @@ import { KEY } from './tiler.js';
 
 const f = (n) => Math.round(n * 1000) / 1000;
 
-/** Darken a #rrggbb colour by a factor (0..1). */
+/** Scale a #rrggbb colour by a factor: below 1 darkens, above 1 lightens (clamped). */
 export function shade(hex, k) {
   const n = parseInt(hex.slice(1), 16);
-  const r = Math.round(((n >> 16) & 255) * k), g = Math.round(((n >> 8) & 255) * k), b = Math.round((n & 255) * k);
-  return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
+  const c = (v) => Math.max(0, Math.min(255, Math.round(k <= 1 ? v * k : v + (255 - v) * (k - 1))));
+  return `#${((1 << 24) | (c((n >> 16) & 255) << 16) | (c((n >> 8) & 255) << 8) | c(n & 255)).toString(16).slice(1)}`;
 }
 
 /** Top view of one brick type with studs, sized by stud count. */
@@ -20,90 +25,161 @@ export function brickIcon(id, unit = 14) {
   const w = b.l * unit, h = b.w * unit, color = TYPE_COLORS[id];
   let studs = '';
   for (let j = 0; j < b.w; j++) for (let i = 0; i < b.l; i++) {
-    studs += `<circle cx="${f((i + 0.5) * unit)}" cy="${f((j + 0.5) * unit)}" r="${f(unit * 0.3)}" fill="${color}" stroke="${shade(color, 0.7)}" stroke-width="1"/>`;
+    studs += `<circle cx="${f((i + 0.5) * unit)}" cy="${f((j + 0.5) * unit)}" r="${f(unit * 0.3)}" fill="${shade(color, 1.12)}" stroke="${shade(color, 0.7)}" stroke-width="1"/>`;
   }
   return `<svg class="brick-icon" viewBox="-1 -1 ${w + 2} ${h + 2}" width="${w + 2}" height="${h + 2}" aria-hidden="true">`
     + `<rect x="0" y="0" width="${w}" height="${h}" rx="2" fill="${color}" stroke="${shade(color, 0.6)}" stroke-width="1.5"/>${studs}</svg>`;
 }
 
 /**
- * Instruction plan for one layer: the previous layer as a grey ghost, this
- * layer's bricks in colour with studs and a size label.
+ * Instruction plan for one layer, seen from above with the front at the
+ * bottom: the layer below as a grey ghost, this layer's bricks in colour with
+ * studs and a size label.
  */
 export function layerPlan(plan, z, { colorMode = 'white', solid, unit = 24 } = {}) {
   const [W, D] = plan.footprintStuds;
-  const pad = 0.5;
-  const vb = `${-pad} ${-pad} ${W + 2 * pad} ${D + 2 * pad}`;
-  let out = `<svg class="layer-plan" viewBox="${vb}" width="${(W + 2 * pad) * unit}" height="${(D + 2 * pad) * unit}" role="img" aria-label="Layer ${z + 1} plan, ${W} by ${D} studs">`;
-  if (plan.baseplate) out += `<rect x="0" y="0" width="${W}" height="${D}" fill="${BASEPLATE_COLOR}" opacity="0.35"/>`;
-  // Grid
-  out += `<g stroke="#2d333b" stroke-width="0.02">`;
+  const pad = 0.5, foot = 1.1;
+  const fy = (y, dy = 1) => D - y - dy; // flip so y = 0 (the front) is at the bottom
+  const vb = `${-pad} ${-pad} ${W + 2 * pad} ${D + pad + foot}`;
+  let out = `<svg class="layer-plan" viewBox="${vb}" width="${f((W + 2 * pad) * unit)}" height="${f((D + pad + foot) * unit)}" role="img" aria-label="Layer ${z + 1} plan, ${W} by ${D} studs, front at the bottom">`;
+  out += `<rect x="0" y="0" width="${W}" height="${D}" fill="${plan.baseplate ? BASEPLATE_COLOR : 'var(--plan-bg, #e9edf2)'}" opacity="${plan.baseplate ? 0.32 : 1}"/>`;
+  out += `<g stroke="var(--plan-grid, #c3cad3)" stroke-width="0.025">`;
   for (let x = 0; x <= W; x++) out += `<line x1="${x}" y1="0" x2="${x}" y2="${D}"/>`;
   for (let y = 0; y <= D; y++) out += `<line x1="0" y1="${y}" x2="${W}" y2="${y}"/>`;
   out += `</g>`;
-  // Ghost of the layer below
-  out += `<g fill="#3a414a" stroke="#4b535d" stroke-width="0.04">`;
-  for (const b of plan.bricks) if (b.z === z - 1) out += `<rect x="${b.x + 0.05}" y="${b.y + 0.05}" width="${b.dx - 0.1}" height="${b.dy - 0.1}" rx="0.08"/>`;
+  out += `<g fill="var(--plan-ghost, #b7bfc9)" stroke="var(--plan-ghost-edge, #98a2ae)" stroke-width="0.04">`;
+  for (const b of plan.bricks) if (b.z === z - 1) out += `<rect x="${b.x + 0.05}" y="${fy(b.y, b.dy) + 0.05}" width="${b.dx - 0.1}" height="${b.dy - 0.1}" rx="0.08"/>`;
   out += `</g>`;
-  // This layer
   for (const b of plan.bricks) {
     if (b.z !== z) continue;
-    const c = colorFor(b, colorMode, solid), edge = shade(c, 0.55);
-    out += `<g class="pb" data-type="${b.type}"><rect x="${b.x + 0.06}" y="${b.y + 0.06}" width="${b.dx - 0.12}" height="${b.dy - 0.12}" rx="0.1" fill="${c}" stroke="${edge}" stroke-width="0.08"/>`;
+    const c = colorFor(b, colorMode, solid), edge = shade(c, 0.55), y0 = fy(b.y, b.dy);
+    out += `<g class="pb" data-type="${b.type}"><rect x="${b.x + 0.06}" y="${y0 + 0.06}" width="${b.dx - 0.12}" height="${b.dy - 0.12}" rx="0.1" fill="${c}" stroke="${edge}" stroke-width="0.08"/>`;
     for (let j = 0; j < b.dy; j++) for (let i = 0; i < b.dx; i++) {
-      out += `<circle cx="${b.x + i + 0.5}" cy="${b.y + j + 0.5}" r="0.3" fill="${c}" stroke="${edge}" stroke-width="0.05"/>`;
+      out += `<circle cx="${b.x + i + 0.5}" cy="${y0 + j + 0.5}" r="0.3" fill="${shade(c, 1.1)}" stroke="${edge}" stroke-width="0.05"/>`;
     }
     const t = BRICK_BY_ID[b.type];
     if (b.dx * b.dy >= 2) {
-      const cx = b.x + b.dx / 2, cy = b.y + b.dy / 2;
-      const label = `${t.w}×${t.l}`;
+      const cx = b.x + b.dx / 2, cy = y0 + b.dy / 2;
       const rot = b.dy > b.dx ? ` transform="rotate(90 ${cx} ${cy})"` : '';
-      out += `<text x="${cx}" y="${cy}" dy="0.16" text-anchor="middle" font-size="0.46" font-weight="700" fill="#111" stroke="#fff" stroke-width="0.1" paint-order="stroke"${rot}>${label}</text>`;
+      out += `<text x="${cx}" y="${cy}" dy="0.16" text-anchor="middle" font-size="0.46" font-weight="700" fill="#111" stroke="#fff" stroke-width="0.1" paint-order="stroke"${rot}>${t.w}×${t.l}</text>`;
     }
     out += `</g>`;
   }
+  out += `<text x="${W / 2}" y="${D + 0.75}" text-anchor="middle" font-size="0.55" font-weight="700" fill="var(--plan-label, #5a6573)">▲ Front</text>`;
   return out + `</svg>`;
 }
 
+// Iso projection. One stud = 1 unit, one brick = HZ units tall.
+const COS = Math.cos(Math.PI / 6), SIN = Math.sin(Math.PI / 6), HZ = 1.2;
+const P = (x, y, z) => [(x + y) * COS, (x - y) * SIN - z * HZ];
+
+// Wheels, in stud units (also used by the 3D view): radius, tyre width, and
+// how far the chassis sits above the ground. A display choice, not a measurement.
+export const WHEEL = Object.freeze({ radius: 0.9, width: 0.7, lift: 1.05 });
+const TYRE = '#202226', HUB = '#c4c9cf';
+
 /**
- * Isometric voxel thumbnail. Unit cubes are drawn far-to-near (x + y + z
- * ascending), and only faces whose neighbour is empty, so painter's order is
- * exact for this viewing direction.
+ * Isometric picture of a plan. Unit cubes are drawn far to near and only
+ * their visible faces, so painter's order is exact for this viewpoint.
+ * Brick seams are drawn where neighbouring cells belong to different
+ * bricks, and studs on exposed tops when the picture is big enough to show them.
  */
-export function isoThumb(plan, { colorMode = 'white', solid, size = 160 } = {}) {
-  const cells = new Map(); // "x,y,z" packed -> colour
+export function isoThumb(plan, { colorMode = 'white', solid, size = 160, studs = 'auto' } = {}) {
   const pack = (x, y, z) => (z * KEY + y) * KEY + x;
-  for (const b of plan.bricks) {
-    const c = colorFor(b, colorMode, solid);
-    for (let j = 0; j < b.dy; j++) for (let i = 0; i < b.dx; i++) cells.set(pack(b.x + i, b.y + j, b.z), c);
-  }
-  const cos = Math.cos(Math.PI / 6), sin = Math.sin(Math.PI / 6), hz = 1.2;
-  const P = (x, y, z) => [(x - y) * cos, (x + y) * sin - z * hz];
+  const owner = new Map();
+  const colors = [];
+  plan.bricks.forEach((b, i) => {
+    colors.push(colorFor(b, colorMode, solid));
+    for (let j = 0; j < b.dy; j++) for (let k = 0; k < b.dx; k++) owner.set(pack(b.x + k, b.y + j, b.z), i);
+  });
+  const lift = plan.wheels ? WHEEL.lift / HZ : 0; // in layers
   const list = [];
-  for (const [k, c] of cells) {
+  for (const [k, i] of owner) {
     const x = k % KEY, y = Math.floor(k / KEY) % KEY, z = Math.floor(k / (KEY * KEY));
-    list.push([x, y, z, c]);
+    list.push([x, y, z, i]);
   }
-  list.sort((a, b) => (a[0] + a[1] + a[2]) - (b[0] + b[1] + b[2]) || a[2] - b[2]);
+  list.sort((a, b) => (a[0] - a[1] + a[2]) - (b[0] - b[1] + b[2]) || a[2] - b[2] || a[0] - b[0]);
+  const same = (x, y, z, i) => owner.get(pack(x, y, z)) === i;
+
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  const polys = [];
-  const poly = (pts, fill) => {
-    const s = pts.map(([x, y, z]) => { const [px, py] = P(x, y, z); minX = Math.min(minX, px); maxX = Math.max(maxX, px); minY = Math.min(minY, py); maxY = Math.max(maxY, py); return `${f(px)},${f(py)}`; }).join(' ');
-    polys.push(`<polygon points="${s}" fill="${fill}"/>`);
+  const pt = (x, y, z) => {
+    const [px, py] = P(x, y, z + lift);
+    if (px < minX) minX = px; if (px > maxX) maxX = px;
+    if (py < minY) minY = py; if (py > maxY) maxY = py;
+    return `${f(px)},${f(py)}`;
   };
-  if (plan.baseplate) { // the plate's top face and its two front edges, under everything
-    const n = plan.baseplate.size, t = 0.15;
+  const out = [];
+  const poly = (pts, fill) => out.push(`<polygon points="${pts.map((p) => pt(...p)).join(' ')}" fill="${fill}"/>`);
+
+  if (plan.baseplate) {
+    const n = plan.baseplate.size, t = 0.12;
     poly([[0, 0, 0], [n, 0, 0], [n, n, 0], [0, n, 0]], BASEPLATE_COLOR);
-    poly([[n, 0, -t], [n, n, -t], [n, n, 0], [n, 0, 0]], shade(BASEPLATE_COLOR, 0.78));
-    poly([[0, n, -t], [n, n, -t], [n, n, 0], [0, n, 0]], shade(BASEPLATE_COLOR, 0.62));
+    poly([[n, 0, -t], [n, n, -t], [n, n, 0], [n, 0, 0]], shade(BASEPLATE_COLOR, 0.72));
+    poly([[0, 0, -t], [n, 0, -t], [n, 0, 0], [0, 0, 0]], shade(BASEPLATE_COLOR, 0.84));
   }
-  for (const [x, y, z, c] of list) {
-    if (!cells.has(pack(x, y, z + 1))) poly([[x, y, z + 1], [x + 1, y, z + 1], [x + 1, y + 1, z + 1], [x, y + 1, z + 1]], c);
-    if (!cells.has(pack(x + 1, y, z))) poly([[x + 1, y, z], [x + 1, y + 1, z], [x + 1, y + 1, z + 1], [x + 1, y, z + 1]], shade(c, 0.78));
-    if (!cells.has(pack(x, y + 1, z))) poly([[x, y + 1, z], [x + 1, y + 1, z], [x + 1, y + 1, z + 1], [x, y + 1, z + 1]], shade(c, 0.62));
+
+  // Wheels: a tyre and hub disc on each end of every axle.
+  // yFace is the tyre side facing the viewer (-y); the other side is drawn first, darker.
+  const wheelDiscs = (ax, yFace) => {
+    const cx = ax + 1, zc = -lift + WHEEL.radius / HZ, r = WHEEL.radius, rz = WHEEL.radius / HZ;
+    const ring = (rr, rrz, y) => Array.from({ length: 20 }, (_, i) => {
+      const a = (i / 20) * Math.PI * 2;
+      return [cx + rr * Math.cos(a), y, zc + rrz * Math.sin(a)];
+    });
+    poly(ring(r, rz, yFace + WHEEL.width), shade(TYRE, 0.8));
+    poly(ring(r, rz, yFace), TYRE);
+    poly(ring(r * 0.5, rz * 0.5, yFace - 0.01), HUB);
+  };
+  const axles = plan.wheels ? plan.wheels.axles : [];
+  for (const a of axles) wheelDiscs(a.x, a.y + a.w + 0.15);
+
+  const stroke = 'rgba(0,0,0,.32)';
+  const span = Math.max(plan.footprintStuds[0], plan.footprintStuds[1], (plan.layers || 1) * HZ);
+  const tops = list.filter(([x, y, z]) => !owner.has(pack(x, y, z + 1))).length;
+  const drawStuds = studs === true || (studs === 'auto' && size / span >= 5 && tops <= 900);
+  const sr = 0.3 * Math.SQRT2, srx = f(sr * COS), sry = f(sr * SIN), sh = 1.7 / 8;
+
+  for (const [x, y, z, i] of list) {
+    const c = colors[i];
+    const top = !owner.has(pack(x, y, z + 1));
+    const right = !owner.has(pack(x + 1, y, z));
+    const front = !owner.has(pack(x, y - 1, z));
+    if (top) poly([[x, y, z + 1], [x + 1, y, z + 1], [x + 1, y + 1, z + 1], [x, y + 1, z + 1]], c);
+    if (right) poly([[x + 1, y, z], [x + 1, y + 1, z], [x + 1, y + 1, z + 1], [x + 1, y, z + 1]], shade(c, 0.7));
+    if (front) poly([[x, y, z], [x + 1, y, z], [x + 1, y, z + 1], [x, y, z + 1]], shade(c, 0.84));
+    // Seams: an edge is drawn where the face meets a different brick or air.
+    let d = '';
+    const seg = (a, b) => { d += `M${pt(...a)}L${pt(...b)}`; };
+    if (top) {
+      if (!same(x - 1, y, z, i)) seg([x, y, z + 1], [x, y + 1, z + 1]);
+      if (!same(x + 1, y, z, i)) seg([x + 1, y, z + 1], [x + 1, y + 1, z + 1]);
+      if (!same(x, y - 1, z, i)) seg([x, y, z + 1], [x + 1, y, z + 1]);
+      if (!same(x, y + 1, z, i)) seg([x, y + 1, z + 1], [x + 1, y + 1, z + 1]);
+    }
+    if (front) {
+      seg([x, y, z], [x + 1, y, z]);
+      if (!same(x - 1, y, z, i)) seg([x, y, z], [x, y, z + 1]);
+      if (!same(x + 1, y, z, i)) seg([x + 1, y, z], [x + 1, y, z + 1]);
+      if (!top) seg([x, y, z + 1], [x + 1, y, z + 1]);
+    }
+    if (right) {
+      seg([x + 1, y, z], [x + 1, y + 1, z]);
+      if (!same(x, y - 1, z, i)) seg([x + 1, y, z], [x + 1, y, z + 1]);
+      if (!same(x, y + 1, z, i)) seg([x + 1, y + 1, z], [x + 1, y + 1, z + 1]);
+      if (!top) seg([x + 1, y, z + 1], [x + 1, y + 1, z + 1]);
+    }
+    if (d) out.push(`<path d="${d}" fill="none" stroke="${stroke}"/>`);
+    if (top && drawStuds) {
+      const [bx, by] = P(x + 0.5, y + 0.5, z + 1 + lift);
+      const ty = by - sh;
+      out.push(`<path d="M${f(bx - sr * COS)},${f(by)}A${srx},${sry} 0 0 0 ${f(bx + sr * COS)},${f(by)}L${f(bx + sr * COS)},${f(ty)}L${f(bx - sr * COS)},${f(ty)}Z" fill="${shade(c, 0.74)}"/>`
+        + `<ellipse cx="${f(bx)}" cy="${f(ty)}" rx="${srx}" ry="${sry}" fill="${shade(c, 1.1)}"/>`);
+    }
   }
-  if (!polys.length) return `<svg class="iso" viewBox="0 0 1 1" width="${size}" height="${size}"></svg>`;
-  const w = maxX - minX, h = maxY - minY, m = Math.max(w, h) * 0.04;
+  for (const a of axles) wheelDiscs(a.x, a.y - 0.15 - WHEEL.width);
+
+  if (!out.length) return `<svg class="iso" viewBox="0 0 1 1" width="${size}" height="${size}"></svg>`;
+  const w = maxX - minX, h = maxY - minY, m = Math.max(w, h) * 0.05;
   return `<svg class="iso" viewBox="${f(minX - m)} ${f(minY - m)} ${f(w + 2 * m)} ${f(h + 2 * m)}" width="${size}" height="${size}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">`
-    + `<g stroke="rgba(0,0,0,.18)" stroke-width="${f(Math.max(w, h) / 900)}" stroke-linejoin="round">${polys.join('')}</g></svg>`;
+    + `<g stroke-width="${f(Math.max(w, h) / 700)}" stroke-linejoin="round" stroke-linecap="round">${out.join('')}</g></svg>`;
 }

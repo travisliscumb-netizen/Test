@@ -11,9 +11,10 @@ const pkg = JSON.parse(await readFile(`${ROOT}node_modules/three/package.json`, 
 const entry = `
 export {
   WebGLRenderer, Scene, PerspectiveCamera, Color, HemisphereLight, DirectionalLight,
-  BoxGeometry, CylinderGeometry, PlaneGeometry, MeshLambertMaterial, MeshBasicMaterial,
-  InstancedMesh, Mesh, Matrix4, BufferGeometry, Float32BufferAttribute,
-  LineSegments, LineBasicMaterial, GridHelper, SRGBColorSpace, DynamicDrawUsage,
+  BoxGeometry, CylinderGeometry, PlaneGeometry, MeshStandardMaterial, ShadowMaterial,
+  InstancedMesh, Mesh, Group, Matrix4, Quaternion, Vector3, BufferGeometry, Float32BufferAttribute,
+  LineSegments, LineBasicMaterial, SRGBColorSpace, DynamicDrawUsage, PCFSoftShadowMap,
+  ACESFilmicToneMapping,
 } from 'three';
 export { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 `;

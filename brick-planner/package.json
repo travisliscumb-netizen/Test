@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Count your bricks, get build ideas, and plan houses layer by layer.",
+  "description": "Count your bricks and see what you can build, with 3D models and layer-by-layer plans.",
   "scripts": {
     "test": "node tests/run.mjs",
     "smoke": "node tests/smoke.mjs",

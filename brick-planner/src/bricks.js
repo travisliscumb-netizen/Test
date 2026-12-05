@@ -52,8 +52,14 @@ export const BASEPLATES = Object.freeze([
 ].map(Object.freeze));
 export const BASEPLATE_BY_ID = Object.freeze(Object.fromEntries(BASEPLATES.map((b) => [b.id, b])));
 export const BASEPLATE_BY_SIZE = Object.freeze(Object.fromEntries(BASEPLATES.map((b) => [b.size, b])));
+
+// Wheels are counted as sets: one axle with a wheel on each end, clipped under
+// a vehicle's chassis. Any wheel set works; the classic one is a 2 × 2 plate
+// with wheel holders (part 4600) with two wheels.
+export const WHEEL_SET = Object.freeze({ id: 'wheels', part: '4600', name: 'Wheel set (axle with 2 wheels)' });
+
 export const BRICK_IDS = Object.freeze(BRICKS.map((b) => b.id));
-export const PART_IDS = Object.freeze([...BRICK_IDS, ...BASEPLATES.map((b) => b.id)]);
+export const PART_IDS = Object.freeze([...BRICK_IDS, ...BASEPLATES.map((b) => b.id), WHEEL_SET.id]);
 
 // One colour per brick type, so a step in the instructions can say
 // "the orange ones are 2 × 4". Chosen to stay distinct from each other.
@@ -141,4 +147,14 @@ export const REFERENCE = Object.freeze({
     ['Søren Eilers: A LEGO counting problem', 'https://web.math.ku.dk/~eilers/lego.html'],
     ['Brick Architect part guide', 'https://brickarchitect.com/parts/3001'],
   ],
+});
+
+// Quick-fill piles on the My bricks tab. Shared with the tests, so "Huge
+// collection" is checked to build every design in the gallery.
+export const INVENTORY_PRESETS = Object.freeze({
+  clear: {},
+  example: { '2x4': 10, '2x2': 4, '1x1': 8 },
+  hundred: { '2x4': 100 },
+  tub: { '1x1': 40, '1x2': 80, '1x3': 30, '1x4': 60, '1x6': 30, '1x8': 20, '2x2': 80, '2x3': 40, '2x4': 200, '2x6': 30, '2x8': 20, bp16: 1, bp32: 1, wheels: 4 },
+  huge: { '1x1': 400, '1x2': 300, '1x3': 120, '1x4': 250, '1x6': 120, '1x8': 80, '2x2': 300, '2x3': 150, '2x4': 800, '2x6': 120, '2x8': 80, bp16: 2, bp32: 2, bp48: 1, wheels: 8 },
 });

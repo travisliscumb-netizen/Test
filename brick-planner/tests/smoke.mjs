@@ -50,9 +50,10 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
   page.on('dialog', (d) => { problems.push(`native dialog used: ${d.message()}`); d.dismiss(); });
 
-  await check('loads with every brick and baseplate listed', async () => {
+  await check('loads with every brick, wheel set and baseplate listed', async () => {
     await page.goto(BASE);
     assert.equal(await page.locator('#inventory .inv-row').count(), 11);
+    assert.equal(await page.locator('#wheels .inv-row').count(), 1);
     assert.equal(await page.locator('#plates .inv-row').count(), 3);
     assert.match(await page.locator('#pile-summary').innerText(), /No bricks/);
   });
@@ -78,7 +79,8 @@ try {
   await check('gallery shows every design with a picture and what it needs', async () => {
     await page.click('.tabs a[data-tab="gallery"]');
     await page.waitForSelector('.idea', { timeout: 30000 });
-    assert.ok(await page.locator('.idea').count() >= 15);
+    assert.ok(await page.locator('.idea').count() >= 75);
+    assert.equal(await page.locator('#gallery .group-title').count(), 6);
     assert.ok(await page.locator('.idea svg.iso polygon').count() > 0);
     assert.ok(await page.locator('.badge.ready').count() >= 1, 'something is ready for the example pile');
     assert.ok(await page.locator('.badge.short').count() >= 1);
@@ -86,6 +88,22 @@ try {
     const ready = await page.locator('.idea').count();
     await page.click('[data-filter="all"]');
     assert.ok(ready >= 1 && ready < await page.locator('.idea').count());
+  });
+
+  await check('gallery search and group filter narrow the designs', async () => {
+    const all = await page.locator('.idea').count();
+    await page.fill('#gallery-search', 'castle');
+    const titles = await page.locator('.idea h3').allInnerTexts();
+    assert.ok(titles.length >= 4 && titles.length < all, `${titles.length} castles`);
+    await page.fill('#gallery-search', 'zzzz');
+    assert.equal(await page.locator('.idea').count(), 0);
+    assert.match(await page.locator('#gallery').innerText(), /Nothing matches/);
+    await page.fill('#gallery-search', '');
+    await page.click('[data-filter="vehicles"]');
+    const vehicles = await page.locator('.idea').count();
+    assert.ok(vehicles >= 15 && vehicles < all, `${vehicles} vehicles`);
+    await page.click('[data-filter="all"]');
+    assert.equal(await page.locator('.idea').count(), all);
   });
 
   await check('colour bar: white by default, one colour with swatches, multicolour', async () => {
@@ -176,6 +194,41 @@ try {
   });
   await page.screenshot({ path: `${ROOT}.shots/5-yard.png`, fullPage: true });
 
+  await check('big tub with wheel sets: a car is ready, with wheels in the parts list and the 3D view', async () => {
+    await page.click('.tabs a[data-tab="bricks"]');
+    await page.click('[data-preset="tub"]');
+    await page.click('#confirm-ok');
+    assert.match(await page.locator('#pile-summary').innerText(), /4 wheel sets/);
+    await page.click('.tabs a[data-tab="build"]');
+    await page.click('[data-build="car"]');
+    await page.selectOption('#p-style', 'pickup');
+    await page.click('#btn-plan');
+    await page.waitForFunction(() => /every brick and 2 wheel sets/.test(document.querySelector('#build-status').textContent), null, { timeout: 30000 });
+    assert.match(await page.locator('#parts').innerText(), /Wheel set/);
+    assert.match(await page.locator('#stats').innerText(), /Wheel sets/);
+    await page.waitForTimeout(300);
+    assert.ok(await distinctColors(page, '#view3d') > 20);
+    await page.screenshot({ path: `${ROOT}.shots/6-car.png`, fullPage: true });
+  });
+
+  await check('too few wheel sets: the car goes short and the shopping list says so', async () => {
+    await page.click('.tabs a[data-tab="bricks"]');
+    await page.fill('.inv-row[data-id="wheels"] input', '1');
+    await page.click('.tabs a[data-tab="build"]');
+    await page.click('#btn-plan');
+    await page.waitForFunction(() => /short 1 wheel set/.test(document.querySelector('#build-status').textContent), null, { timeout: 30000 });
+    assert.match(await page.locator('#shopping').innerText(), /wheel set/);
+  });
+
+  await check('name sign: typed text is cleaned and built', async () => {
+    await page.click('[data-build="sign"]');
+    await page.fill('#p-text', 'hi mom!');
+    await page.click('#btn-plan');
+    await page.waitForFunction(() => document.querySelector('#p-text') && document.querySelector('#p-text').value === 'HI MOM!', null, { timeout: 30000 });
+    await page.waitForSelector('#result:not([hidden])');
+    assert.match(await page.locator('#stats').innerText(), /Bricks/);
+  });
+
   await check('reference lists every brick with dimensions and sources', async () => {
     await page.click('.tabs a[data-tab="reference"]');
     const text = await page.locator('#reference').innerText();
@@ -191,8 +244,24 @@ try {
     await p.goto(`${BASE}#bricks`);
     const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 0, `overflows by ${overflow}px`);
-    await p.screenshot({ path: `${ROOT}.shots/6-phone.png` });
+    await p.screenshot({ path: `${ROOT}.shots/7-phone.png` });
     await phone.close();
+  });
+
+  await check('dark theme: own palette and 3D stage colour, gallery renders', async () => {
+    const dark = await browser.newContext({ viewport: { width: 1200, height: 900 }, colorScheme: 'dark' });
+    const p = await dark.newPage();
+    p.on('pageerror', (e) => problems.push(`dark pageerror: ${e.message}`));
+    await p.goto(`${BASE}#gallery`);
+    await p.waitForSelector('.idea', { timeout: 30000 });
+    const [bg, stage] = await p.evaluate(() => {
+      const cs = getComputedStyle(document.documentElement);
+      return [cs.getPropertyValue('--bg').trim(), cs.getPropertyValue('--stage').trim()];
+    });
+    assert.equal(bg, '#13161b');
+    assert.equal(stage, '#1d222a');
+    await p.screenshot({ path: `${ROOT}.shots/8-dark.png` });
+    await dark.close();
   });
 
   assert.deepEqual(problems, [], 'console errors, page errors or CSP violations');

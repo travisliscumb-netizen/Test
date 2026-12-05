@@ -2,9 +2,9 @@
 // shopping list), find the largest version of a build the inventory supports,
 // and assemble the gallery of everything the app can build.
 
-import { BRICKS, BRICK_BY_ID, BASEPLATE_BY_SIZE, areaFromStuds, interiorArea, stackHeightMM } from './bricks.js';
+import { BRICKS, BRICK_BY_ID, BASEPLATE_BY_SIZE, WHEEL_SET, areaFromStuds, interiorArea, stackHeightMM } from './bricks.js';
 import { BUILDS, BUILD_BY_ID, sanitizeParams, defaultParams, houseLot } from './shapes.js';
-import { tile, validate } from './tiler.js';
+import { tile, validate, components } from './tiler.js';
 
 const count = (inv, id) => Math.max(0, Math.floor(Number(inv[id]) || 0));
 const UNLIMITED = Object.fromEntries(BRICKS.map((b) => [b.id, Infinity]));
@@ -40,6 +40,17 @@ function baseplateInfo(shape, inventory) {
   return { ...plate, owned: count(inventory, plate.id) > 0 };
 }
 
+function wheelInfo(shape, inventory) {
+  const need = shape.wheels.length;
+  if (!need) return null;
+  const have = count(inventory, WHEEL_SET.id);
+  return { need, have, short: Math.max(0, need - have), axles: shape.wheels.map((w) => ({ ...w })) };
+}
+
+// Free-standing builds should hold together as one piece; on a baseplate the
+// plate joins everything.
+const tileOpts = (shape, extra) => ({ ...extra, connected: !shape.baseplate });
+
 function summarize(build, params, shape, result, inventory) {
   const m = build.metrics(params);
   const bounds = shape.bounds();
@@ -59,6 +70,8 @@ function summarize(build, params, shape, result, inventory) {
     buildingArea,
     lot,
     yardStuds: plate && build.id === 'house' ? plate.size * plate.size - building[0] * building[1] : 0,
+    wheels: wheelInfo(shape, inventory),
+    pieces: components(shape, result.bricks),
     interior: interiorArea(m.interior[0], m.interior[1]),
     interiorStuds: m.interior,
     trees: shape.trees || 0,
@@ -83,11 +96,14 @@ export function planBuild(buildId, rawParams, inventory) {
   if (!build) throw new Error(`Unknown build: ${buildId}`);
   const params = resolveParams(build, sanitizeParams(build, rawParams), inventory);
   const shape = build.build(params);
-  let result = tile(shape, inventory, { buy: true });
+  // Your bricks alone first: buy mode is free to reach for a brick you lack
+  // even when another arrangement would need nothing bought.
+  let result = tile(shape, inventory, tileOpts(shape, { buy: false }));
+  if (!result.ok || validate(shape, result, inventory).length) result = tile(shape, inventory, tileOpts(shape, { buy: true }));
   if (!result.ok) {
     // Stretching a small pile can exhaust the search. Plan as if every brick
     // were available, then charge only the difference to the shopping list.
-    result = tile(shape, UNLIMITED);
+    result = tile(shape, UNLIMITED, tileOpts(shape));
     if (result.ok) {
       result.bought = {};
       for (const b of BRICKS) {
@@ -101,14 +117,16 @@ export function planBuild(buildId, rawParams, inventory) {
   if (errors.length) return { ok: false, buildId, params, reason: `Internal check failed: ${errors[0]}` };
   const plan = summarize(build, params, shape, result, inventory);
   const plateOk = !plan.baseplate || plan.baseplate.owned;
-  return { ok: true, buildable: plan.boughtCount === 0 && plateOk, ...plan };
+  const wheelsOk = !plan.wheels || plan.wheels.short === 0;
+  return { ok: true, buildable: plan.boughtCount === 0 && plateOk && wheelsOk, ...plan };
 }
 
 /** Strict tiling: only your bricks and plates. Returns the plan or null. */
 function tryStrict(build, params, inventory) {
   const shape = build.build(params);
   if (shape.baseplate && count(inventory, BASEPLATE_BY_SIZE[shape.baseplate].id) === 0) return null;
-  const result = tile(shape, inventory, { buy: false });
+  if (shape.wheels.length > count(inventory, WHEEL_SET.id)) return null;
+  const result = tile(shape, inventory, tileOpts(shape, { buy: false }));
   if (!result.ok) return null;
   if (validate(shape, result, inventory).length) return null;
   return summarize(build, params, shape, result, inventory);
@@ -140,34 +158,107 @@ export function fitLargest(buildId, rawParams, inventory, { maxAttempts = 14 } =
 
 export const GROUPS = Object.freeze([
   ['houses', 'Houses'],
-  ['yards', 'Yards & gardens'],
-  ['castles', 'Castles & towers'],
-  ['other', 'More builds'],
+  ['castles', 'Castles'],
+  ['towers', 'Towers'],
+  ['vehicles', 'Vehicles'],
+  ['nature', 'Gardens & nature'],
+  ['fun', 'Fun & more'],
 ]);
 
-const HOUSE = { thick: 1, door: true, windows: true, floor: false, yard: 'none', trees: 0, path: false };
+const HOUSE = {
+  storeys: 1, thick: 1, style: 'plain', roof: 'gable', door: 'single', windows: true, chimney: false,
+  garage: false, floor: false, yard: 'none', trees: 0, treeSize: 'small', path: false,
+};
+const CASTLE = { size: 24, wallHeight: 5, towerExtra: 3, towerShape: 'square', towerTop: 'battlements', keep: false, ruined: false };
+const GARDEN = { plate: 32, trees: 5, treeSize: 'small', flowers: 8, pond: false, path: true };
 
 /** Every design in the gallery, at its full catalogue size. */
 export const GALLERY = Object.freeze([
-  { key: 'cottage', label: 'Cottage', buildId: 'house', params: { ...HOUSE, width: 12, depth: 10, wallHeight: 5, roof: 'gable' } },
-  { key: 'family', label: 'Family house', buildId: 'house', params: { ...HOUSE, width: 16, depth: 12, wallHeight: 6, roof: 'gable' } },
+  // Houses
+  { key: 'cottage', label: 'Cottage', buildId: 'house', params: { ...HOUSE, width: 12, depth: 10, wallHeight: 5, chimney: true } },
+  { key: 'family', label: 'Two-storey family house', buildId: 'house', params: { ...HOUSE, width: 16, depth: 12, wallHeight: 5, storeys: 2, style: 'brick', chimney: true } },
   { key: 'longhouse', label: 'Long house', buildId: 'house', params: { ...HOUSE, width: 24, depth: 12, wallHeight: 6, roof: 'hip' } },
-  { key: 'stonehouse', label: 'Stone house', buildId: 'house', params: { ...HOUSE, width: 16, depth: 16, wallHeight: 6, thick: 2, roof: 'gable' } },
-  { key: 'hut', label: 'Tiny hut', buildId: 'house', params: { ...HOUSE, width: 6, depth: 6, wallHeight: 3, thick: 2, roof: 'none', door: false, windows: false } },
-  { key: 'yardhouse', label: 'House with a yard', buildId: 'house', params: { ...HOUSE, width: 14, depth: 10, wallHeight: 6, roof: 'gable', yard: 'auto', trees: 3, path: true } },
-  { key: 'farmhouse', label: 'Farmhouse with a big yard', buildId: 'house', params: { ...HOUSE, width: 20, depth: 14, wallHeight: 6, roof: 'hip', yard: '48', trees: 7, path: true } },
-  { key: 'garden', label: 'Garden', buildId: 'garden', params: { plate: 32, trees: 5, treeSize: 'small', path: true } },
-  { key: 'orchard', label: 'Orchard', buildId: 'garden', params: { plate: 48, trees: 12, treeSize: 'small', path: false } },
+  { key: 'stonehouse', label: 'Stone house', buildId: 'house', params: { ...HOUSE, width: 16, depth: 16, wallHeight: 6, thick: 2, style: 'stone' } },
+  { key: 'logcabin', label: 'Log cabin', buildId: 'house', params: { ...HOUSE, width: 12, depth: 10, wallHeight: 4, style: 'log', chimney: true } },
+  { key: 'aframe', label: 'A-frame cabin', buildId: 'house', params: { ...HOUSE, width: 10, depth: 12, wallHeight: 2, style: 'log', windows: false } },
+  { key: 'tudor', label: 'Timber-frame house', buildId: 'house', params: { ...HOUSE, width: 14, depth: 10, wallHeight: 4, storeys: 2, style: 'timber' } },
+  { key: 'barn', label: 'Barn', buildId: 'house', params: { ...HOUSE, width: 16, depth: 12, wallHeight: 6, style: 'barn', roof: 'gambrel', door: 'double' } },
+  { key: 'garagehouse', label: 'House with a garage', buildId: 'house', params: { ...HOUSE, width: 14, depth: 10, wallHeight: 5, roof: 'hip', garage: true, chimney: true } },
+  { key: 'mansion', label: 'Brick mansion', buildId: 'house', params: { ...HOUSE, width: 24, depth: 16, wallHeight: 5, storeys: 3, style: 'brick', roof: 'hip', door: 'double', chimney: true } },
+  { key: 'hut', label: 'Tiny hut', buildId: 'house', params: { ...HOUSE, width: 6, depth: 6, wallHeight: 3, thick: 2, roof: 'none', door: 'none', windows: false } },
+  { key: 'flatroof', label: 'Flat-roofed bungalow', buildId: 'house', params: { ...HOUSE, width: 14, depth: 10, wallHeight: 5, roof: 'flat' } },
+  { key: 'yardhouse', label: 'House with a yard', buildId: 'house', params: { ...HOUSE, width: 14, depth: 10, wallHeight: 6, yard: 'auto', trees: 3, path: true } },
+  { key: 'suburban', label: 'Suburban home', buildId: 'house', params: { ...HOUSE, width: 14, depth: 10, wallHeight: 5, style: 'brick', garage: true, chimney: true, yard: '32', trees: 4, path: true } },
+  { key: 'farmhouse', label: 'Farmhouse with a big yard', buildId: 'house', params: { ...HOUSE, width: 20, depth: 14, wallHeight: 6, roof: 'hip', yard: '48', trees: 7, treeSize: 'mixed', path: true } },
+  { key: 'villa', label: 'Modern villa', buildId: 'modern', params: { width: 14, depth: 12, levels: 2, glass: true } },
+  { key: 'modernbox', label: 'Modern bungalow', buildId: 'modern', params: { width: 12, depth: 10, levels: 1, glass: true } },
+  { key: 'terrace', label: 'Row houses', buildId: 'rowhouses', params: { count: 3, depth: 10, storeys: 2, wallHeight: 4 } },
+  { key: 'street', label: 'Terraced street', buildId: 'rowhouses', params: { count: 5, depth: 10, storeys: 3, wallHeight: 4 } },
+  // Castles
+  { key: 'castle', label: 'Castle', buildId: 'castle', params: { ...CASTLE } },
+  { key: 'roundcastle', label: 'Round-tower castle', buildId: 'castle', params: { ...CASTLE, towerShape: 'round', towerTop: 'cone' } },
+  { key: 'greatcastle', label: 'Great castle with a keep', buildId: 'castle', params: { ...CASTLE, size: 32, wallHeight: 7, towerExtra: 4, keep: true } },
+  { key: 'fairytale', label: 'Fairy-tale castle', buildId: 'castle', params: { ...CASTLE, size: 28, wallHeight: 6, towerExtra: 5, towerShape: 'round', towerTop: 'cone', keep: true } },
+  { key: 'ruins', label: 'Castle ruins', buildId: 'castle', params: { ...CASTLE, wallHeight: 6, ruined: true } },
+  { key: 'keep', label: 'Fortress keep', buildId: 'keep', params: { size: 12, height: 14 } },
+  { key: 'bigkeep', label: 'Great keep', buildId: 'keep', params: { size: 16, height: 24 } },
+  { key: 'gatehouse', label: 'Gatehouse', buildId: 'gatehouse', params: { width: 20, height: 8, towerShape: 'round' } },
+  { key: 'squaregate', label: 'Square gatehouse', buildId: 'gatehouse', params: { width: 24, height: 10, towerShape: 'square' } },
+  // Towers
+  { key: 'watchtower', label: 'Watchtower', buildId: 'tower', params: { size: 6, height: 12, thick: 2, top: 'battlements', windows: true } },
+  { key: 'spire', label: 'Thin spire', buildId: 'tower', params: { size: 4, height: 14, thick: 1, top: 'roof', windows: false } },
+  { key: 'roundtower', label: 'Round tower', buildId: 'roundtower', params: { diameter: 8, height: 14, thick: 2, top: 'battlements', windows: true } },
+  { key: 'wizard', label: 'Wizard’s tower', buildId: 'roundtower', params: { diameter: 6, height: 16, thick: 2, top: 'tall', windows: true } },
+  { key: 'lighthouse', label: 'Lighthouse', buildId: 'lighthouse', params: { diameter: 10, height: 18, stripe: 3 } },
+  { key: 'tallighthouse', label: 'Tall lighthouse', buildId: 'lighthouse', params: { diameter: 12, height: 30, stripe: 4 } },
+  { key: 'skyscraper', label: 'Skyscraper', buildId: 'skyscraper', params: { width: 12, depth: 12, tiers: 3, tierHeight: 9, glass: true } },
+  { key: 'office', label: 'Office tower', buildId: 'skyscraper', params: { width: 16, depth: 12, tiers: 2, tierHeight: 15, glass: true } },
+  { key: 'clocktower', label: 'Clock tower', buildId: 'clocktower', params: { size: 8, height: 16 } },
+  // Vehicles
+  { key: 'hatchback', label: 'Hatchback', buildId: 'car', params: { style: 'hatchback', length: 10, width: 4 } },
+  { key: 'sedan', label: 'Sedan', buildId: 'car', params: { style: 'sedan', length: 12, width: 4 } },
+  { key: 'pickup', label: 'Pickup truck', buildId: 'car', params: { style: 'pickup', length: 12, width: 4 } },
+  { key: 'van', label: 'Van', buildId: 'car', params: { style: 'van', length: 12, width: 6 } },
+  { key: 'racecar', label: 'Race car', buildId: 'car', params: { style: 'race', length: 12, width: 4 } },
+  { key: 'convertible', label: 'Convertible', buildId: 'car', params: { style: 'convertible', length: 10, width: 4 } },
+  { key: 'boxtruck', label: 'Box truck', buildId: 'truck', params: { cargo: 'box', length: 16 } },
+  { key: 'flatbed', label: 'Flatbed truck', buildId: 'truck', params: { cargo: 'flatbed', length: 14 } },
+  { key: 'tanker', label: 'Tanker', buildId: 'truck', params: { cargo: 'tanker', length: 18 } },
+  { key: 'firetruck', label: 'Fire engine', buildId: 'firetruck', params: { length: 18 } },
+  { key: 'bus', label: 'City bus', buildId: 'bus', params: { length: 20, decks: 1 } },
+  { key: 'doubledecker', label: 'Double-decker bus', buildId: 'bus', params: { length: 24, decks: 2 } },
+  { key: 'tractor', label: 'Tractor', buildId: 'tractor', params: { length: 9 } },
+  { key: 'train', label: 'Steam train', buildId: 'train', params: { length: 14 } },
+  { key: 'plane', label: 'Propeller plane', buildId: 'plane', params: { length: 16, span: 20, wings: 'straight' } },
+  { key: 'jet', label: 'Jet', buildId: 'plane', params: { length: 20, span: 24, wings: 'swept' } },
+  { key: 'boat', label: 'Motor boat', buildId: 'boat', params: { length: 16, width: 8, top: 'cabin' } },
+  { key: 'sailboat', label: 'Sailing boat', buildId: 'boat', params: { length: 18, width: 8, top: 'sail' } },
+  { key: 'rocket', label: 'Rocket', buildId: 'rocket', params: { diameter: 6, height: 16 } },
+  { key: 'bigrocket', label: 'Big rocket', buildId: 'rocket', params: { diameter: 8, height: 28 } },
+  // Gardens & nature
   { key: 'tree', label: 'Tree', buildId: 'tree', params: { treeSize: 'small' } },
   { key: 'bigtree', label: 'Big tree', buildId: 'tree', params: { treeSize: 'large' } },
-  { key: 'castle', label: 'Castle', buildId: 'castle', params: { size: 20, wallHeight: 5, towerExtra: 3 } },
-  { key: 'bigcastle', label: 'Great castle', buildId: 'castle', params: { size: 32, wallHeight: 7, towerExtra: 4 } },
-  { key: 'watchtower', label: 'Watchtower', buildId: 'tower', params: { size: 6, height: 12, thick: 2 } },
-  { key: 'spire', label: 'Thin spire', buildId: 'tower', params: { size: 4, height: 14, thick: 1 } },
+  { key: 'pine', label: 'Pine tree', buildId: 'tree', params: { treeSize: 'pine' } },
+  { key: 'palm', label: 'Palm tree', buildId: 'tree', params: { treeSize: 'palm' } },
+  { key: 'garden', label: 'Garden', buildId: 'garden', params: { ...GARDEN } },
+  { key: 'park', label: 'Park with a pond', buildId: 'garden', params: { ...GARDEN, trees: 4, treeSize: 'mixed', flowers: 12, pond: true } },
+  { key: 'forest', label: 'Pine forest', buildId: 'garden', params: { ...GARDEN, trees: 9, treeSize: 'pine', flowers: 0, path: false } },
+  { key: 'orchard', label: 'Orchard', buildId: 'garden', params: { ...GARDEN, plate: 48, trees: 12, flowers: 0, path: false } },
+  { key: 'xmastree', label: 'Christmas tree', buildId: 'xmastree', params: { size: 10, baubles: true } },
+  { key: 'bigxmas', label: 'Giant Christmas tree', buildId: 'xmastree', params: { size: 14, baubles: true } },
+  // Fun & more
   { key: 'pyramid', label: 'Step pyramid', buildId: 'pyramid', params: { base: 12, hollow: true } },
   { key: 'solidpyramid', label: 'Solid pyramid', buildId: 'pyramid', params: { base: 8, hollow: false } },
   { key: 'bridge', label: 'Arch bridge', buildId: 'bridge', params: { length: 20, width: 4, railings: true } },
   { key: 'stairs', label: 'Grand staircase', buildId: 'stairs', params: { steps: 6, width: 4 } },
+  { key: 'snowman', label: 'Snowman', buildId: 'snowman', params: { size: 8, hat: true } },
+  { key: 'well', label: 'Wishing well', buildId: 'well', params: { diameter: 6 } },
+  { key: 'sign', label: 'Name sign', buildId: 'sign', params: { text: 'HELLO' } },
+  { key: 'heart', label: 'Heart mosaic', buildId: 'mosaic', params: { pattern: 'heart', plate: 16 } },
+  { key: 'star', label: 'Star mosaic', buildId: 'mosaic', params: { pattern: 'star', plate: 16 } },
+  { key: 'smiley', label: 'Smiley mosaic', buildId: 'mosaic', params: { pattern: 'smiley', plate: 16 } },
+  { key: 'flowermosaic', label: 'Flower mosaic', buildId: 'mosaic', params: { pattern: 'flower', plate: 16 } },
+  { key: 'rainbow', label: 'Rainbow mosaic', buildId: 'mosaic', params: { pattern: 'rainbow', plate: 32 } },
 ]);
 
 /**
