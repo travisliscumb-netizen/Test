@@ -269,8 +269,8 @@ try {
       const cs = getComputedStyle(document.documentElement);
       return [cs.getPropertyValue('--bg').trim(), cs.getPropertyValue('--stage').trim()];
     });
-    assert.equal(bg, '#13161b');
-    assert.equal(stage, '#1d222a');
+    assert.equal(bg, '#10131b');
+    assert.equal(stage, '#1a2030');
     await p.screenshot({ path: `${ROOT}.shots/8-dark.png` });
     await dark.close();
   });
