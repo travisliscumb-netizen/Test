@@ -103,11 +103,35 @@ node tools/serve.mjs          # http://localhost:8124
 The dev server sends the same security headers as production (read from
 `vercel.json`), so CSP problems show up locally.
 
+## Debug mode
+
+Off by default. Turn it on with the switch under **Developer tools** on the
+Reference tab, or open the app with `?debug=1` (`?debug=0` turns it off). It is
+remembered on the device, and its code (`src/debug.js`) only loads while it is
+on. Every plan then gets a debug panel under the 3D view:
+
+- **Render passes:** shaded, base colour (unlit), clay, normals, linear depth,
+  wireframe, X-ray, and analysis colours: by layer, each brick, support (how
+  many studs hold each brick), seams (joints stacked on joints) and pieces.
+- **Overlays:** outlines, studs, shadows, reflections, baseplate and wheels,
+  bounding box, axes, stud grid, tone mapping.
+- **Scene and camera:** exploded layers, exposure, pixel ratio; front, back,
+  left, right, top and 3/4 views; auto-rotate.
+- **Renderer stats, live:** CPU frame time, draw calls, triangles, instances,
+  GPU memory (geometries, textures, shaders), canvas size, GPU and context.
+- **Inspector:** click a brick in the 3D view for its size, position, role,
+  LEGO colour, studs held above and below, joints and piece.
+- **Plan checks:** an independent check of the plan (`src/analysis.js`):
+  overlaps, floating bricks, pieces against the planner's count, bigger bricks
+  hanging on one stud, stacked joints, and a bricks-per-layer chart.
+- **Tools:** screenshot (PNG), a 60-frame benchmark, and the plan as JSON.
+
 ## Test it
 
 ```bash
-node tests/run.mjs            # logic: dimensions, tiler, every build option, planner, wheels, svg, storage
-node tests/smoke.mjs          # headless Chromium end-to-end, screenshots in .shots/
+node tests/run.mjs            # logic: dimensions, tiler, every build option, planner, wheels, svg, storage,
+                              # plan analysis, offline shell, colour contrast
+node tests/smoke.mjs          # headless Chromium end-to-end, debug panel, accessibility; screenshots in .shots/
 ```
 
 ## Deploy
@@ -153,7 +177,9 @@ npm install && node tools/vendor.mjs
 | `src/tiler.js` | Exact-cover layer tiler and validator |
 | `src/planner.js` | Plan with a shopping list, biggest-that-fits, ranked ideas |
 | `src/worker.js` | Runs planning off the main thread |
-| `src/view3d.js` | Instanced three.js renderer with shadows and wheels, on-demand rendering |
+| `src/view3d.js` | Instanced three.js renderer with shadows and wheels, on-demand rendering, debug passes and picking |
+| `src/analysis.js` | Structural checks on a plan: support, overlaps, joints, pieces |
+| `src/debug.js` | The debug panel (loaded only in debug mode) |
 | `src/svg.js` | Brick icons, layer plans, isometric pictures with studs and wheels |
 | `src/app.js` | UI controller |
 

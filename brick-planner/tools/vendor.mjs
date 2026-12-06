@@ -13,8 +13,11 @@ export {
   WebGLRenderer, Scene, PerspectiveCamera, Color, HemisphereLight, DirectionalLight,
   BoxGeometry, CylinderGeometry, PlaneGeometry, MeshStandardMaterial, ShadowMaterial,
   InstancedMesh, Mesh, Group, Matrix4, Quaternion, Vector3, BufferGeometry, Float32BufferAttribute,
-  LineSegments, LineBasicMaterial, SRGBColorSpace, DynamicDrawUsage, PCFSoftShadowMap,
+  LineSegments, LineBasicMaterial, SRGBColorSpace, DynamicDrawUsage, PCFShadowMap,
   ACESFilmicToneMapping, PMREMGenerator,
+  // debug view passes, overlays and picking
+  MeshBasicMaterial, MeshNormalMaterial, NoToneMapping, Raycaster, Vector2,
+  AxesHelper, GridHelper,
 } from 'three';
 export { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 export { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';

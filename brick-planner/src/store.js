@@ -27,7 +27,7 @@ export function cleanInventory(raw) {
 }
 
 export function load(storage = globalThis.localStorage) {
-  const fallback = { inventory: emptyInventory(), params: {}, colorMode: DEFAULT_MODE, colorChosen: false, solidColor: DEFAULT_SOLID, lastBuild: 'house' };
+  const fallback = { inventory: emptyInventory(), params: {}, colorMode: DEFAULT_MODE, colorChosen: false, solidColor: DEFAULT_SOLID, lastBuild: 'house', debug: false };
   try {
     const data = JSON.parse(storage.getItem(KEY_NAME) || 'null');
     if (!data || typeof data !== 'object') return fallback;
@@ -39,6 +39,7 @@ export function load(storage = globalThis.localStorage) {
       // Any saved colour is snapped to the nearest LEGO palette colour.
       solidColor: nearestSolid(data.solidColor),
       lastBuild: typeof data.lastBuild === 'string' ? data.lastBuild : 'house',
+      debug: data.debug === true,
     };
   } catch {
     return fallback;
@@ -49,7 +50,7 @@ export function save(state, storage = globalThis.localStorage) {
   try {
     storage.setItem(KEY_NAME, JSON.stringify({
       inventory: state.inventory, params: state.params, colorMode: state.colorMode, colorChosen: !!state.colorChosen,
-      solidColor: state.solidColor, lastBuild: state.lastBuild,
+      solidColor: state.solidColor, lastBuild: state.lastBuild, debug: !!state.debug,
     }));
     return true;
   } catch {

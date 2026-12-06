@@ -12,6 +12,8 @@ import { TYPE_COLORS, TYPE_LEGO } from '../src/bricks.js';
 import { cleanSignText, SIGN_MAX } from '../src/builds/fun.js';
 import { layerPlan, isoThumb, brickIcon, WHEEL } from '../src/svg.js';
 import { load, save, cleanInventory, emptyInventory } from '../src/store.js';
+import { analyzePlan, supportBand } from '../src/analysis.js';
+import { readFileSync, readdirSync } from 'node:fs';
 
 let pass = 0, fail = 0;
 const failures = [];
@@ -505,6 +507,112 @@ test('a missing wheel set goes on the shopping list count', () => {
   assert.equal(q.buildable, false);
   assert.equal(q.wheels.short, q.wheels.need - 1);
   assert.equal(q.boughtCount, 0, 'bricks are all there; only wheels are short');
+});
+
+group('plan analysis (debug checks)');
+const brick = (type, x, y, z, rot = false) => {
+  const t = BRICK_BY_ID[type];
+  const [dx, dy] = rot ? [t.w, t.l] : [t.l, t.w];
+  return { type, x, y, z, dx, dy, rot, role: 'wall' };
+};
+test('analysis: support, weak and floating bricks', () => {
+  // A 2×4 on the ground; a 2×2 across its corner (one stud: 1 row × 1 column); a 1×1 in the air.
+  const plan = { bricks: [brick('2x4', 0, 0, 0), brick('2x2', 3, 1, 1), brick('1x1', 10, 10, 1)] };
+  const a = analyzePlan(plan);
+  assert.deepEqual([...a.below], [0, 1, 0]);
+  assert.equal(a.above[0], 1);
+  assert.deepEqual(a.weak, [1]);
+  assert.deepEqual(a.floating, [2]);
+  assert.equal(supportBand(a, 0, plan.bricks[0]), 'ground');
+  assert.equal(supportBand(a, 1, plan.bricks[1]), 'weak');
+  assert.equal(supportBand(a, 2, plan.bricks[2]), 'floating');
+  // A 1×1 on one stud is fully held, not weak; a 2×4 on two studs is partly held.
+  const b = analyzePlan({ bricks: [brick('2x4', 0, 0, 0), brick('1x1', 0, 0, 1), brick('2x4', 2, 1, 1)] });
+  assert.deepEqual(b.weak, []);
+  assert.equal(supportBand(b, 1, brick('1x1', 0, 0, 1)), 'strong');
+  assert.equal(supportBand(b, 2, brick('2x4', 2, 1, 1)), 'partial');
+  assert.equal(a.pieces, 2, 'the floating brick is its own piece');
+  assert.deepEqual(a.perLayer, [1, 2]);
+});
+test('analysis: overlaps are found', () => {
+  const a = analyzePlan({ bricks: [brick('2x4', 0, 0, 0), brick('1x1', 2, 1, 0)] });
+  assert.equal(a.overlaps.length, 1);
+  assert.deepEqual(a.overlaps[0], [0, 1, 2, 1, 0]);
+});
+test('analysis: stacked joints versus running bond', () => {
+  // Two 1×2s side by side, twice, stacked straight: the joint at x = 2 stacks.
+  const straight = analyzePlan({ bricks: [brick('1x2', 0, 0, 0), brick('1x2', 2, 0, 0), brick('1x2', 0, 0, 1), brick('1x2', 2, 0, 1)] });
+  assert.equal(straight.joints, 2);
+  assert.equal(straight.stackedJoints, 1);
+  // Offset by one stud on top: no joint sits on a joint.
+  const bond = analyzePlan({ bricks: [brick('1x2', 0, 0, 0), brick('1x2', 2, 0, 0), brick('1x1', 0, 0, 1), brick('1x2', 1, 0, 1), brick('1x1', 3, 0, 1)] });
+  assert.equal(bond.stackedJoints, 0);
+  assert.equal(bond.pieces, 1);
+});
+test('analysis: bricks on a baseplate are one piece', () => {
+  const plan = { baseplate: { size: 16 }, bricks: [brick('1x1', 0, 0, 0), brick('1x1', 5, 5, 0)] };
+  assert.equal(analyzePlan(plan).pieces, 1);
+  assert.equal(analyzePlan({ bricks: plan.bricks }).pieces, 2);
+});
+test('analysis agrees with the planner on every gallery design: no overlaps, nothing floating, same piece count', () => {
+  for (const item of buildGallery(HUGE)) {
+    for (const p of [item.full, item.fit].filter(Boolean)) {
+      const a = analyzePlan(p);
+      assert.equal(a.overlaps.length, 0, `${item.label}: overlaps`);
+      assert.deepEqual(a.floating, [], `${item.label}: floating bricks`);
+      assert.equal(a.pieces, p.pieces, `${item.label}: pieces`);
+      assert.equal(a.bricks, p.usedCount, `${item.label}: brick count`);
+      assert.equal(a.layers, p.layers, `${item.label}: layers`);
+    }
+  }
+});
+
+group('accessibility');
+test('theme colours keep WCAG AA contrast (4.5:1) for text, in light and dark', () => {
+  const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+  const vars = (block) => {
+    const out = {};
+    for (const [, k, v] of block.matchAll(/--([\w-]+):\s*([^;]+);/g)) out[k] = v.trim();
+    return out;
+  };
+  const light = vars(css.slice(css.indexOf(':root {'), css.indexOf('@media (prefers-color-scheme: dark)')));
+  const darkStart = css.indexOf('@media (prefers-color-scheme: dark)');
+  const dark = { ...light, ...vars(css.slice(darkStart, css.indexOf('\n}\n', darkStart))) };
+  const resolve = (t, k) => { let v = t[k]; while (v && v.startsWith('var(')) v = t[v.slice(6, -1)]; return v; };
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+  const lum = (h) => { const [r, g, b] = rgb(h).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  // color-mix(in srgb, a t%, b), as the badges use it
+  const mix = (a, b, t) => `#${rgb(a).map((v, i) => Math.round((v * t + rgb(b)[i] * (1 - t)) * 255).toString(16).padStart(2, '0')).join('')}`;
+  for (const [name, t] of [['light', light], ['dark', dark]]) {
+    const c = (k) => resolve(t, k);
+    const pairs = [
+      ['text on bg', c('text'), c('bg')], ['dim on bg', c('dim'), c('bg')], ['dim on surface2', c('dim'), c('surface2')],
+      ['white on accent', '#ffffff', c('accent')], ['white on accent-hi', '#ffffff', c('accent-hi')],
+      ['white on blue', '#ffffff', c('blue')], ['white on blue-hi', '#ffffff', c('blue-hi')],
+      ['ready badge', c('good-ink'), mix(c('good'), c('surface'), 0.14)], ['short badge', c('warn-ink'), mix(c('warn'), c('surface'), 0.13)],
+      ['warn on surface', c('warn'), c('surface')], ['bad on surface', c('bad'), c('surface')], ['link on surface', c('link'), c('surface')],
+    ];
+    for (const [label, fg, bg] of pairs) {
+      assert.match(fg, /^#[0-9a-f]{6}$/i, `${name} ${label}: ${fg}`);
+      const r = ratio(fg, bg);
+      assert.ok(r >= 4.5, `${name}: ${label} is ${r.toFixed(2)}:1`);
+    }
+  }
+});
+
+group('offline app shell');
+test('the service worker caches every module, the styles, the 3D library and the icons', () => {
+  const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  const root = new URL('../', import.meta.url);
+  const files = [
+    ...readdirSync(new URL('src/', root)).filter((f) => /\.(js|css)$/.test(f)).map((f) => `./src/${f}`),
+    ...readdirSync(new URL('src/builds/', root)).map((f) => `./src/builds/${f}`),
+    ...readdirSync(new URL('icons/', root)).filter((f) => /\.(svg|png)$/.test(f)).map((f) => `./icons/${f}`),
+    './vendor/three.bundle.js', './index.html', './manifest.webmanifest',
+  ];
+  const missing = files.filter((f) => !sw.includes(`'${f}'`));
+  assert.deepEqual(missing, []);
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -19,6 +19,10 @@ const state = load();
 let currentPlan = null;
 let view3d = null;
 let view3dFailed = false;
+let view3dError = '';
+let planMeta = {};          // how the current plan was made, for the debug panel
+let debugUi = null;         // the debug panel, when debug mode is on
+let debugLoading = null;
 let step = null;            // null = whole model, else layer index
 let galleryFor = null;      // inventory signature the gallery was computed for
 let gallery = [];
@@ -76,22 +80,33 @@ function runJob(kind, args, onProgress) {
 
 function askConfirm(message, okLabel = 'OK') {
   const dlg = $('#confirm');
+  const opener = document.activeElement;
   $('#confirm-msg').textContent = message;
   $('#confirm-ok').textContent = okLabel;
   dlg.hidden = false;
   $('#confirm-ok').focus();
   return new Promise((resolve) => {
-    const finish = (answer) => {
-      dlg.hidden = true;
-      dlg.onclick = null;
-      document.onkeydown = null;
-      resolve(answer);
-    };
-    dlg.onclick = (e) => {
+    const onClick = (e) => {
       if (e.target.id === 'confirm-ok') finish(true);
       else if (e.target.id === 'confirm-cancel' || e.target === dlg) finish(false);
     };
-    document.onkeydown = (e) => { if (e.key === 'Escape') finish(false); };
+    // Escape cancels; Tab stays on the dialog's two buttons while it is open.
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); finish(false); return; }
+      if (e.key !== 'Tab') return;
+      const buttons = $$('button', dlg), i = buttons.indexOf(document.activeElement);
+      e.preventDefault();
+      buttons[(i + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length].focus();
+    };
+    function finish(answer) {
+      dlg.hidden = true;
+      dlg.removeEventListener('click', onClick);
+      document.removeEventListener('keydown', onKey, true);
+      if (opener && opener.isConnected) opener.focus();
+      resolve(answer);
+    }
+    dlg.addEventListener('click', onClick);
+    document.addEventListener('keydown', onKey, true);
   });
 }
 
@@ -119,7 +134,9 @@ function applyColors() {
   if (view3d) view3d.setColorMode(state.colorMode, state.solidColor);
   renderLegend();
   renderLayer();
-  renderGallery();
+  // 79 pictures: only redraw them when the gallery is on screen (route() redraws it on the way in).
+  if (!$('#view-gallery').hidden) renderGallery();
+  if (debugUi) debugUi.refresh();
 }
 
 function bindColorBars() {
@@ -283,8 +300,7 @@ function matchesQuery(g) {
   return words.every((w) => text.includes(w));
 }
 
-function ideaCard(g) {
-  const i = gallery.indexOf(g);
+function ideaCard(g, i) {
   const p = g.full;
   const [w, d] = p.footprintStuds;
   const missing = missingParts(p);
@@ -331,11 +347,12 @@ function renderGallery() {
     return;
   }
   // Sections by group, in catalogue order.
+  const index = new Map(gallery.map((g, i) => [g, i]));
   $('#gallery').innerHTML = GROUPS.map(([k, label]) => {
     const items = shown.filter((g) => g.group === k);
     if (!items.length) return '';
     return `<section aria-label="${esc(label)}"><h3 class="group-title">${esc(label)} <span class="count">${items.length}</span></h3>
-      <div class="ideas">${items.map(ideaCard).join('')}</div></section>`;
+      <div class="ideas">${items.map((g) => ideaCard(g, index.get(g))).join('')}</div></section>`;
   }).join('');
 }
 
@@ -357,6 +374,7 @@ function bindGallery() {
     persist();
     location.hash = '#build';
     renderBuildForm();
+    planMeta = { source: 'gallery' };
     showPlan(plan, `${g.label}: `);
   });
 }
@@ -421,8 +439,10 @@ async function doPlan() {
   setBusy(true);
   setStatus('', 'Planning…');
   try {
+    const t0 = performance.now();
     const out = await runJob('plan', { buildId: build.id, params, inventory: { ...state.inventory } });
     if (out.stale) return;
+    planMeta = { source: 'plan', ms: performance.now() - t0 };
     showPlan(out.result);
   } catch (err) {
     setStatus('bad', `Planning failed: ${esc(err.message)}`);
@@ -439,8 +459,10 @@ async function doFit() {
   setBusy(true);
   setStatus('', `Searching for the biggest ${esc(build.name.toLowerCase())} your bricks can make…`);
   try {
+    const t0 = performance.now();
     const out = await runJob('fit', { buildId: build.id, params, inventory: { ...state.inventory } });
     if (out.stale) return;
+    planMeta = { source: 'fit', ms: performance.now() - t0 };
     if (!out.result) {
       setStatus('warn', `Your bricks can't make a ${esc(build.name.toLowerCase())} with these settings, even at the smallest size. Press “Plan it” to see what to add${build.id === 'house' ? ', or try 1-stud walls, no roof, or no yard' : ''}${build.wheeled ? '. Vehicles also need enough wheel sets' : ''}.`);
       return;
@@ -552,6 +574,7 @@ function showPlan(plan, prefix = '') {
   $('#step-range').max = String(plan.layers - 1);
   ensureView();
   if (view3d) view3d.setPlan(plan, colorOpts());
+  if (debugUi) debugUi.setPlan(plan, planMeta);
   setStep(null);
   renderLegend();
 }
@@ -564,8 +587,11 @@ function ensureView() {
     if (!webglAvailable()) throw new Error('WebGL is not available');
     view3d = new BrickView(host, { background: stageColor() });
     if (currentPlan) { view3d.setPlan(currentPlan, colorOpts()); view3d.setStep(step); }
+    if (debugUi) debugUi.setView(view3d);
   }).catch((err) => {
     view3dFailed = true;
+    view3dError = err.message;
+    if (debugUi) debugUi.setView(null, view3dError);
     host.innerHTML = `<p class="nogl">3D view unavailable (${esc(err.message)}). The layer plans below still show every step.</p>`;
   });
 }
@@ -583,6 +609,7 @@ function setStep(s) {
   $('#step-range').value = String(s === null ? n - 1 : s);
   $('#step-title').textContent = s === null ? 'Whole model' : `Step ${s + 1} of ${n}: layer ${s + 1}`;
   if (view3d) view3d.setStep(s);
+  if (debugUi) debugUi.setStep(s);
   renderLayer();
 }
 
@@ -695,6 +722,55 @@ function renderReference() {
     </div>`;
 }
 
+// ------------------------------------------------------------------ debug mode
+// Off by default. Turned on by the switch on the Reference tab or ?debug=1 in
+// the address (?debug=0 turns it off), and remembered on this device. The
+// panel's code is only loaded while it is on.
+
+function debugFromUrl() {
+  const v = new URLSearchParams(location.search).get('debug');
+  if (v === null) return null;
+  return !['0', 'false', 'off', 'no'].includes(v.toLowerCase());
+}
+
+function setDebug(on) {
+  state.debug = on;
+  persist();
+  $('#debug-switch').checked = on;
+  syncDebug();
+}
+
+function syncDebug() {
+  if (!state.debug) {
+    if (debugUi) { debugUi.destroy(); debugUi = null; }
+    return;
+  }
+  if (debugUi || debugLoading) return;
+  debugLoading = import('./debug.js').then(({ createDebug }) => {
+    debugLoading = null;
+    if (!state.debug) return;
+    debugUi = createDebug($('#debug-panel'), {
+      onStep: (z) => setStep(z),
+      getColors: () => ({ colorMode: state.colorMode, solid: state.solidColor }),
+    });
+    debugUi.setView(view3d, view3dFailed ? view3dError : '');
+    if (currentPlan) { debugUi.setPlan(currentPlan, planMeta); debugUi.setStep(step); }
+  }).catch((err) => {
+    debugLoading = null;
+    const host = $('#debug-panel');
+    host.hidden = false;
+    host.textContent = `The debug tools could not load: ${err.message}`;
+  });
+}
+
+function bindDebug() {
+  const fromUrl = debugFromUrl();
+  if (fromUrl !== null) { state.debug = fromUrl; persist(); }
+  $('#debug-switch').checked = !!state.debug;
+  $('#debug-switch').addEventListener('change', (e) => setDebug(e.target.checked));
+  syncDebug();
+}
+
 // ------------------------------------------------------------------ routing
 
 const VIEWS = ['bricks', 'gallery', 'build', 'reference'];
@@ -721,6 +797,7 @@ bindBuild();
 renderColorBars();
 bindColorBars();
 renderReference();
+bindDebug();
 window.addEventListener('hashchange', route);
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (view3d) view3d.setBackground(stageColor()); });
 route();

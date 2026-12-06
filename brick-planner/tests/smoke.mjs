@@ -248,6 +248,148 @@ try {
     assert.match(text, /Light Bluish Gray/);
   });
 
+  await check('debug mode is off by default: no panel, no debug code loaded', async () => {
+    await page.click('.tabs a[data-tab="build"]');
+    assert.equal(await page.locator('#debug-panel').isHidden(), true);
+    const loaded = await page.evaluate(() => performance.getEntriesByType('resource').some((r) => r.name.endsWith('/src/debug.js')));
+    assert.equal(loaded, false, 'debug.js must not load unless debug mode is on');
+  });
+
+  await check('debug panel (?debug=1): every render pass draws something different, overlays, explode, picking, checks, tools', async () => {
+    const dbg = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+    const p = await dbg.newPage();
+    p.on('pageerror', (e) => problems.push(`debug pageerror: ${e.message}`));
+    p.on('console', (m) => {
+      if (m.type() === 'error' || (m.type() === 'warning' && m.text().startsWith('THREE.'))) problems.push(`debug console: ${m.text()}`);
+    });
+    await p.goto(`${BASE}?debug=1#bricks`);
+    await p.click('[data-preset="huge"]');
+    await p.click('.tabs a[data-tab="build"]');
+    await p.click('[data-build="car"]');
+    await p.click('#btn-plan');
+    await p.waitForFunction(() => /every brick/.test(document.querySelector('#build-status').textContent), null, { timeout: 30000 });
+    await p.waitForSelector('#debug-panel [data-pass="normals"]:not([disabled])', { timeout: 15000 });
+    await p.waitForFunction(() => /Draw calls/.test(document.querySelector('#dbg-stats-list').textContent));
+
+    const checks = await p.locator('#dbg-checks-body').innerText();
+    assert.match(checks, /✓ 0 overlapping studs/);
+    assert.match(checks, /✓ 0 floating bricks/);
+    assert.match(checks, /✓ 1 separate piece/);
+    assert.ok(await p.locator('.debug-bar').count() >= 3, 'a bar per layer');
+
+    const shot = async () => (await p.locator('#view3d').screenshot()).toString('base64');
+    const settle = () => p.waitForTimeout(120);
+    const shaded = await shot();
+    const passes = await p.$$eval('[data-pass]', (els) => els.map((e) => e.dataset.pass));
+    assert.equal(passes.length, 12);
+    for (const id of passes.filter((x) => x !== 'shaded')) {
+      await p.click(`[data-pass="${id}"]`);
+      await settle();
+      assert.equal(await p.getAttribute(`[data-pass="${id}"]`, 'aria-pressed'), 'true');
+      const img = await shot();
+      assert.notEqual(img, shaded, `${id} pass looks the same as shaded`);
+      assert.ok(await distinctColors(p, '#view3d') > 3, `${id} pass is blank`);
+      if (['normals', 'depth', 'wireframe', 'xray', 'support', 'bricks'].includes(id)) {
+        await p.locator('#view3d').screenshot({ path: `${ROOT}.shots/pass-${id}.png` });
+      }
+    }
+    await p.click('[data-pass="seams"]');
+    assert.match(await p.locator('#dbg-pass-legend').innerText(), /stacked/i, 'seams legend');
+    await p.click('[data-pass="support"]');
+    assert.match(await p.locator('#dbg-pass-legend').innerText(), /Nothing below/);
+    await p.click('[data-pass="shaded"]');
+    await settle();
+
+    for (const opt of ['grid', 'axes', 'bounds']) {
+      const before = await shot();
+      await p.click(`[data-opt="${opt}"]`);
+      await settle();
+      assert.notEqual(await shot(), before, `${opt} overlay changes the picture`);
+      await p.click(`[data-opt="${opt}"]`);
+    }
+    const flat = await shot();
+    await p.$eval('#dbg-explode', (el) => { el.value = '1.5'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+    await settle();
+    assert.notEqual(await shot(), flat, 'exploded view moves the layers apart');
+    await p.locator('#view3d').screenshot({ path: `${ROOT}.shots/pass-exploded.png` });
+    await p.$eval('#dbg-explode', (el) => { el.value = '0'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+
+    await p.click('[data-cam="top"]');
+    await settle();
+    await p.locator('#view3d canvas').scrollIntoViewIfNeeded();
+    const box = await p.locator('#view3d canvas').boundingBox();
+    await p.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await p.waitForFunction(() => /Position/.test(document.querySelector('#dbg-inspector').textContent), null, { timeout: 5000 });
+    assert.match(await p.locator('#dbg-inspector').innerText(), /Held by/);
+    await p.click('[data-cam="home"]');
+
+    // No GPU memory leak: planning the same build again keeps the same number of geometries.
+    const geos = async () => (await p.locator('#dbg-stats-list').innerText()).match(/([\d,]+) geometries/)[1];
+    // (The baseline is taken after a fresh plan: a picked brick's outline is one extra geometry while it shows.)
+    const replan = async () => {
+      await p.click('#btn-plan');
+      await p.waitForFunction(() => !document.querySelector('#btn-plan').disabled);
+      await settle();
+    };
+    await replan();
+    const g1 = await geos();
+    for (let i = 0; i < 3; i++) await replan();
+    assert.equal(await geos(), g1, 'geometries grow with every re-plan');
+
+    await p.click('[data-tool="bench"]');
+    await p.waitForFunction(() => /ms per frame/.test(document.querySelector('#dbg-tool-out').textContent), null, { timeout: 30000 });
+    await p.click('[data-tool="copy"]');
+    await p.waitForFunction(() => /Copied|clipboard is blocked/.test(document.querySelector('#dbg-tool-out').textContent));
+    await p.screenshot({ path: `${ROOT}.shots/9-debug.png`, fullPage: true });
+
+    // The Reference switch turns it off, and it stays off without ?debug in the address.
+    await p.goto(`${BASE}#reference`);
+    assert.equal(await p.isChecked('#debug-switch'), true);
+    await p.click('#debug-switch');
+    await p.reload();
+    assert.equal(await p.isChecked('#debug-switch'), false);
+    await p.click('.tabs a[data-tab="build"]');
+    assert.equal(await p.locator('#debug-panel').isHidden(), true);
+    await dbg.close();
+  });
+
+  await check('confirm dialog: focus moves in, Tab stays inside, Escape cancels and focus returns', async () => {
+    await page.click('.tabs a[data-tab="bricks"]');
+    await page.focus('[data-preset="example"]');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#confirm:not([hidden])');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'confirm-ok');
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'confirm-cancel');
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'confirm-ok', 'Tab wraps inside the dialog');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#confirm').isHidden(), true);
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.preset), 'example', 'focus returns to the button');
+  });
+
+  await check('every button, input and select has an accessible name, and images have alt text', async () => {
+    const bad = await page.evaluate(() => {
+      const named = (el) => (el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || el.textContent.trim()
+        || (el.id && document.querySelector(`label[for="${el.id}"]`)) || el.closest('label') || el.title);
+      const out = [];
+      for (const view of ['bricks', 'gallery', 'build', 'reference']) {
+        document.querySelectorAll(`#view-${view} button, #view-${view} input, #view-${view} select`).forEach((el) => {
+          if (!named(el)) out.push(`${view}: <${el.tagName.toLowerCase()} ${el.id || el.className}>`);
+        });
+      }
+      document.querySelectorAll('img:not([alt])').forEach((el) => out.push(`img without alt: ${el.src.slice(0, 40)}`));
+      return out;
+    });
+    assert.deepEqual(bad, []);
+  });
+
+  await check('3D view can be focused from the keyboard', async () => {
+    await page.click('.tabs a[data-tab="build"]');
+    assert.equal(await page.getAttribute('#view3d canvas', 'tabindex'), '0');
+    assert.match(await page.getAttribute('#view3d canvas', 'aria-label'), /arrow keys/);
+  });
+
   await check('phone layout: tabs pinned, no horizontal overflow', async () => {
     const phone = await browser.newContext({ ...require('playwright').devices['iPhone 13'] });
     const p = await phone.newPage();

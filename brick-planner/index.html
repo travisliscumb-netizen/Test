@@ -112,6 +112,8 @@
         <div class="legend" id="legend"></div>
       </div>
 
+      <section class="panel debug" id="debug-panel" aria-labelledby="debug-title" hidden></section>
+
       <div class="panel">
         <h3 id="layer-title">Layer plan</h3>
         <p class="hint">Seen from above with the front of the build at the bottom. Grey shows the layer underneath. Each brick is labelled with its size; rotated labels mean the brick runs front to back.</p>
@@ -133,6 +135,14 @@
       <p class="hint">How the system is sized, the measurements of every brick, and the LEGO colour palette.</p>
     </div>
     <div id="reference"></div>
+    <div class="panel" id="dev-panel">
+      <h3>Developer tools</h3>
+      <div class="field check">
+        <label for="debug-switch">Debug panel in the build planner</label>
+        <input type="checkbox" role="switch" id="debug-switch">
+      </div>
+      <p class="note">Adds render passes (clay, normals, depth, wireframe, X-ray, layers, support, seams and more), overlays, an exploded view, camera views, live renderer stats, a brick inspector and structural checks to every plan. Saved on this device. You can also add <code>?debug=1</code> or <code>?debug=0</code> to the address.</p>
+    </div>
   </section>
 </main>
 

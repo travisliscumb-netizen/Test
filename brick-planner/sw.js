@@ -2,15 +2,17 @@
 // Network-first for the app shell so a deploy is picked up on the next load;
 // the cache is the offline fallback. The app makes no network calls of its own.
 
-const VERSION = 'brick-planner-v5';
+const VERSION = 'brick-planner-v6';
 const SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
   './src/styles.css',
   './src/app.js',
+  './src/analysis.js',
   './src/bricks.js',
   './src/colors.js',
+  './src/debug.js',
   './src/geometry.js',
   './src/palette.js',
   './src/builds/houses.js',
@@ -30,6 +32,7 @@ const SHELL = [
   './icons/favicon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',
+  './icons/maskable-512.png',
 ];
 
 self.addEventListener('install', (event) => {
@@ -54,12 +57,16 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(req)
       .then((res) => {
-        if (res.ok) {
+        // Only whole, same-origin responses: the Cache API rejects partial (206) ones.
+        if (res.status === 200 && res.type === 'basic') {
           const copy = res.clone();
-          caches.open(VERSION).then((cache) => cache.put(req, copy));
+          event.waitUntil(caches.open(VERSION).then((cache) => cache.put(req, copy)).catch(() => {}));
         }
         return res;
       })
-      .catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || caches.match('./index.html'))),
+      // Offline: the cached copy. Only page loads fall back to the app shell; a
+      // missing script or picture must fail rather than receive HTML.
+      .catch(() => caches.match(req, { ignoreSearch: true })
+        .then((hit) => hit || (req.mode === 'navigate' ? caches.match('./index.html') : Response.error()))),
   );
 });
