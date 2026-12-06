@@ -7,7 +7,10 @@
 // from above with the front at the bottom, matching the picture.
 
 import { BRICK_BY_ID, TYPE_COLORS } from './bricks.js';
-import { colorFor, BASEPLATE_COLOR } from './colors.js';
+
+// Transparent LEGO colours (windows, lamps, water) are drawn see-through.
+const GLASS_OPACITY = 0.55;
+import { colorFor, isTrans, BASEPLATE_COLOR } from './colors.js';
 import { KEY } from './tiler.js';
 
 const f = (n) => Math.round(n * 1000) / 1000;
@@ -19,16 +22,38 @@ export function shade(hex, k) {
   return `#${((1 << 24) | (c((n >> 16) & 255) << 16) | (c((n >> 8) & 255) << 8) | c(n & 255)).toString(16).slice(1)}`;
 }
 
-/** Top view of one brick type with studs, sized by stud count. */
-export function brickIcon(id, unit = 14) {
+/**
+ * A small 3D picture of one brick, seen from the front right like the
+ * gallery pictures: three faces and its studs. `unit` is pixels per stud;
+ * the colour defaults to the brick size's colour.
+ */
+export function brickIcon(id, unit = 14, color = TYPE_COLORS[id]) {
   const b = BRICK_BY_ID[id];
-  const w = b.l * unit, h = b.w * unit, color = TYPE_COLORS[id];
-  let studs = '';
-  for (let j = 0; j < b.w; j++) for (let i = 0; i < b.l; i++) {
-    studs += `<circle cx="${f((i + 0.5) * unit)}" cy="${f((j + 0.5) * unit)}" r="${f(unit * 0.3)}" fill="${shade(color, 1.12)}" stroke="${shade(color, 0.7)}" stroke-width="1"/>`;
+  const L = b.l, W = b.w, Z = 1.2, sh = 0.2125, sr = 0.3;
+  const cos = Math.cos(Math.PI / 6), sin = Math.sin(Math.PI / 6);
+  const p = (x, y, z) => [(x + y) * cos * unit, (x - y) * sin * unit - z * unit];
+  const pts = (...q) => q.map((v) => p(...v).map(f).join(',')).join(' ');
+  const edge = shade(color, 0.55);
+  let svg = `<polygon points="${pts([0, 0, 0], [L, 0, 0], [L, 0, Z], [0, 0, Z])}" fill="${shade(color, 0.84)}"/>`
+    + `<polygon points="${pts([L, 0, 0], [L, W, 0], [L, W, Z], [L, 0, Z])}" fill="${shade(color, 0.68)}"/>`
+    + `<polygon points="${pts([0, 0, Z], [L, 0, Z], [L, W, Z], [0, W, Z])}" fill="${color}"/>`;
+  // Studs, back to front so nearer ones overlap farther ones.
+  const studs = [];
+  for (let y = 0; y < W; y++) for (let x = 0; x < L; x++) studs.push([x + 0.5, y + 0.5]);
+  studs.sort((a, c) => (c[1] - c[0]) - (a[1] - a[0]));
+  const rx = f(sr * Math.SQRT2 * cos * unit), ry = f(sr * Math.SQRT2 * sin * unit);
+  for (const [x, y] of studs) {
+    const [bx, by] = p(x, y, Z), ty = by - sh * unit;
+    svg += `<path d="M${f(bx - rx)},${f(by)}A${rx},${ry} 0 0 0 ${f(bx + Number(rx))},${f(by)}L${f(bx + Number(rx))},${f(ty)}L${f(bx - rx)},${f(ty)}Z" fill="${shade(color, 0.76)}"/>`
+      + `<ellipse cx="${f(bx)}" cy="${f(ty)}" rx="${rx}" ry="${ry}" fill="${shade(color, 1.12)}" stroke="${edge}" stroke-width="${f(unit * 0.04)}"/>`;
   }
-  return `<svg class="brick-icon" viewBox="-1 -1 ${w + 2} ${h + 2}" width="${w + 2}" height="${h + 2}" aria-hidden="true">`
-    + `<rect x="0" y="0" width="${w}" height="${h}" rx="2" fill="${color}" stroke="${shade(color, 0.6)}" stroke-width="1.5"/>${studs}</svg>`;
+  // Outline of the silhouette.
+  svg += `<polygon points="${pts([0, 0, 0], [L, 0, 0], [L, W, 0], [L, W, Z], [0, W, Z], [0, 0, Z])}" fill="none" stroke="${edge}" stroke-width="${f(unit * 0.06)}" stroke-linejoin="round"/>`;
+  const minX = 0, maxX = (L + W) * cos * unit;
+  const minY = p(0, W, Z)[1] - sh * unit - unit * 0.2, maxY = p(L, 0, 0)[1];
+  const m = unit * 0.12;
+  const w = maxX - minX + 2 * m, h = maxY - minY + 2 * m;
+  return `<svg class="brick-icon" viewBox="${f(minX - m)} ${f(minY - m)} ${f(w)} ${f(h)}" width="${f(w)}" height="${f(h)}" aria-hidden="true">${svg}</svg>`;
 }
 
 /**
@@ -53,9 +78,10 @@ export function layerPlan(plan, z, { colorMode = 'white', solid, unit = 24 } = {
   for (const b of plan.bricks) {
     if (b.z !== z) continue;
     const c = colorFor(b, colorMode, solid), edge = shade(c, 0.55), y0 = fy(b.y, b.dy);
-    out += `<g class="pb" data-type="${b.type}"><rect x="${b.x + 0.06}" y="${y0 + 0.06}" width="${b.dx - 0.12}" height="${b.dy - 0.12}" rx="0.1" fill="${c}" stroke="${edge}" stroke-width="0.08"/>`;
+    const op = isTrans(c) ? ` fill-opacity="${GLASS_OPACITY + 0.15}"` : '';
+    out += `<g class="pb" data-type="${b.type}"><rect x="${b.x + 0.06}" y="${y0 + 0.06}" width="${b.dx - 0.12}" height="${b.dy - 0.12}" rx="0.1" fill="${c}"${op} stroke="${edge}" stroke-width="0.08"/>`;
     for (let j = 0; j < b.dy; j++) for (let i = 0; i < b.dx; i++) {
-      out += `<circle cx="${b.x + i + 0.5}" cy="${y0 + j + 0.5}" r="0.3" fill="${shade(c, 1.1)}" stroke="${edge}" stroke-width="0.05"/>`;
+      out += `<circle cx="${b.x + i + 0.5}" cy="${y0 + j + 0.5}" r="0.3" fill="${shade(c, 1.1)}"${op} stroke="${edge}" stroke-width="0.05"/>`;
     }
     const t = BRICK_BY_ID[b.type];
     if (b.dx * b.dy >= 2) {
@@ -109,7 +135,8 @@ export function isoThumb(plan, { colorMode = 'white', solid, size = 160, studs =
     return `${f(px)},${f(py)}`;
   };
   const out = [];
-  const poly = (pts, fill) => out.push(`<polygon points="${pts.map((p) => pt(...p)).join(' ')}" fill="${fill}"/>`);
+  const poly = (pts, fill, glass = false) => out.push(`<polygon points="${pts.map((p) => pt(...p)).join(' ')}" fill="${fill}"${glass ? ` fill-opacity="${GLASS_OPACITY}"` : ''}/>`);
+  const glassy = colors.map(isTrans);
 
   if (plan.baseplate) {
     const n = plan.baseplate.size, t = 0.12;
@@ -140,13 +167,13 @@ export function isoThumb(plan, { colorMode = 'white', solid, size = 160, studs =
   const sr = 0.3 * Math.SQRT2, srx = f(sr * COS), sry = f(sr * SIN), sh = 1.7 / 8;
 
   for (const [x, y, z, i] of list) {
-    const c = colors[i];
+    const c = colors[i], g = glassy[i];
     const top = !owner.has(pack(x, y, z + 1));
     const right = !owner.has(pack(x + 1, y, z));
     const front = !owner.has(pack(x, y - 1, z));
-    if (top) poly([[x, y, z + 1], [x + 1, y, z + 1], [x + 1, y + 1, z + 1], [x, y + 1, z + 1]], c);
-    if (right) poly([[x + 1, y, z], [x + 1, y + 1, z], [x + 1, y + 1, z + 1], [x + 1, y, z + 1]], shade(c, 0.7));
-    if (front) poly([[x, y, z], [x + 1, y, z], [x + 1, y, z + 1], [x, y, z + 1]], shade(c, 0.84));
+    if (top) poly([[x, y, z + 1], [x + 1, y, z + 1], [x + 1, y + 1, z + 1], [x, y + 1, z + 1]], c, g);
+    if (right) poly([[x + 1, y, z], [x + 1, y + 1, z], [x + 1, y + 1, z + 1], [x + 1, y, z + 1]], shade(c, 0.7), g);
+    if (front) poly([[x, y, z], [x + 1, y, z], [x + 1, y, z + 1], [x, y, z + 1]], shade(c, 0.84), g);
     // Seams: an edge is drawn where the face meets a different brick or air.
     let d = '';
     const seg = (a, b) => { d += `M${pt(...a)}L${pt(...b)}`; };
@@ -172,8 +199,9 @@ export function isoThumb(plan, { colorMode = 'white', solid, size = 160, studs =
     if (top && drawStuds) {
       const [bx, by] = P(x + 0.5, y + 0.5, z + 1 + lift);
       const ty = by - sh;
-      out.push(`<path d="M${f(bx - sr * COS)},${f(by)}A${srx},${sry} 0 0 0 ${f(bx + sr * COS)},${f(by)}L${f(bx + sr * COS)},${f(ty)}L${f(bx - sr * COS)},${f(ty)}Z" fill="${shade(c, 0.74)}"/>`
-        + `<ellipse cx="${f(bx)}" cy="${f(ty)}" rx="${srx}" ry="${sry}" fill="${shade(c, 1.1)}"/>`);
+      const op = g ? ` fill-opacity="${GLASS_OPACITY}"` : '';
+      out.push(`<path d="M${f(bx - sr * COS)},${f(by)}A${srx},${sry} 0 0 0 ${f(bx + sr * COS)},${f(by)}L${f(bx + sr * COS)},${f(ty)}L${f(bx - sr * COS)},${f(ty)}Z" fill="${shade(c, 0.74)}"${op}/>`
+        + `<ellipse cx="${f(bx)}" cy="${f(ty)}" rx="${srx}" ry="${sry}" fill="${shade(c, 1.12)}"${op}/>`);
     }
   }
   for (const a of axles) wheelDiscs(a.x, a.y - 0.15 - WHEEL.width);

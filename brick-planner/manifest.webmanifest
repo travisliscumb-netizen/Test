@@ -6,7 +6,7 @@
   "scope": "./",
   "display": "standalone",
   "background_color": "#f5f2ea",
-  "theme_color": "#c8201a",
+  "theme_color": "#b40000",
   "categories": [
     "entertainment",
     "utilities"

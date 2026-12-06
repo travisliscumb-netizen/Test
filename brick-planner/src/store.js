@@ -2,9 +2,14 @@
 // versioned key; a corrupt or foreign value is ignored rather than trusted.
 
 import { PART_IDS } from './bricks.js';
+import { DEFAULT_SOLID, nearestSolid } from './colors.js';
 
 const KEY_NAME = 'brick-planner:v1';
-export const COLOR_MODES = ['white', 'solid', 'role', 'type'];
+export const COLOR_MODES = ['role', 'white', 'solid', 'type'];
+// Multicolour (real LEGO colours) is the default. Saves from before the
+// default changed carry no colorChosen flag, so they move to it too; once you
+// pick a mode yourself, it is remembered.
+const DEFAULT_MODE = 'role';
 
 export function emptyInventory() {
   return Object.fromEntries(PART_IDS.map((id) => [id, 0]));
@@ -22,15 +27,17 @@ export function cleanInventory(raw) {
 }
 
 export function load(storage = globalThis.localStorage) {
-  const fallback = { inventory: emptyInventory(), params: {}, colorMode: 'white', solidColor: '#c91a09', lastBuild: 'house' };
+  const fallback = { inventory: emptyInventory(), params: {}, colorMode: DEFAULT_MODE, colorChosen: false, solidColor: DEFAULT_SOLID, lastBuild: 'house' };
   try {
     const data = JSON.parse(storage.getItem(KEY_NAME) || 'null');
     if (!data || typeof data !== 'object') return fallback;
     return {
       inventory: cleanInventory(data.inventory),
       params: data.params && typeof data.params === 'object' ? data.params : {},
-      colorMode: COLOR_MODES.includes(data.colorMode) ? data.colorMode : 'white',
-      solidColor: /^#[0-9a-f]{6}$/i.test(data.solidColor) ? data.solidColor : '#c91a09',
+      colorMode: data.colorChosen === true && COLOR_MODES.includes(data.colorMode) ? data.colorMode : DEFAULT_MODE,
+      colorChosen: data.colorChosen === true,
+      // Any saved colour is snapped to the nearest LEGO palette colour.
+      solidColor: nearestSolid(data.solidColor),
       lastBuild: typeof data.lastBuild === 'string' ? data.lastBuild : 'house',
     };
   } catch {
@@ -41,7 +48,8 @@ export function load(storage = globalThis.localStorage) {
 export function save(state, storage = globalThis.localStorage) {
   try {
     storage.setItem(KEY_NAME, JSON.stringify({
-      inventory: state.inventory, params: state.params, colorMode: state.colorMode, solidColor: state.solidColor, lastBuild: state.lastBuild,
+      inventory: state.inventory, params: state.params, colorMode: state.colorMode, colorChosen: !!state.colorChosen,
+      solidColor: state.solidColor, lastBuild: state.lastBuild,
     }));
     return true;
   } catch {

@@ -1,11 +1,12 @@
 // UI controller: inventory, gallery, build planner and reference screens.
 
-import { BRICKS, BASEPLATES, WHEEL_SET, INVENTORY_PRESETS, TYPE_COLORS, REFERENCE, SYSTEM, brickDimensions, spanMM, mmToIn } from './bricks.js';
+import { BRICKS, BRICK_BY_ID, BASEPLATES, WHEEL_SET, INVENTORY_PRESETS, TYPE_COLORS, REFERENCE, SYSTEM, brickDimensions, spanMM, mmToIn } from './bricks.js';
 import { BUILDS, BUILD_BY_ID, defaultParams, sanitizeParams } from './shapes.js';
 import { SIGN_MAX } from './builds/fun.js';
 import { inventoryCount, inventoryStuds, planBuild, fitLargest, buildGallery, GROUPS } from './planner.js';
 import { brickIcon, layerPlan, isoThumb } from './svg.js';
-import { ROLE_COLORS, ROLE_LABELS, SWATCHES, COLOR_MODE_LABELS, BASEPLATE_COLOR, colorFor } from './colors.js';
+import { ROLE_COLORS, ROLE_LABELS, SWATCHES, COLOR_MODE_LABELS, BASEPLATE_COLOR, colorFor, colorLabel, legoColor, isTrans } from './colors.js';
+import { SOLID_COLORS, TRANS_COLORS } from './palette.js';
 import { load, save, emptyInventory, cleanInventory, COLOR_MODES } from './store.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -96,14 +97,18 @@ function askConfirm(message, okLabel = 'OK') {
 
 // ------------------------------------------------------------------ colours
 
+/** A little colour chip; transparent colours get a checkerboard behind them. */
+const chip = (hex, cls = 'chip-c') => `<i class="${cls}${isTrans(hex) ? ' trans' : ''}" style="--c:${hex}"></i>`;
+
 function colorOpts() { return { colorMode: state.colorMode, solid: state.solidColor }; }
 
 function renderColorBars() {
   const html = `<div class="seg" role="group" aria-label="Colours">${COLOR_MODES.map((m) =>
     `<button type="button" data-color="${m}" aria-pressed="${m === state.colorMode}">${COLOR_MODE_LABELS[m]}</button>`).join('')}</div>`
     + (state.colorMode === 'solid'
-      ? `<div class="swatches" role="group" aria-label="Pick a colour">${SWATCHES.map(([hex, name]) =>
-        `<button type="button" class="swatch" data-swatch="${hex}" style="background:${hex}" aria-label="${name}" title="${name}" aria-pressed="${hex === state.solidColor}"></button>`).join('')}</div>`
+      ? `<div class="swatch-pick"><div class="swatches" role="group" aria-label="Pick a LEGO colour">${SWATCHES.map(([hex, name]) =>
+        `<button type="button" class="swatch" data-swatch="${hex}" style="--c:${hex}" aria-label="${esc(name)}" title="${esc(name)}" aria-pressed="${hex === state.solidColor}"></button>`).join('')}</div>`
+        + `<div class="swatch-name">${chip(state.solidColor)} ${esc(colorLabel(state.solidColor))}</div></div>`
       : '');
   $$('[data-colorbar]').forEach((el) => { el.innerHTML = html; });
 }
@@ -120,9 +125,9 @@ function applyColors() {
 function bindColorBars() {
   document.addEventListener('click', (e) => {
     const mode = e.target.closest('[data-colorbar] [data-color]');
-    if (mode) { state.colorMode = mode.dataset.color; applyColors(); return; }
+    if (mode) { state.colorMode = mode.dataset.color; state.colorChosen = true; applyColors(); return; }
     const sw = e.target.closest('[data-colorbar] [data-swatch]');
-    if (sw) { state.solidColor = sw.dataset.swatch; applyColors(); }
+    if (sw) { state.solidColor = sw.dataset.swatch; state.colorChosen = true; applyColors(); }
   });
 }
 
@@ -156,18 +161,22 @@ function stepperRow(id, iconHtml, title, detail, n) {
     </li>`;
 }
 
+/** A baseplate seen from above at an angle: green, with a grid of studs. */
 function plateIcon(size) {
-  const px = 12 + size / 2;
-  return `<svg width="${px}" height="${px}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><rect width="${size}" height="${size}" rx="${size / 16}" fill="${BASEPLATE_COLOR}"/>`
-    + `<g fill="#5fb562">${Array.from({ length: 4 }, (_, j) => Array.from({ length: 4 }, (_, i) =>
-      `<circle cx="${(i + 0.5) * size / 4}" cy="${(j + 0.5) * size / 4}" r="${size / 14}"/>`).join('')).join('')}</g></svg>`;
+  const px = 18 + size * 0.75, n = 6, cell = 100 / n;
+  let studs = '';
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    studs += `<circle cx="${(i + 0.5) * cell}" cy="${(j + 0.5) * cell}" r="${cell * 0.3}" fill="#22a24a" stroke="#005a1d" stroke-width="1"/>`;
+  }
+  return `<svg width="${px}" height="${px * 0.62}" viewBox="-8 -4 116 72" aria-hidden="true"><g transform="matrix(1 0 -0.35 0.55 18 4)">`
+    + `<rect x="0" y="100" width="100" height="10" fill="#005a1d"/><rect width="100" height="100" rx="3" fill="${BASEPLATE_COLOR}"/>${studs}</g></svg>`;
 }
 
 /** Side view of a wheel set: two tyres on an axle under a holder plate. */
 function wheelIcon(px = 52) {
   return `<svg width="${px}" height="${px * 0.6}" viewBox="0 0 50 30" aria-hidden="true">`
-    + `<rect x="9" y="4" width="32" height="7" rx="1.5" fill="#4a4f57"/><rect x="5" y="15" width="40" height="3" fill="#9aa1a9"/>`
-    + `<g fill="#1d1f23"><circle cx="9" cy="17" r="11"/><circle cx="41" cy="17" r="11"/></g>`
+    + `<rect x="9" y="4" width="32" height="7" rx="1.5" fill="#646464"/><rect x="5" y="15" width="40" height="3" fill="#969696"/>`
+    + `<g fill="#1b1d21"><circle cx="9" cy="17" r="11"/><circle cx="41" cy="17" r="11"/></g>`
     + `<g fill="#c8cdd3"><circle cx="9" cy="17" r="5"/><circle cx="41" cy="17" r="5"/></g></svg>`;
 }
 
@@ -520,19 +529,19 @@ function showPlan(plan, prefix = '') {
   const types = BRICKS.filter((b) => plan.used[b.id]);
   const rows = types.map((b) => {
     const need = plan.used[b.id], have = state.inventory[b.id] || 0, short = Math.max(0, need - have);
-    return `<tr><td><span class="sw" style="background:${TYPE_COLORS[b.id]}"></span>${b.w} × ${b.l} <span class="note">(${b.part})</span></td><td>${fmt(need)}</td><td>${fmt(have)}</td><td class="${short ? 'short' : 'ok'}">${short ? fmt(short) : '✓'}</td></tr>`;
+    return `<tr><td><span class="part-name">${brickIcon(b.id, 6)}${b.w} × ${b.l} <span class="note">(${b.part})</span></span></td><td>${fmt(need)}</td><td>${fmt(have)}</td><td class="${short ? 'short' : 'ok'}">${short ? fmt(short) : '✓'}</td></tr>`;
   });
   if (plate) {
     const have = state.inventory[plate.id] || 0;
     rows.push(`<tr><td><span class="sw" style="background:${BASEPLATE_COLOR}"></span>${plate.size} × ${plate.size} baseplate <span class="note">(${plate.part})</span></td><td>1</td><td>${fmt(have)}</td><td class="${have ? 'ok' : 'short'}">${have ? '✓' : '1'}</td></tr>`);
   }
   if (wheels) {
-    rows.push(`<tr><td><span class="sw" style="background:#1d1f23"></span>Wheel set <span class="note">(${WHEEL_SET.part} + 2 wheels)</span></td><td>${fmt(wheels.need)}</td><td>${fmt(wheels.have)}</td><td class="${wheels.short ? 'short' : 'ok'}">${wheels.short ? fmt(wheels.short) : '✓'}</td></tr>`);
+    rows.push(`<tr><td><span class="sw" style="background:#1b1d21"></span>Wheel set <span class="note">(${WHEEL_SET.part} + 2 wheels)</span></td><td>${fmt(wheels.need)}</td><td>${fmt(wheels.have)}</td><td class="${wheels.short ? 'short' : 'ok'}">${wheels.short ? fmt(wheels.short) : '✓'}</td></tr>`);
   }
   $('#parts').innerHTML = `<thead><tr><th>Part</th><th>Needed</th><th>You have</th><th>Short</th></tr></thead><tbody>${rows.join('')}</tbody>`;
 
   const buy = BRICKS.filter((b) => plan.bought[b.id]);
-  const items = buy.map((b) => `<li>${brickIcon(b.id, 10)} ${fmt(plan.bought[b.id])} × ${b.w}×${b.l} <span class="note">part ${b.part}</span></li>`);
+  const items = buy.map((b) => `<li>${brickIcon(b.id, 7)} ${fmt(plan.bought[b.id])} × ${b.w}×${b.l} <span class="note">part ${b.part}</span></li>`);
   if (needPlate) items.push(`<li>${plateIcon(16)} 1 × ${plate.size}×${plate.size} baseplate <span class="note">part ${plate.part}</span></li>`);
   if (wheels && wheels.short) items.push(`<li>${wheelIcon(34)} ${fmt(wheels.short)} × wheel set <span class="note">part ${WHEEL_SET.part} + 2 wheels each</span></li>`);
   $('#shopping').innerHTML = items.length
@@ -583,26 +592,60 @@ function renderLayer() {
   $('#layer-title').textContent = `Layer plan: layer ${z + 1} of ${currentPlan.layers}`;
   $('#layer-plan').innerHTML = layerPlan(currentPlan, z, { ...colorOpts(), unit: currentPlan.footprintStuds[0] > 40 ? 14 : 22 });
   const counts = {};
-  for (const b of currentPlan.bricks) if (b.z === z) counts[b.type] = (counts[b.type] || 0) + 1;
-  $('#step-list').innerHTML = BRICKS.filter((b) => counts[b.id]).map((b) =>
-    `<li>${brickIcon(b.id, 10)} ${counts[b.id]} × ${b.w}×${b.l}</li>`).join('');
+  // This layer's bricks by size and shown colour: "3 × 2×4 in Bright Red (21)".
+  for (const b of currentPlan.bricks) {
+    if (b.z !== z) continue;
+    const hex = colorFor(b, state.colorMode, state.solidColor), k = `${b.type}|${hex}`;
+    counts[k] = (counts[k] || 0) + 1;
+  }
+  const order = (k) => BRICKS.findIndex((b) => b.id === k.split('|')[0]);
+  $('#step-list').innerHTML = Object.keys(counts).sort((a, b) => order(a) - order(b) || a.localeCompare(b)).map((k) => {
+    const [type, hex] = k.split('|'), t = BRICK_BY_ID[type], c = legoColor(hex);
+    return `<li>${brickIcon(type, 9, hex)} <span><b>${counts[k]} × ${t.w}×${t.l}</b>${c ? `<small>${esc(c.name)}</small>` : ''}</span></li>`;
+  }).join('');
+}
+
+/**
+ * Bricks by colour: how many of each size in each LEGO colour, for the
+ * colours shown. By-size mode has no real colours, so it lists Multicolour.
+ */
+function renderColorParts() {
+  const el = $('#color-parts');
+  if (!el || !currentPlan) return;
+  const mode = state.colorMode === 'type' ? 'role' : state.colorMode;
+  const rows = new Map();
+  for (const b of currentPlan.bricks) {
+    const hex = colorFor(b, mode, state.solidColor);
+    if (!rows.has(hex)) rows.set(hex, {});
+    const r = rows.get(hex);
+    r[b.type] = (r[b.type] || 0) + 1;
+  }
+  const sizes = BRICKS.filter((b) => currentPlan.used[b.id]);
+  const total = (r) => Object.values(r).reduce((a, n) => a + n, 0);
+  const sorted = [...rows.entries()].sort((a, b) => total(b[1]) - total(a[1]));
+  $('#color-parts-title').textContent = `Bricks by colour${state.colorMode === 'type' ? ' (Multicolour)' : ''}`;
+  el.innerHTML = `<thead><tr><th>LEGO colour</th>${sizes.map((b) => `<th>${b.w}×${b.l}</th>`).join('')}<th>Total</th></tr></thead><tbody>`
+    + sorted.map(([hex, r]) => `<tr><td>${chip(hex)}${esc(colorLabel(hex))}</td>${sizes.map((b) => `<td>${r[b.id] ? fmt(r[b.id]) : '<span class="note">·</span>'}</td>`).join('')}<td><b>${fmt(total(r))}</b></td></tr>`).join('')
+    + '</tbody>';
 }
 
 function renderLegend() {
   if (!currentPlan) return;
   const el = $('#legend');
+  const name = (hex) => { const c = legoColor(hex); return c ? ` <small>${esc(c.name)}</small>` : ''; };
   if (state.colorMode === 'type') {
     el.innerHTML = BRICKS.filter((b) => currentPlan.used[b.id]).map((b) =>
-      `<span><i style="background:${TYPE_COLORS[b.id]}"></i>${b.w}×${b.l}</span>`).join('');
+      `<span>${chip(TYPE_COLORS[b.id])}${b.w}×${b.l}</span>`).join('');
   } else if (state.colorMode === 'role') {
     const roles = [...new Set(currentPlan.bricks.map((b) => b.role))];
-    el.innerHTML = roles.map((r) => `<span><i style="background:${ROLE_COLORS[r]}"></i>${esc(ROLE_LABELS[r] || r)}</span>`).join('');
+    el.innerHTML = roles.map((r) => `<span>${chip(ROLE_COLORS[r])}${esc(ROLE_LABELS[r] || r)}${name(ROLE_COLORS[r])}</span>`).join('');
   } else {
     const c = colorFor({}, state.colorMode, state.solidColor);
-    el.innerHTML = `<span><i style="background:${c}"></i>Every brick shown in one colour. Pick yours with the colour buttons, or choose Multicolour.</span>`;
+    el.innerHTML = `<span>${chip(c)}Every brick in ${esc(colorLabel(c))}. Pick another colour, or choose Multicolour for each part in its usual LEGO colour.</span>`;
   }
-  if (currentPlan.baseplate) el.innerHTML += `<span><i style="background:${BASEPLATE_COLOR}"></i>Baseplate</span>`;
-  if (currentPlan.wheels) el.innerHTML += `<span><i style="background:#1d1f23"></i>Wheel sets</span>`;
+  if (currentPlan.baseplate) el.innerHTML += `<span>${chip(BASEPLATE_COLOR)}Baseplate${name(BASEPLATE_COLOR)}</span>`;
+  if (currentPlan.wheels) el.innerHTML += `<span>${chip('#1b1d21')}Wheel sets</span>`;
+  renderColorParts();
 }
 
 // ------------------------------------------------------------------ reference
@@ -630,6 +673,12 @@ function renderReference() {
         <tbody>${rows}</tbody>
       </table></div>
       <p class="note">The 2 × 4 (part 3001) is the original stud-and-tube brick. The 2 × 2 is part 3003 and the 1 × 1 is part 3005. Weights are left out: the catalogue figures found during research covered only an older mould of the 2 × 4, so none could be checked for current parts.</p>
+    </div>
+    <div class="panel">
+      <h3>LEGO colours</h3>
+      <p class="note">The ${SOLID_COLORS.length} solid and ${TRANS_COLORS.length} transparent colours in production now, with LEGO's own colour number and name, and the common name used by BrickLink and most sellers. Every colour in this app is one of these.</p>
+      <div class="palette">${[...SOLID_COLORS, ...TRANS_COLORS].map((c) => `<div class="pal">${chip(c.hex, 'pal-c')}<div><b>${esc(c.name)}</b><span>${c.id}${c.common !== c.name ? ` · ${esc(c.common)}` : ''}</span></div></div>`).join('')}</div>
+      <p class="note">Colour numbers and names: LEGO, via the LDraw colour table. Common names and what's in production: Rebrickable. On-screen colours are close, not exact: real plastic depends on the light.</p>
     </div>
     <div class="panel">
       <h3>Baseplates</h3>

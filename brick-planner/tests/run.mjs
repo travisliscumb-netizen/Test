@@ -6,7 +6,9 @@ import { BRICKS, BRICK_BY_ID, INVENTORY_PRESETS, WHEEL_SET, SYSTEM, TUBE_OUTER_D
 import { BUILDS, BUILD_BY_ID, Shape, defaultParams, sanitizeParams, houseLot } from '../src/shapes.js';
 import { tile, validate, key, components } from '../src/tiler.js';
 import { planBuild, fitLargest, buildIdeas, buildGallery, GALLERY, inventoryStuds, inventoryCount } from '../src/planner.js';
-import { colorFor, ROLE_COLORS, ROLE_LABELS, WHITE } from '../src/colors.js';
+import { colorFor, ROLE_COLORS, ROLE_LABELS, ROLE_LEGO, SWATCHES, WHITE, BASEPLATE_COLOR, DEFAULT_SOLID, isTrans, colorLabel, nearestSolid } from '../src/colors.js';
+import { LEGO_COLORS, COLOR_BY_ID, SOLID_COLORS } from '../src/palette.js';
+import { TYPE_COLORS, TYPE_LEGO } from '../src/bricks.js';
 import { cleanSignText, SIGN_MAX } from '../src/builds/fun.js';
 import { layerPlan, isoThumb, brickIcon, WHEEL } from '../src/svg.js';
 import { load, save, cleanInventory, emptyInventory } from '../src/store.js';
@@ -376,14 +378,60 @@ test('yard "auto" prefers a plate you own over a smaller one you lack', () => {
   assert.equal(plan.baseplate.size, 32);
   assert.equal(plan.baseplate.owned, true);
 });
-test('colour modes: white by default, one colour, multicolour, by size', () => {
+test('colour modes: multicolour by default, white, one colour, by size', () => {
   const b = { type: '2x4', role: 'roof' };
   assert.equal(colorFor(b, 'white'), WHITE);
-  assert.equal(colorFor(b, 'solid', '#0055bf'), '#0055bf');
-  assert.equal(colorFor(b, 'role'), ROLE_COLORS.roof);
-  assert.equal(colorFor(b, 'type'), '#e4ad89');
+  assert.equal(colorFor(b, 'solid', '#1e5aa8'), '#1e5aa8');
+  assert.equal(colorFor(b, 'role'), COLOR_BY_ID[21].hex, 'roof is Bright Red');
+  assert.equal(colorFor(b, 'type'), COLOR_BY_ID[5].hex, '2×4 is Brick Yellow');
   const st = load({ getItem: () => null, setItem() {} });
-  assert.equal(st.colorMode, 'white');
+  assert.equal(st.colorMode, 'role');
+  assert.equal(st.solidColor, DEFAULT_SOLID);
+});
+test('saves from before multicolour was the default move to it; a chosen mode is kept', () => {
+  const mem = new Map();
+  const storage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  mem.set('brick-planner:v1', JSON.stringify({ colorMode: 'white', solidColor: '#c91a09' }));
+  const old = load(storage);
+  assert.equal(old.colorMode, 'role');
+  assert.equal(old.solidColor, COLOR_BY_ID[21].hex, 'old red snaps to LEGO Bright Red');
+  save({ ...old, colorMode: 'white', colorChosen: true }, storage);
+  assert.equal(load(storage).colorMode, 'white');
+});
+
+group('LEGO colour palette');
+test('palette: unique LEGO numbers, valid hex, the classic colours present', () => {
+  assert.ok(LEGO_COLORS.length >= 40, `${LEGO_COLORS.length} colours`);
+  assert.equal(new Set(LEGO_COLORS.map((c) => c.id)).size, LEGO_COLORS.length);
+  assert.equal(new Set(LEGO_COLORS.map((c) => c.hex)).size, LEGO_COLORS.length, 'every colour looks different');
+  for (const c of LEGO_COLORS) assert.match(c.hex, /^#[0-9a-f]{6}$/, c.name);
+  const names = { 1: 'White', 21: 'Bright Red', 23: 'Bright Blue', 24: 'Bright Yellow', 26: 'Black', 28: 'Dark Green',
+    194: 'Medium Stone Grey', 199: 'Dark Stone Grey', 5: 'Brick Yellow', 192: 'Reddish Brown', 40: 'Transparent' };
+  for (const [id, name] of Object.entries(names)) assert.equal(COLOR_BY_ID[id].name, name);
+  assert.equal(COLOR_BY_ID[194].common, 'Light Bluish Gray');
+  assert.ok(COLOR_BY_ID[40].trans && !COLOR_BY_ID[21].trans);
+});
+test('every part of every build and every brick size uses a real LEGO colour', () => {
+  for (const [role, id] of Object.entries(ROLE_LEGO)) assert.ok(COLOR_BY_ID[id], `${role}: LEGO ${id}`);
+  for (const [type, id] of Object.entries(TYPE_LEGO)) assert.equal(TYPE_COLORS[type], COLOR_BY_ID[id].hex, type);
+  assert.equal(new Set(Object.values(TYPE_COLORS)).size, 11, 'brick sizes stay distinct');
+  assert.equal(BASEPLATE_COLOR, COLOR_BY_ID[28].hex);
+  assert.equal(WHITE, COLOR_BY_ID[1].hex);
+  assert.ok(isTrans(ROLE_COLORS.glass) && isTrans(ROLE_COLORS.water) && !isTrans(ROLE_COLORS.wall));
+});
+test('one-colour choices are every solid LEGO colour, labelled with name and number', () => {
+  assert.equal(SWATCHES.length, SOLID_COLORS.length);
+  assert.ok(SWATCHES.some(([hex, label]) => hex === COLOR_BY_ID[21].hex && label === 'Bright Red (21)'));
+  assert.equal(colorLabel(COLOR_BY_ID[5].hex), 'Brick Yellow (5) · Tan');
+  assert.equal(nearestSolid('#0055bf'), COLOR_BY_ID[23].hex);
+  assert.equal(nearestSolid('junk'), DEFAULT_SOLID);
+});
+test('see-through colours are drawn see-through in pictures and plans', () => {
+  const p = planBuild('modern', {}, UNLIMITED);
+  assert.ok(/fill-opacity/.test(isoThumb(p, { colorMode: 'role' })));
+  assert.ok(!/fill-opacity/.test(isoThumb(p, { colorMode: 'white' })));
+  const z = p.bricks.find((b) => b.role === 'glass').z;
+  assert.ok(/fill-opacity/.test(layerPlan(p, z, { colorMode: 'role' })));
 });
 test('gallery: every design plans, buy mode never fails, ready ones need nothing', () => {
   for (const inv of [{}, { '2x4': 10, '2x2': 4, '1x1': 8 }, INVENTORY_PRESETS.tub]) {

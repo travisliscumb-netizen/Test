@@ -106,14 +106,20 @@ try {
     assert.equal(await page.locator('.idea').count(), all);
   });
 
-  await check('colour bar: white by default, one colour with swatches, multicolour', async () => {
-    assert.equal(await page.getAttribute('#view-gallery [data-color="white"]', 'aria-pressed'), 'true');
+  await check('colour bar: LEGO multicolour by default, white, one LEGO colour with named swatches', async () => {
+    assert.equal(await page.getAttribute('#view-gallery [data-color="role"]', 'aria-pressed'), 'true');
+    assert.ok(await page.locator('#gallery polygon[fill="#b40000"]').count() > 0, 'red roofs in LEGO Bright Red');
     await page.click('#view-gallery [data-color="solid"]');
-    await page.click('#view-gallery [data-swatch="#0055bf"]');
-    assert.ok(await page.locator('#gallery polygon[fill="#0055bf"]').count() > 0, 'thumbnails repainted blue');
-    await page.click('#view-gallery [data-color="role"]');
-    assert.equal(await page.locator('#gallery polygon[fill="#0055bf"]').count(), 0);
+    assert.ok(await page.locator('#view-gallery .swatch').count() >= 40, 'every solid LEGO colour offered');
+    await page.click('#view-gallery [data-swatch="#1e5aa8"]');
+    assert.match(await page.locator('#view-gallery .swatch-name').innerText(), /Bright Blue \(23\)/);
+    assert.ok(await page.locator('#gallery polygon[fill="#1e5aa8"]').count() > 0, 'thumbnails repainted Bright Blue');
     await page.click('#view-gallery [data-color="white"]');
+    assert.equal(await page.locator('#gallery polygon[fill="#1e5aa8"]').count(), 0);
+    await page.reload();
+    await page.waitForSelector('.idea', { timeout: 30000 });
+    assert.equal(await page.getAttribute('#view-gallery [data-color="white"]', 'aria-pressed'), 'true', 'a chosen mode is remembered');
+    await page.click('#view-gallery [data-color="role"]');
   });
   await page.screenshot({ path: `${ROOT}.shots/2-gallery.png`, fullPage: true });
 
@@ -188,7 +194,9 @@ try {
     assert.match(stats, /Yard/);
     assert.match(await page.locator('#shopping').innerText(), /baseplate/);
     await page.click('#view-build [data-color="role"]');
-    assert.match(await page.locator('#legend').innerText(), /Leaves/);
+    assert.match(await page.locator('#legend').innerText(), /Leaves\s*Bright Green/);
+    assert.match(await page.locator('#color-parts').innerText(), /Bright Red \(21\)/, 'bricks by LEGO colour');
+    assert.match(await page.locator('#step-list').innerText(), /Brick Yellow|Bright Red|Medium Stone Grey/);
     await page.waitForTimeout(300);
     assert.ok(await distinctColors(page, '#view3d') > 20);
   });
@@ -235,6 +243,9 @@ try {
     assert.match(text, /31\.8 × 15\.8/);
     assert.match(text, /3001/);
     assert.ok(await page.locator('#reference .sources a').count() >= 5);
+    assert.ok(await page.locator('#reference .pal').count() >= 50, 'LEGO colour chart');
+    assert.match(text, /Medium Stone Grey/);
+    assert.match(text, /Light Bluish Gray/);
   });
 
   await check('phone layout: tabs pinned, no horizontal overflow', async () => {

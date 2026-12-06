@@ -13,7 +13,7 @@ const page = await browser.newPage();
 async function render(file, size, pad) {
   await page.setViewportSize({ width: size, height: size });
   const inner = Math.round(size * (1 - 2 * pad));
-  await page.setContent(`<html><body style="margin:0;background:#121418;display:grid;place-items:center;width:${size}px;height:${size}px">
+  await page.setContent(`<html><body style="margin:0;background:#b40000;display:grid;place-items:center;width:${size}px;height:${size}px">
     <div style="width:${inner}px;height:${inner}px">${svg.replace('<svg ', `<svg width="${inner}" height="${inner}" `)}</div></body></html>`);
   await page.screenshot({ path: `${ROOT}icons/${file}`, omitBackground: false });
   console.log(`icons/${file}`);

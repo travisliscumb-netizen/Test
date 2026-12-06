@@ -14,8 +14,9 @@ export {
   BoxGeometry, CylinderGeometry, PlaneGeometry, MeshStandardMaterial, ShadowMaterial,
   InstancedMesh, Mesh, Group, Matrix4, Quaternion, Vector3, BufferGeometry, Float32BufferAttribute,
   LineSegments, LineBasicMaterial, SRGBColorSpace, DynamicDrawUsage, PCFSoftShadowMap,
-  ACESFilmicToneMapping,
+  ACESFilmicToneMapping, PMREMGenerator,
 } from 'three';
+export { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 export { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 `;
 

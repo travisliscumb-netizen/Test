@@ -1,6 +1,8 @@
 // 3D model view. Bricks are drawn with instanced meshes (bodies, studs,
-// outlines), so a model of a few thousand bricks is one draw call each.
-// Rendering is on demand: nothing is drawn unless the camera or model changes.
+// outlines), one draw call each, in glossy ABS-like plastic lit by a soft
+// room environment. Transparent LEGO colours (windows, lamps, water) get their
+// own see-through meshes. Rendering is on demand: nothing is drawn unless the
+// camera or the model changes.
 //
 // World axes: grid x -> X, grid y -> Z, layer z -> Y (up). One stud = 1 unit.
 // The front of a build is its y = 0 side, so the camera starts at -Z.
@@ -10,10 +12,10 @@ import {
   BoxGeometry, CylinderGeometry, PlaneGeometry, MeshStandardMaterial, ShadowMaterial,
   InstancedMesh, Mesh, Group, Matrix4, Quaternion, Vector3, BufferGeometry, Float32BufferAttribute,
   LineSegments, LineBasicMaterial, SRGBColorSpace, DynamicDrawUsage, PCFSoftShadowMap,
-  ACESFilmicToneMapping, OrbitControls,
+  ACESFilmicToneMapping, PMREMGenerator, RoomEnvironment, OrbitControls,
 } from '../vendor/three.bundle.js';
 import { SYSTEM } from './bricks.js';
-import { colorFor, BASEPLATE_COLOR, WHITE } from './colors.js';
+import { colorFor, isTrans, BASEPLATE_COLOR, WHITE } from './colors.js';
 import { WHEEL } from './svg.js';
 
 const H = SYSTEM.brickHeight / SYSTEM.studPitch;          // 1.2
@@ -31,7 +33,11 @@ export function webglAvailable() {
   } catch { return false; }
 }
 
-const plastic = (color) => new MeshStandardMaterial({ color, roughness: 0.42, metalness: 0 });
+// ABS: smooth, slightly glossy, not metallic. Clear parts: polycarbonate-like.
+const plastic = (color) => new MeshStandardMaterial({ color, roughness: 0.38, metalness: 0, envMapIntensity: 0.35 });
+const clear = () => new MeshStandardMaterial({
+  color: '#ffffff', roughness: 0.08, metalness: 0, transparent: true, opacity: 0.5, depthWrite: false, envMapIntensity: 1,
+});
 
 export class BrickView {
   constructor(container, { background = '#eef1f5' } = {}) {
@@ -39,7 +45,7 @@ export class BrickView {
     this.renderer = new WebGLRenderer({ antialias: true, alpha: false });
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 1.0;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFSoftShadowMap;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -50,8 +56,13 @@ export class BrickView {
     this.scene = new Scene();
     this.background = new Color(background);
     this.scene.background = this.background;
-    this.scene.add(new HemisphereLight('#ffffff', '#8a8f99', 1.35));
-    this.sun = new DirectionalLight('#fff6e8', 2.4);
+    // Soft reflections from a neutral room, so studs and edges catch the light like real bricks.
+    const pmrem = new PMREMGenerator(this.renderer);
+    this.envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
+    this.scene.environment = this.envMap;
+    this.scene.add(new HemisphereLight('#ffffff', '#8a8f99', 0.6));
+    this.sun = new DirectionalLight('#fff4e0', 2.2);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0004;
@@ -73,24 +84,26 @@ export class BrickView {
     this.model = new Group();
     this.scene.add(this.model);
     this.bodyGeo = new BoxGeometry(1, 1, 1);
-    this.studGeo = new CylinderGeometry(STUD_R, STUD_R, STUD_H, 20);
-    this.wheelGeo = new CylinderGeometry(1, 1, 1, 28);
+    this.studGeo = new CylinderGeometry(STUD_R, STUD_R, STUD_H, 24);
+    this.wheelGeo = new CylinderGeometry(1, 1, 1, 32);
     this.bodyMat = plastic('#ffffff');
     this.studMat = plastic('#ffffff');
-    this.lineMat = new LineBasicMaterial({ color: '#000000', transparent: true, opacity: 0.22 });
+    this.glassMat = clear();
+    this.glassStudMat = clear();
+    this.lineMat = new LineBasicMaterial({ color: '#000000', transparent: true, opacity: 0.2 });
     this.plateMat = plastic(BASEPLATE_COLOR);
-    this.tyreMat = new MeshStandardMaterial({ color: '#1d1f23', roughness: 0.9, metalness: 0 });
-    this.hubMat = new MeshStandardMaterial({ color: '#c8cdd3', roughness: 0.35, metalness: 0.2 });
-    this.holderMat = plastic('#4a4f57');
+    this.tyreMat = new MeshStandardMaterial({ color: '#1b1d21', roughness: 0.85, metalness: 0 });
+    this.hubMat = new MeshStandardMaterial({ color: '#c8cdd3', roughness: 0.3, metalness: 0.3 });
+    this.holderMat = plastic('#646464'); // Dark Stone Grey
     this.parts = [];
-    this.plan = null; this.step = null; this.colorMode = 'white'; this.solid = WHITE;
+    this.plan = null; this.step = null; this.colorMode = 'role'; this.solid = WHITE;
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
     this.resize();
   }
 
-  setBackground(hex) { this.background.set(hex); this.render(); }
+  setBackground(hex) { this.background.set(hex); this.applyStep(); }
 
   resize() {
     const w = this.container.clientWidth, h = this.container.clientHeight;
@@ -108,7 +121,7 @@ export class BrickView {
       if (m.isLineSegments || (m.isMesh && !m.isInstancedMesh)) m.geometry.dispose();
     }
     this.parts = [];
-    this.bodies = this.studs = this.lines = null;
+    this.meshes = this.lines = null;
   }
 
   add(...meshes) { for (const m of meshes) { this.model.add(m); this.parts.push(m); } }
@@ -123,39 +136,52 @@ export class BrickView {
     const studCount = bricks.reduce((n, b) => n + b.dx * b.dy, 0);
     const lift = plan.wheels ? WHEEL.lift : 0;
 
-    this.bodies = new InstancedMesh(this.bodyGeo, this.bodyMat, Math.max(1, bricks.length));
-    this.studs = new InstancedMesh(this.studGeo, this.studMat, Math.max(1, studCount));
-    this.bodies.instanceMatrix.setUsage(DynamicDrawUsage);
-    this.bodies.castShadow = this.bodies.receiveShadow = true;
-    this.studs.castShadow = true;
+    // Opaque and clear meshes, each sized for every brick: which bricks go
+    // where depends on the colour mode, so it is decided in applyStep.
+    const mk = (geo, mat, n, cast) => {
+      const m = new InstancedMesh(geo, mat, Math.max(1, n));
+      m.instanceMatrix.setUsage(DynamicDrawUsage);
+      m.castShadow = cast; m.receiveShadow = !mat.transparent;
+      m.count = 0;
+      return m;
+    };
+    this.meshes = {
+      body: mk(this.bodyGeo, this.bodyMat, bricks.length, true),
+      stud: mk(this.studGeo, this.studMat, studCount, true),
+      glass: mk(this.bodyGeo, this.glassMat, bricks.length, false),
+      glassStud: mk(this.studGeo, this.glassStudMat, studCount, false),
+    };
+    this.meshes.glass.renderOrder = this.meshes.glassStud.renderOrder = 1;
 
+    // Per-brick matrices, computed once.
     const m = new Matrix4();
+    this.bodyMatrices = [];
+    this.studMatrices = [];
     const linePos = new Float32Array(bricks.length * 24 * 3);
     this.layerBrickEnd = []; // layer -> count of bricks with z <= layer
-    this.layerStudEnd = [];
-    let s = 0, lp = 0;
+    let lp = 0;
     bricks.forEach((b, i) => {
       const sx = b.dx - GAP, sz = b.dy - GAP;
       const cx = b.x + b.dx / 2, cz = b.y + b.dy / 2, y0 = b.z * H + lift;
-      m.makeScale(sx, H, sz).setPosition(cx, y0 + H / 2, cz);
-      this.bodies.setMatrixAt(i, m);
+      this.bodyMatrices.push(m.clone().makeScale(sx, H, sz).setPosition(cx, y0 + H / 2, cz));
+      const studs = [];
       for (let j = 0; j < b.dy; j++) for (let k = 0; k < b.dx; k++) {
-        m.makeTranslation(b.x + k + 0.5, y0 + H + STUD_H / 2, b.y + j + 0.5);
-        this.studs.setMatrixAt(s++, m);
+        studs.push(new Matrix4().makeTranslation(b.x + k + 0.5, y0 + H + STUD_H / 2, b.y + j + 0.5));
       }
+      this.studMatrices.push(studs);
       lp = pushBoxEdges(linePos, lp, cx - sx / 2, y0, cz - sz / 2, cx + sx / 2, y0 + H, cz + sz / 2);
       this.layerBrickEnd[b.z] = i + 1;
-      this.layerStudEnd[b.z] = s;
     });
     // Fill gaps for layers with no bricks so lookups never return undefined.
-    for (let z = 0, lastB = 0, lastS = 0; z < this.layerBrickEnd.length; z++) {
-      if (this.layerBrickEnd[z] === undefined) { this.layerBrickEnd[z] = lastB; this.layerStudEnd[z] = lastS; }
-      lastB = this.layerBrickEnd[z]; lastS = this.layerStudEnd[z];
+    for (let z = 0, last = 0; z < this.layerBrickEnd.length; z++) {
+      if (this.layerBrickEnd[z] === undefined) this.layerBrickEnd[z] = last;
+      last = this.layerBrickEnd[z];
     }
     const lineGeo = new BufferGeometry();
     lineGeo.setAttribute('position', new Float32BufferAttribute(linePos, 3));
     this.lines = new LineSegments(lineGeo, this.lineMat);
-    this.add(this.bodies, this.studs, this.lines);
+    const { body, stud, glass, glassStud } = this.meshes;
+    this.add(body, stud, this.lines, glass, glassStud);
     if (plan.baseplate) this.addBaseplate(plan.baseplate.size);
     if (plan.wheels) this.addWheels(plan.wheels.axles, lift);
 
@@ -226,25 +252,31 @@ export class BrickView {
   setStep(step) { this.step = step; this.applyStep(); }
 
   applyStep() {
-    if (!this.plan) return this.render();
+    if (!this.plan || !this.meshes) return this.render();
     const bricks = this.plan.bricks;
     const last = this.step === null ? this.layerBrickEnd.length - 1 : Math.min(this.step, this.layerBrickEnd.length - 1);
-    const nBricks = last >= 0 ? this.layerBrickEnd[last] : 0;
-    const nStuds = last >= 0 ? this.layerStudEnd[last] : 0;
+    const shown = last >= 0 ? this.layerBrickEnd[last] : 0;
+    const { body, stud, glass, glassStud } = this.meshes;
+    const n = { body: 0, stud: 0, glass: 0, glassStud: 0 };
     const c = new Color();
-    let s = 0;
-    for (let i = 0; i < nBricks; i++) {
+    for (let i = 0; i < shown; i++) {
       const b = bricks[i];
-      c.set(colorFor(b, this.colorMode, this.solid));
+      const hex = colorFor(b, this.colorMode, this.solid);
+      const clearPart = isTrans(hex);
+      c.set(hex);
       if (this.step !== null && b.z < this.step) c.lerp(this.background, 0.6);
-      this.bodies.setColorAt(i, c);
-      for (let k = 0; k < b.dx * b.dy; k++) this.studs.setColorAt(s++, c);
+      const [bm, sm] = clearPart ? [glass, glassStud] : [body, stud];
+      const [bk, sk] = clearPart ? ['glass', 'glassStud'] : ['body', 'stud'];
+      bm.setMatrixAt(n[bk], this.bodyMatrices[i]);
+      bm.setColorAt(n[bk]++, c);
+      for (const mx of this.studMatrices[i]) { sm.setMatrixAt(n[sk], mx); sm.setColorAt(n[sk]++, c); }
     }
-    this.bodies.count = nBricks;
-    this.studs.count = nStuds;
-    if (this.bodies.instanceColor) this.bodies.instanceColor.needsUpdate = true;
-    if (this.studs.instanceColor) this.studs.instanceColor.needsUpdate = true;
-    this.lines.geometry.setDrawRange(0, nBricks * 24);
+    for (const [k, mesh] of Object.entries(this.meshes)) {
+      mesh.count = n[k];
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+    this.lines.geometry.setDrawRange(0, shown * 24);
     this.render();
   }
 
@@ -254,6 +286,7 @@ export class BrickView {
     this.resizeObserver.disconnect();
     this.controls.dispose();
     this.disposeModel();
+    this.envMap.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }

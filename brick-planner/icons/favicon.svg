@@ -1,10 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#121418"/>
-  <rect x="8" y="26" width="48" height="26" rx="3" fill="#c91a09"/>
-  <rect x="8" y="46" width="48" height="6" rx="2" fill="#9a1407"/>
-  <g fill="#e0291a" stroke="#9a1407" stroke-width="1.5">
-    <rect x="12" y="18" width="12" height="9" rx="2"/>
-    <rect x="26" y="18" width="12" height="9" rx="2"/>
-    <rect x="40" y="18" width="12" height="9" rx="2"/>
+  <rect width="64" height="64" rx="14" fill="#b40000"/>
+  <g stroke="#7a5600" stroke-width="1.2" stroke-linejoin="round">
+    <polygon points="8,34 32,46 32,56 8,44" fill="#d9a300"/>
+    <polygon points="32,46 56,34 56,44 32,56" fill="#b88a00"/>
+    <polygon points="8,34 32,22 56,34 32,46" fill="#fac80a"/>
+  </g>
+  <g stroke="#7a5600" stroke-width="1">
+    <g fill="#d9a300"><path d="M16.5,31.5v-3h7v3a3.5,1.75 0 0 1 -7,0z"/><path d="M28.5,25.5v-3h7v3a3.5,1.75 0 0 1 -7,0z"/><path d="M28.5,37.5v-3h7v3a3.5,1.75 0 0 1 -7,0z"/><path d="M40.5,31.5v-3h7v3a3.5,1.75 0 0 1 -7,0z"/></g>
+    <g fill="#ffe066"><ellipse cx="20" cy="28.5" rx="3.5" ry="1.75"/><ellipse cx="32" cy="22.5" rx="3.5" ry="1.75"/><ellipse cx="32" cy="34.5" rx="3.5" ry="1.75"/><ellipse cx="44" cy="28.5" rx="3.5" ry="1.75"/></g>
   </g>
 </svg>

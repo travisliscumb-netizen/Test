@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#c8201a">
+<meta name="theme-color" content="#b40000">
 <meta name="description" content="Count your bricks and see what you can build: houses, castles, towers, cars, trucks, boats and more, with 3D models and layer-by-layer plans.">
 <title>Brick Planner</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -15,7 +15,7 @@
 <body>
 <header class="top">
   <div class="brand">
-    <svg class="logo" viewBox="0 0 44 34" aria-hidden="true"><g fill="#ffcf1f" stroke="#7d5a00" stroke-width="1.5"><rect x="5" y="2" width="9" height="6" rx="1.5"/><rect x="17.5" y="2" width="9" height="6" rx="1.5"/><rect x="30" y="2" width="9" height="6" rx="1.5"/><rect x="1" y="7" width="42" height="25" rx="3"/></g><path d="M3 26h38" stroke="#d9a800" stroke-width="3"/></svg>
+    <svg class="logo" viewBox="0 0 44 34" aria-hidden="true"><g fill="#fac80a" stroke="#7d5a00" stroke-width="1.5"><rect x="5" y="2" width="9" height="6" rx="1.5"/><rect x="17.5" y="2" width="9" height="6" rx="1.5"/><rect x="30" y="2" width="9" height="6" rx="1.5"/><rect x="1" y="7" width="42" height="25" rx="3"/></g><path d="M3 26h38" stroke="#d9a300" stroke-width="3"/></svg>
     <div>
       <h1>Brick Planner</h1>
       <p class="tag">Count your bricks. See what you can build.</p>
@@ -28,7 +28,7 @@
   <a href="#bricks" data-tab="bricks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="9" width="19" height="11" rx="2"/><path d="M6 9V6h4v3M14 9V6h4v3"/></svg><span>My bricks</span></a>
   <a href="#gallery" data-tab="gallery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg><span>Gallery</span></a>
   <a href="#build" data-tab="build"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5 21 7.5v9L12 21.5 3 16.5v-9z"/><path d="M3 7.5 12 12.5l9-5M12 12.5v9"/></svg><span>Build</span></a>
-  <a href="#reference" data-tab="reference"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="7" width="19" height="10" rx="1.5"/><path d="M6.5 7v4M10.5 7v3M14.5 7v4M18.5 7v3"/></svg><span>Dimensions</span></a>
+  <a href="#reference" data-tab="reference"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="7" width="19" height="10" rx="1.5"/><path d="M6.5 7v4M10.5 7v3M14.5 7v4M18.5 7v3"/></svg><span>Reference</span></a>
 </nav>
 
 <main>
@@ -118,13 +118,19 @@
         <div class="layer-wrap" id="layer-plan"></div>
         <ul class="step-list" id="step-list"></ul>
       </div>
+
+      <div class="panel">
+        <h3 id="color-parts-title">Bricks by colour</h3>
+        <p class="hint">How many of each size you need in each LEGO colour, for the colours shown above.</p>
+        <div class="table-scroll"><table class="parts color-parts" id="color-parts"></table></div>
+      </div>
     </div>
   </section>
 
   <section id="view-reference" class="view" aria-labelledby="h-ref" hidden>
     <div class="view-head">
-      <h2 id="h-ref">Brick dimensions</h2>
-      <p class="hint">How the system is sized, and the measurements of every brick in this app.</p>
+      <h2 id="h-ref">Bricks and colours</h2>
+      <p class="hint">How the system is sized, the measurements of every brick, and the LEGO colour palette.</p>
     </div>
     <div id="reference"></div>
   </section>

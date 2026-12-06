@@ -5,6 +5,8 @@
 // (stud pitch 7.985 mm, brick height 9.582 mm) are within a few hundredths of
 // a millimetre and are listed in REFERENCE for completeness.
 
+import { COLOR_BY_ID } from './palette.js';
+
 export const SYSTEM = Object.freeze({
   studPitch: 8.0,        // centre-to-centre distance between studs
   clearance: 0.1,        // removed from each outer face, so parts sit 0.2 mm apart
@@ -61,13 +63,13 @@ export const WHEEL_SET = Object.freeze({ id: 'wheels', part: '4600', name: 'Whee
 export const BRICK_IDS = Object.freeze(BRICKS.map((b) => b.id));
 export const PART_IDS = Object.freeze([...BRICK_IDS, ...BASEPLATES.map((b) => b.id), WHEEL_SET.id]);
 
-// One colour per brick type, so a step in the instructions can say
-// "the orange ones are 2 × 4". Chosen to stay distinct from each other.
-export const TYPE_COLORS = Object.freeze({
-  '1x1': '#f2cd37', '1x2': '#fe8a18', '1x3': '#a5ca18', '1x4': '#4b9f4a',
-  '1x6': '#36aebf', '1x8': '#1e5aa8', '2x2': '#c91a09', '2x3': '#923978',
-  '2x4': '#e4ad89', '2x6': '#8a928d', '2x8': '#583927',
+// One LEGO colour per brick size, so a step in the instructions can say
+// "the yellow ones are 1 × 1". LEGO colour numbers, chosen to stay distinct.
+export const TYPE_LEGO = Object.freeze({
+  '1x1': 24, '1x2': 106, '1x3': 119, '1x4': 37, '1x6': 322, '1x8': 23,
+  '2x2': 21, '2x3': 221, '2x4': 5, '2x6': 194, '2x8': 192,
 });
+export const TYPE_COLORS = Object.freeze(Object.fromEntries(Object.entries(TYPE_LEGO).map(([t, id]) => [t, COLOR_BY_ID[id].hex])));
 
 /** Size along one grid axis, for `n` studs: n × pitch minus the clearance on both ends. */
 export function spanMM(n) {

@@ -1,65 +1,101 @@
-// How bricks are coloured on screen. The default is plain white, so the plan
-// shows shape only and you pick your own colours. You can also preview the
-// whole model in one colour, colour it by part of the build (walls, roof,
-// leaves...), or by brick size, which helps when following a layer plan.
+// How bricks are coloured on screen, all in real LEGO colours (src/palette.js).
+//
+// Modes: Multicolour (each part of a build in the LEGO colour it would
+// usually be: tan walls, a red roof, clear windows...), White (shape only,
+// for building in your own colours), One colour (any solid LEGO colour), and
+// By brick size (one colour per brick size, to follow the layer plans).
 
+import { COLOR_BY_ID, SOLID_COLORS, colorByHex } from './palette.js';
 import { TYPE_COLORS } from './bricks.js';
 
-export const WHITE = '#f2f3f4';
-export const BASEPLATE_COLOR = '#3e8e41';
+const hexOf = (id) => {
+  const c = COLOR_BY_ID[id];
+  if (!c) throw new Error(`LEGO colour ${id} is not in the palette`);
+  return c.hex;
+};
+
+export const WHITE = hexOf(1);
+// Green baseplates are LEGO "Dark Green" (BrickLink "Green").
+export const BASEPLATE_ID = 28;
+export const BASEPLATE_COLOR = hexOf(BASEPLATE_ID);
+export const DEFAULT_SOLID = hexOf(21); // Bright Red
 
 export const COLOR_MODE_LABELS = Object.freeze({
+  role: 'Multicolour',
   white: 'White',
   solid: 'One colour',
-  role: 'Multicolour',
   type: 'By brick size',
 });
 
-// Classic brick colours offered for the one-colour preview.
-export const SWATCHES = Object.freeze([
-  ['#f2f3f4', 'White'], ['#c91a09', 'Red'], ['#0055bf', 'Blue'], ['#f2cd37', 'Yellow'],
-  ['#237841', 'Green'], ['#05131d', 'Black'], ['#a0a5a9', 'Light grey'], ['#6c6e68', 'Dark grey'],
-  ['#e4cd9e', 'Tan'], ['#582a12', 'Brown'], ['#fe8a18', 'Orange'], ['#c870a0', 'Pink'],
-]);
+/** One-colour choices: every solid colour in the current LEGO palette, as [hex, label]. */
+export const SWATCHES = Object.freeze(SOLID_COLORS.map((c) => [c.hex, `${c.name} (${c.id})`]));
 
-// Default colours for the multicolour view, close to real brick colours.
-export const ROLE_COLORS = Object.freeze({
-  // buildings
-  wall: '#e8dfc8', brick: '#b4482f', stone: '#a7adb3', barn: '#a5251c', log: '#8a5a33', log2: '#6f4526',
-  timber: '#4a3222', trim: '#f4f4f1', roof: '#a83d2b', chimney: '#7d3c2c', floor: '#6c7178', slab: '#5b6168',
-  glass: '#9fd3ef',
+// The LEGO colour (by LEGO colour number) of each part of a build.
+export const ROLE_LEGO = Object.freeze({
+  // houses and buildings
+  wall: 5, brick: 38, stone: 194, barn: 154, log: 192, log2: 308, timber: 308, trim: 1,
+  roof: 21, chimney: 154, floor: 194, slab: 199, glass: 40,
   // castles
-  tower: '#8d949b', crenel: '#6f767d',
+  tower: 199, crenel: 194,
   // vehicles
-  chassis: '#3a3f45', body: '#d22b1f', body2: '#1f5fb4', body3: '#f2c21b', body4: '#2e8b3d',
-  boiler: '#22303d', metal: '#a9b0b7', seat: '#2b2b2b', light: '#ffd84a', stripe: '#c91a09',
-  crate: '#a8773f', hull: '#6b4226', deck: '#b98b56', sail: '#f7f5ee',
+  chassis: 26, body: 21, body2: 23, body3: 24, body4: 28, boiler: 140, metal: 194, seat: 199,
+  light: 44, stripe: 21, crate: 312, hull: 192, deck: 138, sail: 1,
   // nature
-  trunk: '#6b4423', leaves: '#2f8a3e', path: '#9b9a96', water: '#3c8dd6', flower: '#e8569a', flower2: '#f7c531',
+  trunk: 192, leaves: 37, path: 5, water: 42, flower: 221, flower2: 24,
   // fun
-  sand: '#d9b86c', snow: '#fbfcfd', hat: '#1d1d1f', carrot: '#f07f1c', star: '#ffcf2e', letter: '#1b2a4a', sign: '#f2cd37', clock: '#f7f2df',
-  'm-red': '#c91a09', 'm-orange': '#fe8a18', 'm-yellow': '#f5cd2f', 'm-green': '#4b9f4a', 'm-blue': '#1e5aa8',
-  'm-purple': '#81007b', 'm-pink': '#e4879f', 'm-black': '#1b1b1b',
+  sand: 5, snow: 1, hat: 26, carrot: 106, star: 24, letter: 26, sign: 24, clock: 1,
+  'm-red': 21, 'm-orange': 106, 'm-yellow': 24, 'm-green': 37, 'm-blue': 23,
+  'm-purple': 268, 'm-pink': 222, 'm-black': 26,
 });
 
+export const ROLE_COLORS = Object.freeze(Object.fromEntries(Object.entries(ROLE_LEGO).map(([r, id]) => [r, hexOf(id)])));
+
+/** What each part of a build is, for the legend. */
 export const ROLE_LABELS = Object.freeze({
-  wall: 'Walls', brick: 'Red-brick walls', stone: 'Stone', barn: 'Barn walls', log: 'Logs', log2: 'Logs (dark)',
-  timber: 'Timber beams', trim: 'Trim', roof: 'Roof', chimney: 'Chimney', floor: 'Floor', slab: 'Floor slabs',
-  glass: 'Clear bricks (windows)',
-  tower: 'Towers', crenel: 'Battlements & railings',
-  chassis: 'Chassis', body: 'Paint', body2: 'Second paint', body3: 'Yellow paint', body4: 'Green paint',
-  boiler: 'Boiler', metal: 'Metal', seat: 'Seats', light: 'Lights', stripe: 'Red stripes & lights',
+  wall: 'Walls', brick: 'Brick walls', stone: 'Stone', barn: 'Barn walls', log: 'Logs', log2: 'Dark logs',
+  timber: 'Timber beams', trim: 'Trim, sills and lintels', roof: 'Roof', chimney: 'Chimney', floor: 'Floor', slab: 'Floor slabs',
+  glass: 'Windows', tower: 'Towers', crenel: 'Battlements and railings',
+  chassis: 'Chassis', body: 'Bodywork', body2: 'Blue bodywork', body3: 'Yellow bodywork', body4: 'Green bodywork',
+  boiler: 'Boiler', metal: 'Metal parts', seat: 'Seats', light: 'Lights', stripe: 'Red stripes',
   crate: 'Crates', hull: 'Hull', deck: 'Deck', sail: 'Sail',
-  trunk: 'Tree trunks', leaves: 'Leaves', path: 'Path', water: 'Water', flower: 'Pink flowers', flower2: 'Yellow flowers',
-  sand: 'Sandstone', snow: 'Snow', hat: 'Black', carrot: 'Carrot', star: 'Star', letter: 'Letters', sign: 'Sign', clock: 'Clock face',
+  trunk: 'Trunks', leaves: 'Leaves', path: 'Path', water: 'Water', flower: 'Pink flowers', flower2: 'Yellow flowers',
+  sand: 'Sandstone', snow: 'Snow', hat: 'Hat, eyes and buttons', carrot: 'Carrot nose', star: 'Star', letter: 'Letters',
+  sign: 'Sign board', clock: 'Clock faces',
   'm-red': 'Red', 'm-orange': 'Orange', 'm-yellow': 'Yellow', 'm-green': 'Green', 'm-blue': 'Blue',
   'm-purple': 'Purple', 'm-pink': 'Pink', 'm-black': 'Black',
 });
 
-/** mode: 'white' | 'solid' | 'role' | 'type'; solid is the hex used in 'solid' mode. */
-export function colorFor(brick, mode, solid = WHITE) {
+/** The colour mode's hex for a brick. mode: 'role' | 'white' | 'solid' | 'type'. */
+export function colorFor(brick, mode, solid = DEFAULT_SOLID) {
   if (mode === 'role') return ROLE_COLORS[brick.role] || WHITE;
   if (mode === 'type') return TYPE_COLORS[brick.type] || WHITE;
   if (mode === 'solid') return solid;
   return WHITE;
+}
+
+/** The LEGO palette entry for a shown colour, if it is one. */
+export const legoColor = (hex) => colorByHex(hex);
+
+/** True for transparent LEGO colours (drawn see-through). */
+export const isTrans = (hex) => !!(colorByHex(hex) || {}).trans;
+
+/** "Bright Red (21)", with the common name when it differs: "Brick Yellow (5) · Tan". */
+export function colorLabel(hex) {
+  const c = colorByHex(hex);
+  if (!c) return hex;
+  return c.common && c.common !== c.name ? `${c.name} (${c.id}) · ${c.common}` : `${c.name} (${c.id})`;
+}
+
+/** The closest solid palette colour to any hex: used to carry an old saved colour into the palette. */
+export function nearestSolid(hex) {
+  const rgb = (h) => { const n = parseInt(String(h).slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return DEFAULT_SOLID;
+  const [r, g, b] = rgb(hex);
+  let best = SOLID_COLORS[0], bestD = Infinity;
+  for (const c of SOLID_COLORS) {
+    const [R, G, B] = rgb(c.hex);
+    const d = (r - R) ** 2 + (g - G) ** 2 + (b - B) ** 2;
+    if (d < bestD) { bestD = d; best = c; }
+  }
+  return best.hex;
 }
