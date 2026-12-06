@@ -35,11 +35,15 @@ export const BRICKS = Object.freeze([
   { id: '1x4', w: 1, l: 4, part: '3010', name: 'Brick 1 × 4' },
   { id: '1x6', w: 1, l: 6, part: '3009', name: 'Brick 1 × 6' },
   { id: '1x8', w: 1, l: 8, part: '3008', name: 'Brick 1 × 8' },
+  { id: '1x10', w: 1, l: 10, part: '6111', name: 'Brick 1 × 10' },
+  { id: '1x12', w: 1, l: 12, part: '6112', name: 'Brick 1 × 12' },
+  { id: '1x16', w: 1, l: 16, part: '2465', name: 'Brick 1 × 16' },
   { id: '2x2', w: 2, l: 2, part: '3003', name: 'Brick 2 × 2' },
   { id: '2x3', w: 2, l: 3, part: '3002', name: 'Brick 2 × 3' },
   { id: '2x4', w: 2, l: 4, part: '3001', name: 'Brick 2 × 4' },
   { id: '2x6', w: 2, l: 6, part: '2456', name: 'Brick 2 × 6' },
   { id: '2x8', w: 2, l: 8, part: '3007', name: 'Brick 2 × 8' },
+  { id: '2x10', w: 2, l: 10, part: '3006', name: 'Brick 2 × 10' },
 ].map((b) => Object.freeze({ ...b, studs: b.w * b.l })));
 
 export const BRICK_BY_ID = Object.freeze(Object.fromEntries(BRICKS.map((b) => [b.id, b])));
@@ -66,8 +70,8 @@ export const PART_IDS = Object.freeze([...BRICK_IDS, ...BASEPLATES.map((b) => b.
 // One LEGO colour per brick size, so a step in the instructions can say
 // "the yellow ones are 1 × 1". LEGO colour numbers, chosen to stay distinct.
 export const TYPE_LEGO = Object.freeze({
-  '1x1': 24, '1x2': 106, '1x3': 119, '1x4': 37, '1x6': 322, '1x8': 23,
-  '2x2': 21, '2x3': 221, '2x4': 5, '2x6': 194, '2x8': 192,
+  '1x1': 24, '1x2': 106, '1x3': 119, '1x4': 37, '1x6': 322, '1x8': 23, '1x10': 268, '1x12': 107, '1x16': 154,
+  '2x2': 21, '2x3': 221, '2x4': 5, '2x6': 194, '2x8': 192, '2x10': 141,
 });
 export const TYPE_COLORS = Object.freeze(Object.fromEntries(Object.entries(TYPE_LEGO).map(([t, id]) => [t, COLOR_BY_ID[id].hex])));
 

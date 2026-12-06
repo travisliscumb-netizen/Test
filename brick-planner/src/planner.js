@@ -5,9 +5,27 @@
 import { BRICKS, BRICK_BY_ID, BASEPLATE_BY_SIZE, WHEEL_SET, areaFromStuds, interiorArea, stackHeightMM } from './bricks.js';
 import { BUILDS, BUILD_BY_ID, sanitizeParams, defaultParams, houseLot } from './shapes.js';
 import { tile, validate, components } from './tiler.js';
+import { assignColors, stockTotals, cleanStock } from './stock.js';
 
 const count = (inv, id) => Math.max(0, Math.floor(Number(inv[id]) || 0));
 const UNLIMITED = Object.fromEntries(BRICKS.map((b) => [b.id, Infinity]));
+
+/**
+ * The pile a plan works from: brick counts by size (for the tiler) and the
+ * same bricks by colour (for colour matching). With a colour stock, the size
+ * counts come from it, so the two always agree; without one, every brick's
+ * colour is "not set". Baseplates and wheel sets come from `inventory`.
+ */
+function pileOf(inventory, stock) {
+  const inv = inventory || {};
+  if (!stock) {
+    // Size counts only (presets, tests): kept exactly, Infinity included.
+    const s = Object.fromEntries(BRICKS.map((b) => [b.id, count(inv, b.id) ? { any: count(inv, b.id) } : {}]));
+    return { inv, stock: s };
+  }
+  const s = cleanStock(stock);
+  return { inv: { ...inv, ...stockTotals(s) }, stock: s };
+}
 
 export function inventoryStuds(inv) {
   let n = 0;
@@ -51,8 +69,9 @@ function wheelInfo(shape, inventory) {
 // plate joins everything.
 const tileOpts = (shape, extra) => ({ ...extra, connected: !shape.baseplate });
 
-function summarize(build, params, shape, result, inventory) {
+function summarize(build, params, shape, result, inventory, stock) {
   const m = build.metrics(params);
+  const colored = assignColors(result.bricks, stock);
   const bounds = shape.bounds();
   const plate = baseplateInfo(shape, inventory);
   const footprintStuds = plate ? [plate.size, plate.size] : [bounds.w, bounds.d];
@@ -78,7 +97,8 @@ function summarize(build, params, shape, result, inventory) {
     layers: shape.height,
     heightMM: stackHeightMM(shape.height, true),
     baseplate: plate,
-    bricks: result.bricks,
+    bricks: colored.bricks,
+    colors: colored.report,
     used: result.used,
     bought: result.bought,
     usedCount,
@@ -91,9 +111,10 @@ function summarize(build, params, shape, result, inventory) {
  * shopping list (`bought`, plus the baseplate if you don't own it).
  * `buildable` is true when nothing must be bought.
  */
-export function planBuild(buildId, rawParams, inventory) {
+export function planBuild(buildId, rawParams, inventoryIn, stockIn) {
   const build = BUILD_BY_ID[buildId];
   if (!build) throw new Error(`Unknown build: ${buildId}`);
+  const { inv: inventory, stock } = pileOf(inventoryIn, stockIn);
   const params = resolveParams(build, sanitizeParams(build, rawParams), inventory);
   const shape = build.build(params);
   // Your bricks alone first: buy mode is free to reach for a brick you lack
@@ -115,21 +136,21 @@ export function planBuild(buildId, rawParams, inventory) {
   if (!result.ok) return { ok: false, buildId, params, reason: `No arrangement found at layer ${result.layer + 1}.` };
   const errors = validate(shape, result, inventory, { buy: true });
   if (errors.length) return { ok: false, buildId, params, reason: `Internal check failed: ${errors[0]}` };
-  const plan = summarize(build, params, shape, result, inventory);
+  const plan = summarize(build, params, shape, result, inventory, stock);
   const plateOk = !plan.baseplate || plan.baseplate.owned;
   const wheelsOk = !plan.wheels || plan.wheels.short === 0;
   return { ok: true, buildable: plan.boughtCount === 0 && plateOk && wheelsOk, ...plan };
 }
 
 /** Strict tiling: only your bricks and plates. Returns the plan or null. */
-function tryStrict(build, params, inventory) {
+function tryStrict(build, params, inventory, stock) {
   const shape = build.build(params);
   if (shape.baseplate && count(inventory, BASEPLATE_BY_SIZE[shape.baseplate].id) === 0) return null;
   if (shape.wheels.length > count(inventory, WHEEL_SET.id)) return null;
   const result = tile(shape, inventory, tileOpts(shape, { buy: false }));
   if (!result.ok) return null;
   if (validate(shape, result, inventory).length) return null;
-  return summarize(build, params, shape, result, inventory);
+  return summarize(build, params, shape, result, inventory, stock);
 }
 
 /**
@@ -137,8 +158,9 @@ function tryStrict(build, params, inventory) {
  * without buying anything. Walks down from the largest size whose cell count
  * fits in your total studs; stops after `maxAttempts` real tiling attempts.
  */
-export function fitLargest(buildId, rawParams, inventory, { maxAttempts = 14 } = {}) {
+export function fitLargest(buildId, rawParams, inventoryIn, { maxAttempts = 14, stock: stockIn } = {}) {
   const build = BUILD_BY_ID[buildId];
+  const { inv: inventory, stock } = pileOf(inventoryIn, stockIn);
   const params = sanitizeParams(build, rawParams);
   const budget = inventoryStuds(inventory);
   if (budget === 0) return null;
@@ -148,7 +170,7 @@ export function fitLargest(buildId, rawParams, inventory, { maxAttempts = 14 } =
   let attempts = 0;
   for (let i = sized.length - 1; i >= 0 && attempts < maxAttempts; i--) {
     attempts++;
-    const plan = tryStrict(build, sized[i].p, inventory);
+    const plan = tryStrict(build, sized[i].p, inventory, stock);
     if (plan) return { ok: true, buildable: true, ...plan };
   }
   return null;
@@ -266,14 +288,15 @@ export const GALLERY = Object.freeze([
  * plus, when the full size is out of reach, the biggest version your pile can
  * make right now (or null if none).
  */
-export function buildGallery(inventory, { onProgress } = {}) {
+export function buildGallery(inventoryIn, { onProgress, stock: stockIn } = {}) {
+  const { inv: inventory, stock } = pileOf(inventoryIn, stockIn);
   const total = inventoryCount(inventory);
   const out = [];
   GALLERY.forEach((item, i) => {
     const build = BUILD_BY_ID[item.buildId];
-    const full = planBuild(item.buildId, item.params, inventory);
+    const full = planBuild(item.buildId, item.params, inventory, stock);
     let fit = null;
-    if (full.ok && !full.buildable && total > 0) fit = fitLargest(item.buildId, item.params, inventory, { maxAttempts: 6 });
+    if (full.ok && !full.buildable && total > 0) fit = fitLargest(item.buildId, item.params, inventory, { maxAttempts: 6, stock });
     out.push({ key: item.key, label: item.label, group: build.group, name: build.name, full, fit });
     if (onProgress) onProgress(i + 1, GALLERY.length);
   });
@@ -281,9 +304,9 @@ export function buildGallery(inventory, { onProgress } = {}) {
 }
 
 /** Ranked ideas: designs you can build right now, biggest share of your pile first. */
-export function buildIdeas(inventory, opts) {
-  const total = inventoryCount(inventory);
-  return buildGallery(inventory, opts)
+export function buildIdeas(inventoryIn, opts = {}) {
+  const total = inventoryCount(pileOf(inventoryIn, opts.stock).inv);
+  return buildGallery(inventoryIn, opts)
     .map((g) => {
       const plan = g.full.ok && g.full.buildable ? g.full : g.fit;
       return plan ? { ...plan, label: g.label, name: g.name, share: total ? plan.usedCount / total : 0 } : null;

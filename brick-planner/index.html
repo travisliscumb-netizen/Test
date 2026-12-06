@@ -35,7 +35,17 @@
   <section id="view-bricks" class="view" aria-labelledby="h-bricks">
     <div class="view-head">
       <h2 id="h-bricks">My bricks</h2>
-      <p class="hint">Enter how many of each brick you have. Everything is saved on this device.</p>
+      <p class="hint">Enter how many of each brick you have, by size and colour. Open <b>Colours</b> on a size to count each colour; use a mixed pile (Grey, Blue…) for shades you haven't sorted, or <b>Colour not set</b> for a quick count. Everything is saved on this device.</p>
+    </div>
+    <div class="panel collection">
+      <h3>Your collection</h3>
+      <div class="cta-row">
+        <button type="button" class="btn blue" id="btn-my-collection">Load my collection (6 Dec 2026)</button>
+        <label class="btn ghost file-btn">Import file…<input type="file" id="import-file" accept=".json,application/json"></label>
+        <button type="button" class="btn ghost" id="btn-export">Export file</button>
+      </div>
+      <p class="note">Inventory files are JSON in the <code>brick-vault-inventory-v1</code> format, like <code>/LEGO Inventory/brick-vault-inventory.json</code> in your Dropbox. My collection is that file with the 2 × 4 bricks from the photo count, in exact colours.</p>
+      <div id="import-status" class="status" aria-live="polite"></div>
     </div>
     <div class="presets" role="group" aria-label="Quick fill">
       <button type="button" class="btn ghost" data-preset="clear">Clear all</button>
@@ -45,6 +55,10 @@
       <button type="button" class="btn ghost" data-preset="huge">Huge collection</button>
     </div>
     <ul class="inventory" id="inventory"></ul>
+    <details class="panel color-overview">
+      <summary><h3>All your bricks by colour</h3></summary>
+      <div class="table-scroll"><table class="parts color-parts" id="color-table"></table></div>
+    </details>
     <h3 class="sub">Wheel sets</h3>
     <p class="hint">One wheel set is an axle with a wheel on each end (like part 4600 with two wheels). Cars need two, longer trucks and buses need three.</p>
     <ul class="inventory" id="wheels"></ul>
@@ -95,6 +109,11 @@
           <h3>Shopping list</h3>
           <div id="shopping"></div>
         </div>
+      </div>
+      <div class="panel" id="color-check-panel">
+        <h3>Colours</h3>
+        <p class="hint">Sizes are planned first, then each brick gets a colour from your bricks: the colour the design asks for if you have it, else the closest colour you do have. Multicolour shows the result.</p>
+        <div id="color-check"></div>
       </div>
 
       <div class="panel viewer">

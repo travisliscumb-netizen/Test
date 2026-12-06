@@ -8,10 +8,17 @@ brick counts are stored in this browser only.
 
 ## What it does
 
-- **My bricks**: count 11 common full-height bricks (1×1, 1×2, 1×3, 1×4,
-  1×6, 1×8, 2×2, 2×3, 2×4, 2×6, 2×8), your wheel sets (an axle with a
-  wheel on each end) and your baseplates (16×16, 32×32, 48×48). Each row
-  shows the part number and the real size. Quick-fill piles help you try it.
+- **My bricks**: count 15 full-height bricks (1×1, 1×2, 1×3, 1×4, 1×6,
+  1×8, 1×10, 1×12, 1×16, 2×2, 2×3, 2×4, 2×6, 2×8, 2×10) by size and
+  colour, plus your wheel sets (an axle with a wheel on each end) and your
+  baseplates (16×16, 32×32, 48×48). Each size row shows the part number,
+  the real size and its colours. A colour is an exact LEGO colour, a
+  *mixed pile* of one family (Grey, Blue, Red, Green, Yellow, Orange,
+  Brown, Tan, Purple, Pink) whose shades you haven't sorted, or *colour not
+  set* for a quick count. A table shows every brick by colour and size.
+  Inventory files (`brick-vault-inventory-v1` JSON) can be imported and
+  exported; *Load my collection* loads the collection counted on
+  6 December 2026 (`src/collection.js`). Quick-fill piles help you try it.
 - **Gallery**: 79 designs in six groups, each with a picture, checked
   against your pile: "Ready to build", or exactly what it still needs
   (bricks, a baseplate, wheel sets). When the full size is out of reach,
@@ -89,6 +96,28 @@ Plans use only your bricks when that is possible, and fall back to buying
 only when it isn't. Every plan is checked by an independent validator
 (`validate()`) before it is shown.
 
+### Colours
+
+Sizes are planned from your size totals (all colours together). Then every
+brick gets a colour from your bricks (`assignColors()` in `src/stock.js`),
+in this order, each step for every brick before the next:
+
+1. **Exact**: the LEGO colour the part of the design asks for.
+2. **Mixed pile**: a pile of that colour's family (a red roof from "Red,
+   mixed shades").
+3. **Colour not set**: bricks whose colour you didn't record.
+4. **Stand-in**: the closest colour you still have of that size, by
+   distance in CIE L\*a\*b\*; see-through and solid count as further
+   apart, so windows prefer glass. Closest pairs are matched first.
+5. **Buy**: none of that size left. These are exactly the size shortage,
+   and the shopping list gives each one in the colour the design asks for.
+
+Multicolour shows the matched colours, so the 3D view and layer plans show
+the bricks you will actually use. The Colours panel lists every stand-in,
+and *Bricks by colour* becomes a pick list by pile.
+
+Size-only saves from older versions load with every brick as colour not set.
+
 Build generators live in `src/builds/` (one module per group) on top of the
 shared voxel primitives in `src/geometry.js` (rings, discs, cones, roofs,
 battlements).
@@ -130,7 +159,8 @@ on. Every plan then gets a debug panel under the 3D view:
 
 ```bash
 node tests/run.mjs            # logic: dimensions, tiler, every build option, planner, wheels, svg, storage,
-                              # plan analysis, offline shell, colour contrast
+                              # colour stock and matching, inventory files, plan analysis, offline shell,
+                              # colour contrast
 node tests/smoke.mjs          # headless Chromium end-to-end, debug panel, accessibility; screenshots in .shots/
 ```
 
@@ -176,6 +206,9 @@ npm install && node tools/vendor.mjs
 | `src/colors.js` | Colour modes; the LEGO colour of every part of every build |
 | `src/tiler.js` | Exact-cover layer tiler and validator |
 | `src/planner.js` | Plan with a shopping list, biggest-that-fits, ranked ideas |
+| `src/stock.js` | Bricks by size and colour: colour keys, mixed piles, colour matching |
+| `src/importer.js` | Read and write inventory files (`brick-vault-inventory-v1`) |
+| `src/collection.js` | The collection counted on 6 December 2026 |
 | `src/worker.js` | Runs planning off the main thread |
 | `src/view3d.js` | Instanced three.js renderer with shadows and wheels, on-demand rendering, debug passes and picking |
 | `src/analysis.js` | Structural checks on a plan: support, overlaps, joints, pieces |

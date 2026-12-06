@@ -65,9 +65,13 @@ export const ROLE_LABELS = Object.freeze({
   'm-purple': 'Purple', 'm-pink': 'Pink', 'm-black': 'Black',
 });
 
-/** The colour mode's hex for a brick. mode: 'role' | 'white' | 'solid' | 'type'. */
+/**
+ * The colour mode's hex for a brick. mode: 'role' | 'white' | 'solid' | 'type'.
+ * Multicolour shows the colour the plan picked from your bricks (`brick.color`,
+ * see stock.js), else the part's usual colour.
+ */
 export function colorFor(brick, mode, solid = DEFAULT_SOLID) {
-  if (mode === 'role') return ROLE_COLORS[brick.role] || WHITE;
+  if (mode === 'role') return brick.color || ROLE_COLORS[brick.role] || WHITE;
   if (mode === 'type') return TYPE_COLORS[brick.type] || WHITE;
   if (mode === 'solid') return solid;
   return WHITE;

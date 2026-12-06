@@ -2,7 +2,7 @@
 // Network-first for the app shell so a deploy is picked up on the next load;
 // the cache is the offline fallback. The app makes no network calls of its own.
 
-const VERSION = 'brick-planner-v6';
+const VERSION = 'brick-planner-v7';
 const SHELL = [
   './',
   './index.html',
@@ -11,9 +11,11 @@ const SHELL = [
   './src/app.js',
   './src/analysis.js',
   './src/bricks.js',
+  './src/collection.js',
   './src/colors.js',
   './src/debug.js',
   './src/geometry.js',
+  './src/importer.js',
   './src/palette.js',
   './src/builds/houses.js',
   './src/builds/castles.js',
@@ -23,6 +25,7 @@ const SHELL = [
   './src/builds/fun.js',
   './src/planner.js',
   './src/shapes.js',
+  './src/stock.js',
   './src/store.js',
   './src/svg.js',
   './src/tiler.js',

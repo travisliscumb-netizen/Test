@@ -6,8 +6,9 @@ import { SIGN_MAX } from './builds/fun.js';
 import { inventoryCount, inventoryStuds, planBuild, fitLargest, buildGallery, GROUPS } from './planner.js';
 import { brickIcon, layerPlan, isoThumb } from './svg.js';
 import { ROLE_COLORS, ROLE_LABELS, SWATCHES, COLOR_MODE_LABELS, BASEPLATE_COLOR, colorFor, colorLabel, legoColor, isTrans } from './colors.js';
-import { SOLID_COLORS, TRANS_COLORS } from './palette.js';
-import { load, save, emptyInventory, cleanInventory, COLOR_MODES } from './store.js';
+import { SOLID_COLORS, TRANS_COLORS, COLOR_BY_ID } from './palette.js';
+import { load, save, emptyInventory, cleanInventory, withTotals, COLOR_MODES } from './store.js';
+import { ANY, COLOR_CHOICES, MIXED_GROUPS, colorInfo, colorTotals, sizeTotal, stockFromSizes } from './stock.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -56,9 +57,9 @@ function runInline(job) {
   setTimeout(() => {
     try {
       const a = job.args;
-      const result = job.kind === 'plan' ? planBuild(a.buildId, a.params, a.inventory)
-        : job.kind === 'fit' ? fitLargest(a.buildId, a.params, a.inventory)
-          : buildGallery(a.inventory, { onProgress: job.onProgress });
+      const result = job.kind === 'plan' ? planBuild(a.buildId, a.params, a.inventory, a.stock)
+        : job.kind === 'fit' ? fitLargest(a.buildId, a.params, a.inventory, { stock: a.stock })
+          : buildGallery(a.inventory, { onProgress: job.onProgress, stock: a.stock });
       job.resolve(latest[job.kind] === job.id ? { result } : { stale: true });
     } catch (err) { job.reject(err); }
   }, 0);
@@ -199,12 +200,78 @@ function wheelIcon(px = 52) {
 
 const hasAnything = () => Object.values(state.inventory).some((n) => n > 0);
 
+// Sizes whose colour list is open; colours added to a size but still at 0.
+const openSizes = new Set();
+const addedKeys = {};
+
+/** A size's colour keys in display order: colour not set first, then most bricks first. */
+function sizeKeys(id) {
+  const row = state.stock[id] || {};
+  const keys = new Set([ANY, ...Object.keys(row).filter((k) => row[k] > 0), ...(addedKeys[id] || [])]);
+  return [...keys].sort((a, b) => (a === ANY ? -1 : b === ANY ? 1 : (row[b] || 0) - (row[a] || 0) || COLOR_CHOICES.indexOf(a) - COLOR_CHOICES.indexOf(b)));
+}
+
+const keyChip = (k) => { const c = colorInfo(k); return c.hex ? chip(c.hex) : '<i class="chip-c unset"></i>'; };
+
+/** Up to eight colour chips with counts, for the closed size row. */
+function sizeSummary(id) {
+  const row = state.stock[id] || {};
+  const keys = Object.keys(row).filter((k) => row[k] > 0).sort((a, b) => row[b] - row[a]);
+  if (!keys.length) return '<span class="note">None yet</span>';
+  const shown = keys.slice(0, 8).map((k) => `<span class="mini" title="${esc(colorInfo(k).label)}">${keyChip(k)}${fmt(row[k])}</span>`).join('');
+  return shown + (keys.length > 8 ? `<span class="note">+${keys.length - 8} more</span>` : '');
+}
+
+function colorLine(id, k) {
+  const c = colorInfo(k), n = (state.stock[id] || {})[k] || 0, what = `${c.label}, ${id.replace('x', ' × ')}`;
+  return `<li class="color-line${n ? ' has' : ''}" data-key="${esc(k)}">
+      <span class="color-name">${keyChip(k)}${esc(c.label)}</span>
+      <div class="stepper">
+        <button type="button" data-step="-1" aria-label="One fewer ${esc(what)}">−</button>
+        <input type="number" inputmode="numeric" min="0" max="99999" step="1" value="${n}" aria-label="Number of ${esc(what)}">
+        <button type="button" data-step="1" aria-label="One more ${esc(what)}">+</button>
+      </div>
+    </li>`;
+}
+
+function colorOptions(id) {
+  const have = new Set(sizeKeys(id));
+  const opt = (k) => (have.has(k) ? '' : `<option value="${esc(k)}">${esc(colorInfo(k).label)}</option>`);
+  return `<option value="">Add a colour…</option>`
+    + `<optgroup label="Mixed shades (not sorted yet)">${MIXED_GROUPS.map((g) => opt(g.key)).join('')}</optgroup>`
+    + `<optgroup label="Solid LEGO colours">${COLOR_CHOICES.filter((k) => !colorInfo(k).trans && colorInfo(k).kind === 'exact').map(opt).join('')}</optgroup>`
+    + `<optgroup label="Transparent LEGO colours">${COLOR_CHOICES.filter((k) => colorInfo(k).trans).map(opt).join('')}</optgroup>`;
+}
+
+function sizeRow(b) {
+  const d = brickDimensions(b), total = state.inventory[b.id] || 0, open = openSizes.has(b.id), name = `${b.w} × ${b.l} brick`;
+  return `<li class="inv-row size-row${total ? ' has' : ''}" data-size="${b.id}">
+      <div class="inv-icon">${brickIcon(b.id, b.l > 8 ? 8 : b.l > 4 ? 12 : 14)}</div>
+      <div>
+        <div class="inv-name">${name}</div>
+        <div class="inv-dims">Part ${b.part} · ${fmt(d.length, 1)} × ${fmt(d.width, 1)} × ${fmt(d.height, 1)} mm · ${plural(b.studs, 'stud')}</div>
+        <div class="size-colors">${sizeSummary(b.id)}</div>
+      </div>
+      <div class="size-total">
+        <b class="size-count" aria-label="${fmt(total)} ${esc(name)}s in all">${fmt(total)}</b>
+        <button type="button" class="btn small" data-toggle aria-expanded="${open}" aria-controls="colors-${b.id}">Colours</button>
+      </div>
+      <div class="color-panel" id="colors-${b.id}"${open ? '' : ' hidden'}>
+        <ul class="color-list">${sizeKeys(b.id).map((k) => colorLine(b.id, k)).join('')}</ul>
+        <label class="visually-hidden" for="add-${b.id}">Add a colour of ${name}</label>
+        <select id="add-${b.id}" class="add-color">${colorOptions(b.id)}</select>
+      </div>
+    </li>`;
+}
+
+function renderSize(id) {
+  const old = $(`.size-row[data-size="${id}"]`);
+  if (old) old.outerHTML = sizeRow(BRICK_BY_ID[id]);
+}
+
 function renderInventory() {
-  $('#inventory').innerHTML = BRICKS.map((b) => {
-    const d = brickDimensions(b);
-    return stepperRow(b.id, brickIcon(b.id, b.l > 4 ? 12 : 14), `${b.w} × ${b.l} brick`,
-      `Part ${b.part} · ${fmt(d.length, 1)} × ${fmt(d.width, 1)} × ${fmt(d.height, 1)} mm · ${plural(b.studs, 'stud')}`, state.inventory[b.id]);
-  }).join('');
+  $('#inventory').innerHTML = BRICKS.map(sizeRow).join('');
+  renderColorTable();
   $('#plates').innerHTML = BASEPLATES.map((p) =>
     stepperRow(p.id, plateIcon(p.size), `${p.size} × ${p.size} baseplate`,
       `Part ${p.part} · ${fmt(spanMM(p.size) / 10, 1)} × ${fmt(spanMM(p.size) / 10, 1)} cm · ${fmt(p.size * p.size)} studs`, state.inventory[p.id])).join('');
@@ -225,8 +292,136 @@ function setCount(id, value) {
   renderPile();
 }
 
+/** Set how many bricks of one size and colour you have; the size total follows. */
+function setColorCount(id, k, value) {
+  const n = Math.max(0, Math.min(99999, Math.floor(Number(value) || 0)));
+  const row = state.stock[id] || (state.stock[id] = {});
+  if (n) row[k] = n; else delete row[k];
+  state.inventory[id] = sizeTotal(row);
+  const el = $(`.size-row[data-size="${id}"]`);
+  if (el) {
+    const total = state.inventory[id];
+    el.classList.toggle('has', total > 0);
+    const count = $('.size-count', el);
+    count.textContent = fmt(total);
+    count.setAttribute('aria-label', `${fmt(total)} ${BRICK_BY_ID[id].w} × ${BRICK_BY_ID[id].l} bricks in all`);
+    $('.size-colors', el).innerHTML = sizeSummary(id);
+    const line = $(`.color-line[data-key="${CSS.escape(k)}"]`, el);
+    if (line) {
+      line.classList.toggle('has', n > 0);
+      const input = $('input', line);
+      if (document.activeElement !== input || Number(input.value) !== n) input.value = n;
+    }
+  }
+  persist();
+  renderPile();
+  renderColorTable();
+}
+
+/** Your bricks as a table: one row per colour, one column per size. */
+function renderColorTable() {
+  const el = $('#color-table');
+  if (!el) return;
+  const sizes = BRICKS.filter((b) => state.inventory[b.id] > 0);
+  const totals = colorTotals(state.stock);
+  if (!totals.length) { el.innerHTML = '<tbody><tr><td class="note">No bricks entered yet.</td></tr></tbody>'; return; }
+  el.innerHTML = `<thead><tr><th>Colour</th>${sizes.map((b) => `<th>${b.w}×${b.l}</th>`).join('')}<th>Total</th></tr></thead><tbody>`
+    + totals.map(([k, n]) => `<tr><td>${keyChip(k)}${esc(colorInfo(k).label)}</td>${sizes.map((b) => {
+      const v = (state.stock[b.id] || {})[k];
+      return `<td>${v ? fmt(v) : '<span class="note">·</span>'}</td>`;
+    }).join('')}<td><b>${fmt(n)}</b></td></tr>`).join('')
+    + `<tr class="total-row"><td><b>All colours</b></td>${sizes.map((b) => `<td><b>${fmt(state.inventory[b.id])}</b></td>`).join('')}<td><b>${fmt(inventoryCount(state.inventory))}</b></td></tr></tbody>`;
+}
+
+/** Replace everything you entered with a loaded collection. */
+function applyCollection(stock, parts) {
+  state.stock = stock;
+  state.inventory = withTotals(cleanInventory({ ...emptyInventory(), ...parts }), stock);
+  for (const k of Object.keys(addedKeys)) delete addedKeys[k];
+  persist();
+  renderInventory();
+  renderPile();
+}
+
+function importStatus(kind, html) {
+  const el = $('#import-status');
+  el.className = `status ${kind}`;
+  el.innerHTML = html;
+}
+
+async function loadInventoryFile(source) {
+  try {
+    const { parseInventory, describeImport } = await import('./importer.js');
+    const parsed = parseInventory(source);
+    if (hasAnything() && !(await askConfirm(`Replace the bricks you entered with these ${fmt(parsed.report.bricks)} bricks?`, 'Replace'))) return;
+    applyCollection(parsed.stock, parsed.parts);
+    importStatus('good', esc(describeImport(parsed)));
+  } catch (err) {
+    importStatus('bad', esc(err.message));
+  }
+}
+
+async function exportInventoryFile() {
+  const { exportInventory } = await import('./importer.js');
+  const text = exportInventory(state.stock, state.inventory);
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `brick-inventory-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  importStatus('good', `Saved ${fmt(inventoryCount(state.inventory))} bricks to ${esc(a.download)}. Import it here or on another device to load them.`);
+}
+
 function bindInventory() {
-  for (const list of [$('#inventory'), $('#wheels'), $('#plates')]) {
+  const inv = $('#inventory');
+  const sizeOf = (el) => el.closest('.size-row').dataset.size;
+  const keyOf = (el) => el.closest('.color-line').dataset.key;
+  inv.addEventListener('click', (e) => {
+    const toggle = e.target.closest('button[data-toggle]');
+    if (toggle) {
+      const id = sizeOf(toggle), open = !openSizes.has(id);
+      if (open) openSizes.add(id); else openSizes.delete(id);
+      toggle.setAttribute('aria-expanded', String(open));
+      $(`#colors-${id}`).hidden = !open;
+      return;
+    }
+    const btn = e.target.closest('.color-line button[data-step]');
+    if (!btn) return;
+    const id = sizeOf(btn), k = keyOf(btn);
+    setColorCount(id, k, ((state.stock[id] || {})[k] || 0) + Number(btn.dataset.step));
+  });
+  inv.addEventListener('input', (e) => {
+    if (e.target.matches('.color-line input')) setColorCount(sizeOf(e.target), keyOf(e.target), e.target.value);
+  });
+  inv.addEventListener('change', (e) => {
+    if (e.target.matches('.color-line input')) {
+      e.target.value = (state.stock[sizeOf(e.target)] || {})[keyOf(e.target)] || 0;
+    } else if (e.target.matches('select.add-color') && e.target.value) {
+      const id = sizeOf(e.target), k = e.target.value;
+      (addedKeys[id] || (addedKeys[id] = [])).push(k);
+      renderSize(id);
+      const input = $(`.size-row[data-size="${id}"] .color-line[data-key="${CSS.escape(k)}"] input`);
+      if (input) { input.focus(); input.select(); }
+    }
+  });
+
+  $('#btn-my-collection').addEventListener('click', async () => {
+    const { MY_COLLECTION } = await import('./collection.js');
+    loadInventoryFile(MY_COLLECTION);
+  });
+  $('#import-file').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) { importStatus('bad', 'That file is too big to be an inventory file (over 2 MB).'); return; }
+    loadInventoryFile(await file.text());
+  });
+  $('#btn-export').addEventListener('click', exportInventoryFile);
+
+  for (const list of [$('#wheels'), $('#plates')]) {
     list.addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-step]');
       if (!btn) return;
@@ -244,16 +439,18 @@ function bindInventory() {
   const PRESETS = INVENTORY_PRESETS;
   $$('[data-preset]').forEach((btn) => btn.addEventListener('click', async () => {
     if (hasAnything() && !(await askConfirm('Replace the bricks you entered?', 'Replace'))) return;
-    state.inventory = cleanInventory({ ...emptyInventory(), ...PRESETS[btn.dataset.preset] });
-    persist();
-    renderInventory();
-    renderPile();
+    const preset = PRESETS[btn.dataset.preset];
+    applyCollection(stockFromSizes(preset), preset);
+    $('#import-status').className = 'status';
+    $('#import-status').textContent = '';
   }));
 }
 
 // ------------------------------------------------------------------ gallery
 
-const invSignature = () => JSON.stringify(state.inventory);
+const invSignature = () => JSON.stringify([state.inventory, state.stock]);
+/** What a planning job works from: a copy of your counts by size and by colour. */
+const pileArgs = () => ({ inventory: { ...state.inventory }, stock: JSON.parse(JSON.stringify(state.stock)) });
 
 async function refreshGallery() {
   const sig = invSignature();
@@ -263,7 +460,7 @@ async function refreshGallery() {
   status.className = 'status';
   status.innerHTML = 'Checking every design against your bricks…<div class="progress"><span style="width:0%"></span></div>';
   try {
-    const out = await runJob('gallery', { inventory: { ...state.inventory } }, (done, total) => {
+    const out = await runJob('gallery', pileArgs(), (done, total) => {
       const bar = $('.progress > span', status);
       if (bar) bar.style.width = `${Math.round((done / total) * 100)}%`;
     });
@@ -440,7 +637,7 @@ async function doPlan() {
   setStatus('', 'Planning…');
   try {
     const t0 = performance.now();
-    const out = await runJob('plan', { buildId: build.id, params, inventory: { ...state.inventory } });
+    const out = await runJob('plan', { buildId: build.id, params, ...pileArgs() });
     if (out.stale) return;
     planMeta = { source: 'plan', ms: performance.now() - t0 };
     showPlan(out.result);
@@ -460,7 +657,7 @@ async function doFit() {
   setStatus('', `Searching for the biggest ${esc(build.name.toLowerCase())} your bricks can make…`);
   try {
     const t0 = performance.now();
-    const out = await runJob('fit', { buildId: build.id, params, inventory: { ...state.inventory } });
+    const out = await runJob('fit', { buildId: build.id, params, ...pileArgs() });
     if (out.stale) return;
     planMeta = { source: 'fit', ms: performance.now() - t0 };
     if (!out.result) {
@@ -562,14 +759,18 @@ function showPlan(plan, prefix = '') {
   }
   $('#parts').innerHTML = `<thead><tr><th>Part</th><th>Needed</th><th>You have</th><th>Short</th></tr></thead><tbody>${rows.join('')}</tbody>`;
 
-  const buy = BRICKS.filter((b) => plan.bought[b.id]);
-  const items = buy.map((b) => `<li>${brickIcon(b.id, 7)} ${fmt(plan.bought[b.id])} × ${b.w}×${b.l} <span class="note">part ${b.part}</span></li>`);
+  // Bricks to buy, each in the colour the design asks for.
+  const items = plan.colors.toBuy.map((x) => {
+    const b = BRICK_BY_ID[x.type], c = COLOR_BY_ID[x.want];
+    return `<li>${brickIcon(b.id, 7, c.hex)} <span><b>${fmt(x.n)} × ${b.w}×${b.l}</b> in ${esc(c.common || c.name)} <span class="note">part ${b.part}, colour ${c.id}</span></span></li>`;
+  });
   if (needPlate) items.push(`<li>${plateIcon(16)} 1 × ${plate.size}×${plate.size} baseplate <span class="note">part ${plate.part}</span></li>`);
   if (wheels && wheels.short) items.push(`<li>${wheelIcon(34)} ${fmt(wheels.short)} × wheel set <span class="note">part ${WHEEL_SET.part} + 2 wheels each</span></li>`);
   $('#shopping').innerHTML = items.length
     ? `<ul class="step-list">${items.join('')}</ul>`
     : '<p class="ok">Nothing to buy. You have every part you need.</p>';
 
+  renderColorCheck(plan);
   $('#result').hidden = false;
   $('#step-range').max = String(plan.layers - 1);
   ensureView();
@@ -577,6 +778,31 @@ function showPlan(plan, prefix = '') {
   if (debugUi) debugUi.setPlan(plan, planMeta);
   setStep(null);
   renderLegend();
+}
+
+const MATCH_WORDS = {
+  exact: 'in the colour the design asks for',
+  mixed: 'from a mixed-shade pile of that colour',
+  any: 'from bricks with no colour set (shown in the colour the design asks for)',
+  swap: 'in a stand-in colour: the closest you have',
+  buy: 'to buy',
+};
+
+/** How the plan's colours were matched to your bricks, and every stand-in colour. */
+function renderColorCheck(plan) {
+  const c = plan.colors;
+  const lines = Object.keys(MATCH_WORDS).filter((k) => c[k])
+    .map((k) => `<li><span class="match match-${k}">${fmt(c[k])}</span> ${MATCH_WORDS[k]}</li>`).join('');
+  let html = `<ul class="match-list">${lines}</ul>`;
+  if (c.swaps.length) {
+    html += `<h4>Stand-in colours</h4><ul class="step-list swap-list">${c.swaps.map((x) => {
+      const b = BRICK_BY_ID[x.type], want = COLOR_BY_ID[x.want], got = colorInfo(x.got);
+      return `<li>${brickIcon(b.id, 7, got.hex)} <span><b>${fmt(x.n)} × ${b.w}×${b.l}</b> ${esc(got.short)} <small>for ${esc(want.common || want.name)}</small></span></li>`;
+    }).join('')}</ul>`;
+  } else if (!c.buy) {
+    html += `<p class="ok">Every brick comes ${c.any === plan.usedCount ? 'from your pile. Set the colours of your bricks on My bricks to check colours too.' : 'in the colour the design asks for, or from a pile of that colour.'}</p>`;
+  }
+  $('#color-check').innerHTML = html;
 }
 
 function ensureView() {
@@ -640,19 +866,30 @@ function renderColorParts() {
   const el = $('#color-parts');
   if (!el || !currentPlan) return;
   const mode = state.colorMode === 'type' ? 'role' : state.colorMode;
+  // Multicolour is a pick list: rows are the piles the bricks come from
+  // (a mixed pile, colour not set) or the colour to buy. Other modes list
+  // the colour each brick is shown in.
+  const rowOf = (b) => {
+    const hex = colorFor(b, mode, state.solidColor);
+    if (mode !== 'role' || !b.match) return [hex, chip(hex) + esc(colorLabel(hex))];
+    if (b.match === 'buy') return [`buy|${hex}`, `${chip(hex)}${esc(colorLabel(hex))} <span class="note">to buy</span>`];
+    if (b.match === 'any') return [`any|${hex}`, `${chip(hex)}Colour not set <span class="note">(shown as ${esc(colorLabel(hex))})</span>`];
+    const c = colorInfo(b.stock);
+    return [b.stock, (c.hex ? chip(c.hex) : '') + esc(c.label)];
+  };
   const rows = new Map();
   for (const b of currentPlan.bricks) {
-    const hex = colorFor(b, mode, state.solidColor);
-    if (!rows.has(hex)) rows.set(hex, {});
-    const r = rows.get(hex);
+    const [k, label] = rowOf(b);
+    if (!rows.has(k)) rows.set(k, { label, n: {} });
+    const r = rows.get(k).n;
     r[b.type] = (r[b.type] || 0) + 1;
   }
   const sizes = BRICKS.filter((b) => currentPlan.used[b.id]);
   const total = (r) => Object.values(r).reduce((a, n) => a + n, 0);
-  const sorted = [...rows.entries()].sort((a, b) => total(b[1]) - total(a[1]));
+  const sorted = [...rows.values()].sort((a, b) => total(b.n) - total(a.n));
   $('#color-parts-title').textContent = `Bricks by colour${state.colorMode === 'type' ? ' (Multicolour)' : ''}`;
-  el.innerHTML = `<thead><tr><th>LEGO colour</th>${sizes.map((b) => `<th>${b.w}×${b.l}</th>`).join('')}<th>Total</th></tr></thead><tbody>`
-    + sorted.map(([hex, r]) => `<tr><td>${chip(hex)}${esc(colorLabel(hex))}</td>${sizes.map((b) => `<td>${r[b.id] ? fmt(r[b.id]) : '<span class="note">·</span>'}</td>`).join('')}<td><b>${fmt(total(r))}</b></td></tr>`).join('')
+  el.innerHTML = `<thead><tr><th>${mode === 'role' ? 'From' : 'LEGO colour'}</th>${sizes.map((b) => `<th>${b.w}×${b.l}</th>`).join('')}<th>Total</th></tr></thead><tbody>`
+    + sorted.map(({ label, n: r }) => `<tr><td>${label}</td>${sizes.map((b) => `<td>${r[b.id] ? fmt(r[b.id]) : '<span class="note">·</span>'}</td>`).join('')}<td><b>${fmt(total(r))}</b></td></tr>`).join('')
     + '</tbody>';
 }
 
@@ -666,6 +903,8 @@ function renderLegend() {
   } else if (state.colorMode === 'role') {
     const roles = [...new Set(currentPlan.bricks.map((b) => b.role))];
     el.innerHTML = roles.map((r) => `<span>${chip(ROLE_COLORS[r])}${esc(ROLE_LABELS[r] || r)}${name(ROLE_COLORS[r])}</span>`).join('');
+    const swapped = currentPlan.colors.swap;
+    if (swapped) el.innerHTML += `<span class="legend-note">${plural(swapped, 'brick')} shown in the stand-in colour you have (see Colours)</span>`;
   } else {
     const c = colorFor({}, state.colorMode, state.solidColor);
     el.innerHTML = `<span>${chip(c)}Every brick in ${esc(colorLabel(c))}. Pick another colour, or choose Multicolour for each part in its usual LEGO colour.</span>`;

@@ -13,6 +13,9 @@ import { cleanSignText, SIGN_MAX } from '../src/builds/fun.js';
 import { layerPlan, isoThumb, brickIcon, WHEEL } from '../src/svg.js';
 import { load, save, cleanInventory, emptyInventory } from '../src/store.js';
 import { analyzePlan, supportBand } from '../src/analysis.js';
+import { ANY, MIXED_GROUPS, assignColors, cleanStock, colorDistance, colorInfo, isColorKey, stockFromSizes, stockTotals } from '../src/stock.js';
+import { parseInventory, exportInventory, colorKeyFor, sizeKeyFor, describeImport } from '../src/importer.js';
+import { MY_COLLECTION } from '../src/collection.js';
 import { readFileSync, readdirSync } from 'node:fs';
 
 let pass = 0, fail = 0;
@@ -59,14 +62,29 @@ test('LDU: stud 20, brick 24, plate 8', () => {
   near(SYSTEM.plateHeight / SYSTEM.ldu, 8, 1e-9);
 });
 test('bottom tube touches four studs: 8√2 − 4.8 ≈ 6.51 mm', () => near(TUBE_OUTER_DIAMETER, 6.5137, 1e-4));
-test('catalog: 11 types, unique ids and part numbers, w ≤ l', () => {
-  assert.equal(BRICKS.length, 11);
-  assert.equal(new Set(BRICKS.map((b) => b.id)).size, 11);
-  assert.equal(new Set(BRICKS.map((b) => b.part)).size, 11);
+test('catalog: 15 types, unique ids and part numbers, w ≤ l', () => {
+  assert.equal(BRICKS.length, 15);
+  assert.equal(new Set(BRICKS.map((b) => b.id)).size, 15);
+  assert.equal(new Set(BRICKS.map((b) => b.part)).size, 15);
   for (const b of BRICKS) { assert.ok(b.w <= b.l); assert.equal(b.studs, b.w * b.l); }
   assert.equal(BRICK_BY_ID['2x4'].part, '3001');
   assert.equal(BRICK_BY_ID['2x2'].part, '3003');
   assert.equal(BRICK_BY_ID['1x1'].part, '3005');
+  // The long bricks: design IDs from BrickLink and Rebrickable.
+  assert.deepEqual(['1x10', '1x12', '1x16', '2x10'].map((id) => BRICK_BY_ID[id].part), ['6111', '6112', '2465', '3006']);
+});
+test('long bricks: 1 × 16 is 127.8 mm and 2 × 10 is 79.8 × 15.8 mm', () => {
+  near(brickDimensions(BRICK_BY_ID['1x16']).length, 127.8, 1e-9);
+  const d = brickDimensions(BRICK_BY_ID['2x10']);
+  near(d.length, 79.8, 1e-9); near(d.width, 15.8, 1e-9);
+});
+test('long bricks tile: a 1 × 16 wall needs only one 1 × 16, a 2 × 10 slab one 2 × 10', () => {
+  const wall = new Shape(16, 1); for (let x = 0; x < 16; x++) wall.add(x, 0, 0, 'wall');
+  const a = tile(wall, { '1x16': 1 });
+  assert.ok(a.ok); assert.deepEqual(a.used, { '1x16': 1 }); assert.deepEqual(validate(wall, a, { '1x16': 1 }), []);
+  const slab = new Shape(2, 10); for (let y = 0; y < 10; y++) for (let x = 0; x < 2; x++) slab.add(x, y, 0, 'floor');
+  const b = tile(slab, { '2x10': 1 });
+  assert.ok(b.ok); assert.equal(b.bricks[0].rot, 1); assert.deepEqual(validate(slab, b, { '2x10': 1 }), []);
 });
 test('area conversions are consistent', () => {
   const a = areaFromStuds(32, 32);
@@ -309,9 +327,14 @@ test('storage round-trips and rejects junk', () => {
   const storage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
   const st = load(storage);
   assert.deepEqual(st.inventory, emptyInventory());
+  st.stock['2x4'] = { 21: 5, 'mix-grey': 2 };
   st.inventory['2x4'] = 7;
+  st.inventory.wheels = 3;
   assert.ok(save(st, storage));
-  assert.equal(load(storage).inventory['2x4'], 7);
+  const back = load(storage);
+  assert.equal(back.inventory['2x4'], 7);
+  assert.deepEqual(back.stock['2x4'], { 21: 5, 'mix-grey': 2 });
+  assert.equal(back.inventory.wheels, 3);
   mem.set('brick-planner:v1', '{not json');
   assert.deepEqual(load(storage).inventory, emptyInventory());
   assert.deepEqual(cleanInventory({ '2x4': -4, '1x1': 'abc', '2x2': 3.9, '1x2': 1e9 }), { ...emptyInventory(), '2x2': 3, '1x2': 99999 });
@@ -416,7 +439,8 @@ test('palette: unique LEGO numbers, valid hex, the classic colours present', () 
 test('every part of every build and every brick size uses a real LEGO colour', () => {
   for (const [role, id] of Object.entries(ROLE_LEGO)) assert.ok(COLOR_BY_ID[id], `${role}: LEGO ${id}`);
   for (const [type, id] of Object.entries(TYPE_LEGO)) assert.equal(TYPE_COLORS[type], COLOR_BY_ID[id].hex, type);
-  assert.equal(new Set(Object.values(TYPE_COLORS)).size, 11, 'brick sizes stay distinct');
+  assert.equal(new Set(Object.values(TYPE_COLORS)).size, BRICKS.length, 'brick sizes stay distinct');
+  assert.deepEqual(Object.keys(TYPE_COLORS).sort(), BRICKS.map((b) => b.id).sort(), 'every size has a colour');
   assert.equal(BASEPLATE_COLOR, COLOR_BY_ID[28].hex);
   assert.equal(WHITE, COLOR_BY_ID[1].hex);
   assert.ok(isTrans(ROLE_COLORS.glass) && isTrans(ROLE_COLORS.water) && !isTrans(ROLE_COLORS.wall));
@@ -507,6 +531,167 @@ test('a missing wheel set goes on the shopping list count', () => {
   assert.equal(q.buildable, false);
   assert.equal(q.wheels.short, q.wheels.need - 1);
   assert.equal(q.boughtCount, 0, 'bricks are all there; only wheels are short');
+});
+
+// ---------------------------------------------------------------- colours by size
+group('bricks by size and colour');
+const COLL = parseInventory(MY_COLLECTION);
+const brickCount = (stock) => Object.values(stockTotals(stock)).reduce((a, n) => a + n, 0);
+test('colour keys: exact LEGO numbers, mixed families, colour not set; junk is not a key', () => {
+  assert.ok(isColorKey('21') && isColorKey('mix-grey') && isColorKey(ANY));
+  for (const k of ['999', 'mix-teal', '', 'red', '21.5']) assert.ok(!isColorKey(k), k);
+  assert.equal(colorInfo('21').kind, 'exact');
+  assert.equal(colorInfo('mix-grey').kind, 'mixed');
+  assert.equal(colorInfo(ANY).hex, null);
+  for (const g of MIXED_GROUPS) for (const id of [g.rep, ...g.members]) assert.ok(COLOR_BY_ID[id], `${g.key}: ${id}`);
+});
+test('stock is cleaned: sizes known, counts clamped, unknown colours kept as colour not set', () => {
+  const s = cleanStock({ '2x4': { 21: 3.7, 999: 2, 'mix-blue': -1, any: 1 }, '9x9': { 21: 4 }, '1x1': 'junk' });
+  assert.deepEqual(s['2x4'], { 21: 3, any: 3 });
+  assert.deepEqual(s['1x1'], {});
+  assert.equal(s['9x9'], undefined);
+  assert.deepEqual(cleanStock({ '1x2': { 1: 1e9 } })['1x2'], { 1: 99999 });
+  assert.deepEqual(stockFromSizes({ '2x4': 4, '1x1': 0 })['2x4'], { any: 4 });
+});
+test('saves from before colours were counted keep every brick, colour not set', () => {
+  const mem = new Map([['brick-planner:v1', JSON.stringify({ inventory: { '2x4': 12, '1x1': 3, wheels: 2 } })]]);
+  const st = load({ getItem: (k) => mem.get(k) ?? null, setItem: () => {} });
+  assert.deepEqual(st.stock['2x4'], { any: 12 });
+  assert.equal(st.inventory['2x4'], 12);
+  assert.equal(st.inventory['1x1'], 3);
+  assert.equal(st.inventory.wheels, 2);
+});
+test('size counts always follow the colour counts', () => {
+  const mem = new Map([['brick-planner:v1', JSON.stringify({ inventory: { '2x4': 500 }, stock: { '2x4': { 21: 4, 1: 6 } } })]]);
+  const st = load({ getItem: (k) => mem.get(k) ?? null, setItem: () => {} });
+  assert.equal(st.inventory['2x4'], 10);
+});
+test('colour distance: red is nearer dark red than blue; glass prefers glass', () => {
+  assert.ok(colorDistance(21, '154') < colorDistance(21, '23'));
+  assert.ok(colorDistance(21, '21') === 0);
+  assert.ok(colorDistance(40, '42') < colorDistance(40, '1'), 'clear: light blue glass before solid white');
+  assert.ok(colorDistance(194, 'mix-grey') === 0, 'a mixed pile sits at its family colour');
+});
+
+// A strip of cells, each of one role, as a fake plan for colour matching.
+const bricksOf = (spec) => spec.flatMap(([type, role, n]) => Array.from({ length: n }, (_, i) => ({ type, role, x: i, y: 0, z: 0, dx: 1, dy: 1, rot: 0 })));
+test('matching: exact first, then a mixed pile of the family, then colour not set, then the closest stand-in', () => {
+  // roof wants Bright Red (21); walls want Brick Yellow (5).
+  const bricks = bricksOf([['2x4', 'roof', 5], ['2x4', 'wall', 4]]);
+  const { bricks: out, report } = assignColors(bricks, { '2x4': { 21: 2, 'mix-red': 1, any: 1, 154: 1, 'mix-tan': 3, 23: 9 } });
+  const roof = out.filter((b) => b.role === 'roof').map((b) => b.match);
+  assert.deepEqual(roof, ['exact', 'exact', 'mixed', 'any', 'swap']);
+  assert.equal(out.filter((b) => b.role === 'roof')[4].stock, '154', 'dark red, not blue, stands in for red');
+  assert.deepEqual(out.filter((b) => b.role === 'wall').map((b) => b.match), ['mixed', 'mixed', 'mixed', 'swap']);
+  assert.equal(report.swap, 2);
+  assert.equal(report.buy, 0);
+  assert.deepEqual(report.toBuy, []);
+  assert.equal(out[2].color, COLOR_BY_ID[21].hex, 'a brick from the red pile is drawn in the red asked for');
+});
+test('matching: an exact match is never spent on a stand-in', () => {
+  // The roof (red) could use the one dark red as a stand-in, but the dark-red
+  // barn walls (154) need it exactly.
+  const bricks = bricksOf([['1x2', 'roof', 1], ['1x2', 'barn', 1]]);
+  const { bricks: out } = assignColors(bricks, { '1x2': { 154: 1, 23: 1 } });
+  assert.equal(out[1].match, 'exact');
+  assert.equal(out[0].stock, '23');
+});
+test('matching: stock is never overspent, and only the size shortage is bought, in the asked colour', () => {
+  const rand = rng(77);
+  const roles = Object.keys(ROLE_LEGO);
+  for (let t = 0; t < 60; t++) {
+    const spec = BRICKS.slice(0, 6).map((b) => [b.id, roles[Math.floor(rand() * roles.length)], Math.floor(rand() * 9)]);
+    const keys = ['21', '1', '26', '194', 'mix-grey', 'mix-blue', ANY, '40'];
+    const stock = Object.fromEntries(BRICKS.map((b) => [b.id, Object.fromEntries(keys.filter(() => rand() < 0.4).map((k) => [k, Math.floor(rand() * 5) + 1]))]));
+    const bricks = bricksOf(spec);
+    const { bricks: out, report } = assignColors(bricks, stock);
+    for (const b of BRICKS) {
+      const mine = out.filter((x) => x.type === b.id);
+      for (const [k, n] of Object.entries(stock[b.id])) assert.ok(mine.filter((x) => x.stock === k).length <= n, `${b.id} ${k}`);
+      const owned = Object.values(stock[b.id]).reduce((a, n) => a + n, 0);
+      assert.equal(mine.filter((x) => x.match === 'buy').length, Math.max(0, mine.length - owned), `${b.id} shortage`);
+    }
+    for (const b of out) assert.match(b.color, /^#[0-9a-f]{6}$/);
+    for (const x of report.toBuy) assert.ok(COLOR_BY_ID[x.want]);
+    assert.equal(report.toBuy.reduce((a, x) => a + x.n, 0), report.buy);
+    assert.equal(report.exact + report.mixed + report.any + report.swap + report.buy, out.length);
+  }
+});
+test('plans: colour report adds up, buying matches the size shortage, Multicolour draws the picked colour', () => {
+  for (const key of ['cottage', 'castle', 'firetruck', 'rainbow', 'garden']) {
+    const item = GALLERY.find((g) => g.key === key);
+    const p = planBuild(item.buildId, item.params, COLL.parts, COLL.stock);
+    assert.ok(p.ok, key);
+    const c = p.colors;
+    assert.equal(c.exact + c.mixed + c.any + c.swap + c.buy, p.usedCount, key);
+    assert.equal(c.toBuy.reduce((a, x) => a + x.n, 0), p.boughtCount, `${key}: bought by colour = bought by size`);
+    for (const b of p.bricks) assert.equal(colorFor(b, 'role'), b.color);
+    const shape = BUILD_BY_ID[item.buildId].build(p.params);
+    assert.deepEqual(validate(shape, p, stockTotals(COLL.stock), { buy: true }), [], key);
+  }
+});
+test('plans without colours: every brick is colour not set and drawn in its part colour', () => {
+  const p = planBuild('house', {}, TUB);
+  assert.equal(p.colors.any + p.colors.buy, p.usedCount);
+  for (const b of p.bricks) if (b.match === 'any') assert.equal(b.color, ROLE_COLORS[b.role]);
+});
+test('gallery with the colour collection: same designs ready as with sizes alone', () => {
+  const withColors = buildGallery(COLL.parts, { stock: COLL.stock });
+  const sizesOnly = buildGallery({ ...COLL.parts, ...stockTotals(COLL.stock) });
+  const ready = (g) => g.filter((x) => x.full.ok && x.full.buildable).map((x) => x.key);
+  assert.deepEqual(ready(withColors), ready(sizesOnly));
+  assert.ok(ready(withColors).length > 20);
+});
+
+// ---------------------------------------------------------------- inventory files
+group('inventory files');
+test('my collection: 1,464 bricks in 15 sizes, 368 2 × 4 from the photo, 10 wheel sets', () => {
+  const t = stockTotals(COLL.stock);
+  assert.equal(brickCount(COLL.stock), 1464);
+  assert.equal(COLL.report.sizes, 15);
+  assert.deepEqual(t, { '1x1': 73, '1x2': 254, '1x3': 13, '1x4': 74, '1x6': 23, '1x8': 11, '1x10': 5, '1x12': 6, '1x16': 2, '2x2': 445, '2x3': 138, '2x4': 368, '2x6': 37, '2x8': 11, '2x10': 4 });
+  assert.equal(COLL.stock['2x4']['26'], 50);
+  assert.equal(COLL.stock['2x4']['199'], 42);
+  assert.equal(COLL.stock['2x4']['mix-yellow'], 2);
+  assert.equal(COLL.parts.wheels, 10);
+  assert.equal(COLL.report.wheelsFrom, 'Wheels and axle assemblies');
+  assert.deepEqual(COLL.report.unknownColors, []);
+});
+test('file colour names: families are mixed piles; exact names, numbers and everyday names are exact', () => {
+  assert.equal(colorKeyFor('Grey'), 'mix-grey');
+  assert.equal(colorKeyFor('gray (mixed)'), 'mix-grey');
+  assert.equal(colorKeyFor('Green'), 'mix-green', 'a family, not LEGO Dark Green');
+  assert.equal(colorKeyFor('Bright Red'), '21');
+  assert.equal(colorKeyFor('Light Bluish Gray'), '194');
+  assert.equal(colorKeyFor('Whatever (154)'), '154');
+  assert.equal(colorKeyFor('Clear'), '40');
+  assert.equal(colorKeyFor('Translucent yellow'), '44');
+  assert.equal(colorKeyFor('White'), '1');
+  assert.equal(colorKeyFor('Unsorted'), ANY);
+  assert.equal(colorKeyFor('Glow in the dark'), null);
+});
+test('file sizes: either order, × or x; unknown sizes are left out and reported', () => {
+  assert.equal(sizeKeyFor('4x2'), '2x4');
+  assert.equal(sizeKeyFor('1 × 16'), '1x16');
+  assert.equal(sizeKeyFor('1x5'), null);
+  const r = parseInventory({ bricks: { '1x5': { Red: 3 }, '2x4': { 'Glow in the dark': 2, Red: 1 }, '2x2': 7 } });
+  assert.deepEqual(r.report.skippedSizes, [['1x5', 3]]);
+  assert.deepEqual(r.report.unknownColors, [['Glow in the dark', 2]]);
+  assert.deepEqual(r.stock['2x4'], { any: 2, 'mix-red': 1 });
+  assert.deepEqual(r.stock['2x2'], { any: 7 });
+  assert.match(describeImport(r), /left out: 1x5 \(3\)/);
+});
+test('file: export then import gives back the same bricks, wheel sets and baseplates', () => {
+  const inv = { ...emptyInventory(), ...COLL.parts, bp32: 2 };
+  const back = parseInventory(exportInventory(COLL.stock, inv));
+  assert.deepEqual(back.stock, COLL.stock);
+  assert.equal(back.parts.wheels, 10);
+  assert.equal(back.parts.bp32, 2);
+});
+test('file: junk is refused with a clear message', () => {
+  assert.throws(() => parseInventory('{nope'), /not valid JSON/);
+  assert.throws(() => parseInventory('{"a":1}'), /no "bricks" section/);
+  assert.throws(() => parseInventory('{"format":"other","bricks":{}}'), /Unknown inventory format/);
 });
 
 group('plan analysis (debug checks)');

@@ -7,6 +7,7 @@ import { PASSES, passLegend } from './view3d.js';
 import { analyzePlan, supportBand, SUPPORT_LABELS } from './analysis.js';
 import { BRICK_BY_ID } from './bricks.js';
 import { ROLE_LABELS, colorFor, colorLabel } from './colors.js';
+import { colorInfo } from './stock.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = (n, d = 0) => Number(n).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -203,6 +204,7 @@ export function createDebug(host, hooks) {
       ['Turned', b.dx === t.l ? 'no (long side left to right)' : 'yes (long side front to back)'],
       ['Part of', esc(ROLE_LABELS[b.role] || b.role)],
       ['Colour', `<i class="chip-c" style="--c:${hex}"></i>${esc(colorLabel(hex))}`],
+      ['From your bricks', b.match ? esc({ exact: 'exact colour', mixed: `mixed pile: ${colorInfo(b.stock).label}`, any: 'colour not set', swap: `stand-in: ${colorInfo(b.stock).label}`, buy: 'to buy' }[b.match]) : '—'],
       ['Held by', b.z === 0 ? (plan.baseplate ? 'the baseplate' : 'the ground') : `${a.below[picked]} stud${a.below[picked] === 1 ? '' : 's'} below (${esc(SUPPORT_LABELS[supportBand(a, picked, b)])})`],
       ['Holding', `${a.above[picked]} stud${a.above[picked] === 1 ? '' : 's'} above`],
       ['Joints', `${a.brickJoints[picked]}, ${a.brickStacked[picked]} stacked on a joint below`],

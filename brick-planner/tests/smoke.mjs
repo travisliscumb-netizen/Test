@@ -50,29 +50,90 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
   page.on('dialog', (d) => { problems.push(`native dialog used: ${d.message()}`); d.dismiss(); });
 
-  await check('loads with every brick, wheel set and baseplate listed', async () => {
+  const line = (size, key) => `.size-row[data-size="${size}"] .color-line[data-key="${key}"]`;
+  const total = (size) => page.locator(`.size-row[data-size="${size}"] .size-count`).innerText();
+
+  await check('loads with all 15 brick sizes, wheel sets and baseplates listed', async () => {
     await page.goto(BASE);
-    assert.equal(await page.locator('#inventory .inv-row').count(), 11);
+    assert.equal(await page.locator('#inventory .size-row').count(), 15);
+    for (const id of ['1x10', '1x12', '1x16', '2x10']) assert.equal(await page.locator(`.size-row[data-size="${id}"]`).count(), 1, id);
     assert.equal(await page.locator('#wheels .inv-row').count(), 1);
     assert.equal(await page.locator('#plates .inv-row').count(), 3);
     assert.match(await page.locator('#pile-summary').innerText(), /No bricks/);
   });
 
-  await check('example preset: 10 × 2×4, 4 × 2×2, 8 × 1×1 = 22 bricks', async () => {
+  await check('example preset: 10 × 2×4, 4 × 2×2, 8 × 1×1 = 22 bricks, colour not set', async () => {
     await page.click('[data-preset="example"]');
     assert.match(await page.locator('#pile-summary').innerText(), /22 bricks/);
-    assert.equal(await page.inputValue('.inv-row[data-id="2x4"] input'), '10');
+    assert.equal(await total('2x4'), '10');
+    await page.click('.size-row[data-size="2x4"] button[data-toggle]');
+    assert.equal(await page.getAttribute('.size-row[data-size="2x4"] button[data-toggle]', 'aria-expanded'), 'true');
+    assert.equal(await page.inputValue(`${line('2x4', 'any')} input`), '10');
   });
 
-  await check('stepper and typed input update the count and persist', async () => {
-    await page.click('.inv-row[data-id="1x2"] button[data-step="1"]');
-    await page.click('.inv-row[data-id="1x2"] button[data-step="1"]');
-    await page.click('.inv-row[data-id="1x2"] button[data-step="-1"]');
-    assert.equal(await page.inputValue('.inv-row[data-id="1x2"] input'), '1');
-    await page.fill('.inv-row[data-id="1x2"] input', '0');
+  await check('colours: add a colour, step and type counts; the size total follows and persists', async () => {
+    await page.selectOption('#add-2x4', '21');
+    assert.equal(await page.evaluate(() => document.activeElement.closest('.color-line')?.dataset.key), '21', 'focus moves to the new colour');
+    await page.click(`${line('2x4', '21')} button[data-step="1"]`);
+    await page.click(`${line('2x4', '21')} button[data-step="1"]`);
+    await page.click(`${line('2x4', '21')} button[data-step="-1"]`);
+    assert.equal(await total('2x4'), '11');
+    await page.fill(`${line('2x4', '21')} input`, '6');
+    await page.selectOption('#add-2x4', 'mix-grey');
+    await page.fill(`${line('2x4', 'mix-grey')} input`, '4');
+    await page.fill(`${line('2x4', 'any')} input`, '0');
+    assert.equal(await total('2x4'), '10');
+    assert.match(await page.locator('#pile-summary').innerText(), /22 bricks/);
+    await page.click('.color-overview summary');
+    const table = await page.locator('#color-table').innerText();
+    assert.match(table, /Bright Red \(21\)/);
+    assert.match(table, /Grey \(mixed shades\)/);
     await page.reload();
-    assert.equal(await page.inputValue('.inv-row[data-id="2x4"] input'), '10');
-    assert.equal(await page.inputValue('.inv-row[data-id="1x2"] input'), '0');
+    assert.equal(await total('2x4'), '10');
+    await page.click('.size-row[data-size="2x4"] button[data-toggle]');
+    assert.equal(await page.inputValue(`${line('2x4', '21')} input`), '6');
+    assert.equal(await page.inputValue(`${line('2x4', 'mix-grey')} input`), '4');
+  });
+
+  await check('load my collection: 1,464 bricks in 15 sizes with colours, 10 wheel sets', async () => {
+    await page.click('#btn-my-collection');
+    await page.click('#confirm-ok');
+    await page.waitForFunction(() => /Loaded 1,464 bricks in 15 sizes/.test(document.querySelector('#import-status').textContent));
+    assert.match(await page.locator('#pile-summary').innerText(), /1,464 bricks/);
+    assert.equal(await total('2x4'), '368');
+    assert.equal(await total('1x16'), '2');
+    assert.equal(await page.inputValue('.inv-row[data-id="wheels"] input'), '10');
+    assert.match(await page.locator('#import-status').innerText(), /Wheels and axle assemblies/);
+  });
+
+  await check('export then import a file gives back the same bricks', async () => {
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('#btn-export')]);
+    const path = await download.path();
+    const { readFile } = await import('node:fs/promises');
+    const text = await readFile(path, 'utf8');
+    assert.match(text, /"Black \(26\)": 50/);
+    await page.click('[data-preset="clear"]');
+    await page.click('#confirm-ok');
+    assert.match(await page.locator('#pile-summary').innerText(), /No bricks/);
+    await page.setInputFiles('#import-file', { name: 'inv.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+    await page.waitForFunction(() => /Loaded 1,464 bricks/.test(document.querySelector('#import-status').textContent));
+    assert.equal(await total('2x4'), '368');
+    await page.setInputFiles('#import-file', { name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{oops') });
+    await page.waitForFunction(() => /not valid JSON/.test(document.querySelector('#import-status').textContent));
+    assert.equal(await total('2x4'), '368', 'a bad file changes nothing');
+  });
+
+  await check('a plan from the collection: colours matched to your bricks, stand-ins listed, Multicolour shows them', async () => {
+    await page.goto(`${BASE}#build`);
+    await page.click('#build-picker [data-build="house"]');
+    await page.click('#btn-plan');
+    await page.waitForFunction(() => /every brick|short/.test(document.querySelector('#build-status').textContent), null, { timeout: 30000 });
+    const check = await page.locator('#color-check').innerText();
+    assert.match(check, /in a stand-in colour|in the colour the design asks for|mixed-shade pile/);
+    assert.match(await page.locator('#color-parts').innerText(), /\(mixed shades\)/);
+    await page.goto(BASE);
+    await page.click('[data-preset="example"]');
+    await page.click('#confirm-ok');
   });
   await page.screenshot({ path: `${ROOT}.shots/1-bricks.png` });
 
