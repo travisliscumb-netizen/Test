@@ -89,10 +89,30 @@ export function tile(shape, inventory, opts = {}) {
   return firstOk || last;
 }
 
+/**
+ * Where a brick's count is kept: by size, or with `byColor`, by colour and
+ * size ("Red|2x4"), where a shape's roles are the colours themselves. Then a
+ * brick is only ever taken from the pile of its own colour.
+ */
+const slotFn = (opts) => (opts.byColor ? (id, role) => `${role}|${id}` : (id) => id);
+
+/** Owned count for every slot the shape could use. */
+function ownedSlots(shape, inventory, opts) {
+  const allowed = new Set(opts.allowed || BRICKS.map((b) => b.id));
+  const slot = slotFn(opts);
+  const owned = {};
+  const roles = opts.byColor ? new Set(shape.layers.flatMap((l) => [...l.values()])) : [null];
+  for (const r of roles) for (const b of BRICKS) {
+    const k = slot(b.id, r);
+    owned[k] = allowed.has(b.id) ? Math.max(0, Math.floor(Number(inventory[k]) || 0)) : 0;
+  }
+  return owned;
+}
+
 function tileWith(shape, inventory, opts, w) {
   const allowed = new Set(opts.allowed || BRICKS.map((b) => b.id));
-  const owned = {};
-  for (const b of BRICKS) owned[b.id] = allowed.has(b.id) ? Math.max(0, Math.floor(Number(inventory[b.id]) || 0)) : 0;
+  const slot = slotFn(opts);
+  const owned = ownedSlots(shape, inventory, opts);
   const remaining = { ...owned };
   const bought = {};
   const used = {};
@@ -115,24 +135,35 @@ function tileWith(shape, inventory, opts, w) {
     const placed = [];
     let nodes = 0;
     let maxPlenty = 1;
-    for (const t of types) if (Number.isFinite(remaining[t.brick.id])) maxPlenty = Math.max(maxPlenty, remaining[t.brick.id]);
+    for (const k of Object.keys(remaining)) if (Number.isFinite(remaining[k])) maxPlenty = Math.max(maxPlenty, remaining[k]);
+    // Bricks fixed in place by the design on this layer (a lintel that must
+    // span a door in one piece), laid before the search.
+    const pinned = (opts.pins || []).filter((p) => p.z === z);
 
     const candidatesAt = (ax, ay) => {
       const out = [];
+      const role0 = cells.get(key(ax, ay));
       for (const t of types) {
-        const id = t.brick.id;
-        const have = remaining[id] > 0;
+        const id = t.brick.id, sk = slot(id, role0);
+        const have = remaining[sk] > 0;
         if (!have && !opts.buy) continue;
         for (const [dx, dy, rot] of t.orients) {
           let fits = true, supported = z === 0;
           const role = cells.get(key(ax, ay));
           const belowIds = new Set();
           let held = false;
+          // Held studs along the brick's length: the first and last tell how
+          // far it sticks out past what holds it.
+          let lo = Infinity, hi = -1, nHeld = 0;
           for (let j = 0; j < dy && fits; j++) {
             for (let i = 0; i < dx; i++) {
               const k = key(ax + i, ay + j);
               if (cells.get(k) !== role || covered.has(k)) { fits = false; break; }
-              if (below && below.has(k)) { supported = true; belowIds.add(below.get(k)); }
+              if (below && below.has(k)) {
+                supported = true; belowIds.add(below.get(k)); nHeld++;
+                const a = dx >= dy ? i : j;
+                if (a < lo) lo = a; if (a > hi) hi = a;
+              }
               if (above && above.has(k)) held = true;
             }
           }
@@ -141,12 +172,23 @@ function tileWith(shape, inventory, opts, w) {
           let score = w.area * t.brick.studs;
           if (above && !held) score -= HELD_PENALTY;
           if (z > 0) score += w.bridge * Math.min(belowIds.size - 1, 2);
+          if (opts.overhang && z > 0 && hi >= 0) {
+            // Batch designs: a brick reaching 2+ studs past its last support
+            // is weak; prefer one that spans to the next support instead.
+            const over = Math.max(lo, Math.max(dx, dy) - 1 - hi);
+            if (over >= 2) score -= opts.overhang * (over - 1) * (over - 1);
+            // The batch QA rules, as strong preferences: no brick of 4+
+            // studs on a single stud, no 3+ stud overhang on under 4 studs.
+            if (nHeld === 1 && dx * dy >= 6) continue;
+            if (over >= 3 && nHeld < 4) continue;
+            if (nHeld === 1 && dx * dy >= 4) score -= opts.overhang * 4;
+          }
           if (below && w.seam) score -= w.seam * seamHits(ax, ay, dx, dy, cells, below);
           if (t.brick.studs === 1) score -= w.small;
           else if (t.brick.studs === 2) score -= w.small / 2;
-          if (w.plenty) score += w.plenty * (Number.isFinite(remaining[id]) ? Math.max(0, remaining[id]) / maxPlenty : 1);
+          if (w.plenty) score += w.plenty * (Number.isFinite(remaining[sk]) ? Math.max(0, remaining[sk]) / maxPlenty : 1);
           if (!have) score -= BUY_PENALTY + t.brick.studs;
-          out.push({ id, dx, dy, rot, score });
+          out.push({ id, sk, dx, dy, rot, score });
         }
       }
       // Stable tie-break on area then id keeps runs deterministic.
@@ -164,7 +206,7 @@ function tileWith(shape, inventory, opts, w) {
     const coverable = (cx, cy) => {
       const role = cells.get(key(cx, cy));
       for (const t of types) {
-        if (remaining[t.brick.id] <= 0 && !opts.buy) continue;
+        if (remaining[slot(t.brick.id, role)] <= 0 && !opts.buy) continue;
         for (const [dx, dy] of t.orients) {
           for (let oy = 0; oy < dy; oy++) for (let ox = 0; ox < dx; ox++) {
             const ax = cx - ox, ay = cy - oy;
@@ -190,6 +232,25 @@ function tileWith(shape, inventory, opts, w) {
       return true;
     };
 
+    let pinFail = null;
+    for (const p of pinned) {
+      const t = typeFor(p.dx, p.dy);
+      const role = cells.get(key(p.x, p.y));
+      let ok = !!t && role !== undefined;
+      for (let j = 0; j < p.dy && ok; j++) for (let i = 0; i < p.dx; i++) {
+        const k = key(p.x + i, p.y + j);
+        if (cells.get(k) !== role || covered.has(k)) { ok = false; break; }
+      }
+      const sk = t && slot(t.type, role);
+      if (ok && !(remaining[sk] > 0) && !opts.buy) ok = false;
+      if (!ok) { pinFail = p; break; }
+      const idx = placed.length;
+      placed.push({ type: t.type, x: p.x, y: p.y, z, rot: t.rot, dx: p.dx, dy: p.dy, pinned: true });
+      for (let j = 0; j < p.dy; j++) for (let i = 0; i < p.dx; i++) covered.set(key(p.x + i, p.y + j), idx);
+      remaining[sk]--;
+    }
+    if (pinFail) return { ok: false, layer: z, cell: { x: pinFail.x, y: pinFail.y, z }, strategy: w.name, bricks, used, bought, pin: pinFail };
+
     let cursor = 0;
     const solve = () => {
       while (cursor < order.length && covered.has(order[cursor])) cursor++;
@@ -201,9 +262,9 @@ function tileWith(shape, inventory, opts, w) {
         const idx = placed.length;
         placed.push({ type: c.id, x: ax, y: ay, z, rot: c.rot, dx: c.dx, dy: c.dy });
         for (let j = 0; j < c.dy; j++) for (let i = 0; i < c.dx; i++) covered.set(key(ax + i, ay + j), idx);
-        remaining[c.id]--;
+        remaining[c.sk]--;
         if (neighboursOk(ax, ay, c.dx, c.dy) && solve()) return true;
-        remaining[c.id]++;
+        remaining[c.sk]++;
         for (let j = 0; j < c.dy; j++) for (let i = 0; i < c.dx; i++) covered.delete(key(ax + i, ay + j));
         placed.pop();
         cursor = savedCursor;
@@ -223,14 +284,17 @@ function tileWith(shape, inventory, opts, w) {
     for (const [k, idx] of covered) below.set(k, base + idx);
     for (const p of placed) {
       const role = cells.get(key(p.x, p.y));
-      bricks.push({ type: p.type, x: p.x, y: p.y, z: p.z, rot: p.rot, dx: p.dx, dy: p.dy, role });
-      used[p.type] = (used[p.type] || 0) + 1;
+      const b = { type: p.type, x: p.x, y: p.y, z: p.z, rot: p.rot, dx: p.dx, dy: p.dy, role };
+      if (p.pinned) b.pinned = true;
+      bricks.push(b);
+      const sk = slot(p.type, role);
+      used[sk] = (used[sk] || 0) + 1;
     }
   }
 
-  for (const b of BRICKS) {
-    const extra = (used[b.id] || 0) - owned[b.id];
-    if (extra > 0) bought[b.id] = extra;
+  for (const k of Object.keys(owned)) {
+    const extra = (used[k] || 0) - owned[k];
+    if (extra > 0) bought[k] = extra;
   }
   return { ok: true, layer: shape.layers.length, strategy: w.name, bricks, used, bought };
 }
@@ -280,7 +344,9 @@ function repairConnectivity(shape, result, inventory, opts) {
   const bricks = result.bricks.map((b) => ({ ...b }));
   const used = { ...result.used };
   const allowed = new Set(opts.allowed || BRICKS.map((b) => b.id));
-  const owned = (id) => (allowed.has(id) ? Math.max(0, Math.floor(Number(inventory[id]) || 0)) : 0);
+  const ownedMap = ownedSlots(shape, inventory, opts);
+  const owned = (sk) => ownedMap[sk] || 0;
+  const slot = slotFn(opts);
   for (let round = 0; round < 60; round++) {
     const { roots, layers } = componentRoots(shape, bricks);
     const pieces = new Set(roots).size;
@@ -289,12 +355,14 @@ function repairConnectivity(shape, result, inventory, opts) {
     for (let i = 0; i < bricks.length && !improved; i++) {
       const a = bricks[i];
       const layer = layers[a.z];
+      if (a.pinned) continue;
       for (const horizontal of [true, false]) {
         const nk = horizontal ? key(a.x + a.dx, a.y) : key(a.x, a.y + a.dy);
         const j = layer.get(nk);
         if (j === undefined || roots[j] === roots[i]) continue;
         const b = bricks[j];
-        if (b.role !== a.role || b.z !== a.z) continue;
+        if (b.role !== a.role || b.z !== a.z || b.pinned) continue;
+        const S = (id) => slot(id, a.role);
         if (horizontal ? (b.y !== a.y || b.dy !== a.dy || b.x !== a.x + a.dx) : (b.x !== a.x || b.dx !== a.dx || b.y !== a.y + a.dy)) continue;
         const n = horizontal ? a.dx + b.dx : a.dy + b.dy, cross = horizontal ? a.dy : a.dx;
         const lenA = horizontal ? a.dx : a.dy;
@@ -304,8 +372,8 @@ function repairConnectivity(shape, result, inventory, opts) {
         if (tm && allowed.has(tm.type)) {
           const merged = { ...a, ...tm, dx: horizontal ? n : a.dx, dy: horizontal ? a.dy : n };
           const delta = { ...used };
-          delta[a.type]--; delta[b.type]--; delta[merged.type] = (delta[merged.type] || 0) + 1;
-          if (opts.buy || delta[merged.type] <= owned(merged.type)) {
+          delta[S(a.type)]--; delta[S(b.type)]--; delta[S(merged.type)] = (delta[S(merged.type)] || 0) + 1;
+          if (opts.buy || delta[S(merged.type)] <= owned(S(merged.type))) {
             const trial = bricks.filter((_, k) => k !== j);
             trial[i < j ? i : i - 1] = merged;
             if (components(shape, trial) < pieces) {
@@ -324,8 +392,8 @@ function repairConnectivity(shape, result, inventory, opts) {
           const na = { ...a, ...ta, dx: horizontal ? cut : a.dx, dy: horizontal ? a.dy : cut };
           const nb = { ...a, ...tb, x: horizontal ? a.x + cut : a.x, y: horizontal ? a.y : a.y + cut, dx: horizontal ? n - cut : a.dx, dy: horizontal ? a.dy : n - cut };
           const delta = { ...used };
-          delta[a.type]--; delta[b.type]--; delta[na.type] = (delta[na.type] || 0) + 1; delta[nb.type] = (delta[nb.type] || 0) + 1;
-          if (!opts.buy && [na.type, nb.type].some((id) => delta[id] > owned(id))) continue;
+          delta[S(a.type)]--; delta[S(b.type)]--; delta[S(na.type)] = (delta[S(na.type)] || 0) + 1; delta[S(nb.type)] = (delta[S(nb.type)] || 0) + 1;
+          if (!opts.buy && [na.type, nb.type].some((id) => delta[S(id)] > owned(S(id)))) continue;
           if (a.z > 0) {
             const under = layers[a.z - 1];
             const rests = (q) => { for (let y = q.y; y < q.y + q.dy; y++) for (let x = q.x; x < q.x + q.dx; x++) if (under && under.has(key(x, y))) return true; return false; };
@@ -341,14 +409,14 @@ function repairConnectivity(shape, result, inventory, opts) {
         }
       }
     }
-    if (!improved) improved = retileAcross(shape, bricks, used, owned, allowed, opts, pieces);
+    if (!improved) improved = retileAcross(shape, bricks, used, owned, allowed, opts, pieces, slot);
     if (!improved) break;
   }
   for (const id of Object.keys(used)) if (!used[id]) delete used[id];
   const bought = {};
-  for (const b of BRICKS) {
-    const extra = (used[b.id] || 0) - owned(b.id);
-    if (extra > 0) bought[b.id] = extra;
+  for (const k of Object.keys(used)) {
+    const extra = used[k] - owned(k);
+    if (extra > 0) bought[k] = extra;
   }
   return { ...result, bricks, used, bought };
 }
@@ -362,20 +430,21 @@ function repairConnectivity(shape, result, inventory, opts) {
  * brick supported and in stock and leaves fewer pieces is kept. Changes
  * `bricks` and `used` in place; returns whether it did.
  */
-function retileAcross(shape, bricks, used, owned, allowed, opts, pieces) {
+function retileAcross(shape, bricks, used, owned, allowed, opts, pieces, slot = (id) => id) {
   const { roots, layers } = componentRoots(shape, bricks);
   const size = new Map();
   for (const r of roots) size.set(r, (size.get(r) || 0) + 1);
   const main = [...size.entries()].sort((p, q) => q[1] - p[1])[0][0];
   const kinds = TYPES.filter((t) => allowed.has(t.brick.id));
   for (let i = 0; i < bricks.length; i++) {
-    if (roots[i] === main) continue;
+    if (roots[i] === main || bricks[i].pinned) continue;
     const a = bricks[i], layer = layers[a.z], under = layers[a.z - 1];
+    const S = (id) => slot(id, a.role);
     const partners = new Set();
     for (let y = a.y; y < a.y + a.dy; y++) for (let x = a.x; x < a.x + a.dx; x++) {
       for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
         const j = layer.get(key(nx, ny));
-        if (j !== undefined && j !== i && roots[j] !== roots[i] && bricks[j].role === a.role) partners.add(j);
+        if (j !== undefined && j !== i && roots[j] !== roots[i] && bricks[j].role === a.role && !bricks[j].pinned) partners.add(j);
       }
     }
     for (const j of partners) {
@@ -393,9 +462,9 @@ function retileAcross(shape, bricks, used, owned, allowed, opts, pieces) {
           const same = cover.length === 2 && cover.every((c) => [a, b].some((q) => q.x === c.x && q.y === c.y && q.dx === c.dx && q.dy === c.dy));
           if (same) return;
           const delta = { ...used };
-          delta[a.type]--; delta[b.type]--;
-          for (const c of cover) delta[c.type] = (delta[c.type] || 0) + 1;
-          if (!opts.buy && cover.some((c) => delta[c.type] > owned(c.type))) return;
+          delta[S(a.type)]--; delta[S(b.type)]--;
+          for (const c of cover) delta[S(c.type)] = (delta[S(c.type)] || 0) + 1;
+          if (!opts.buy && cover.some((c) => delta[S(c.type)] > owned(S(c.type)))) return;
           const trial = bricks.filter((_, n) => n !== i && n !== j).concat(cover.map((c) => ({ ...c, z: a.z, role: a.role })));
           if (components(shape, trial) < pieces) found = { trial, delta };
           return;
@@ -447,7 +516,7 @@ function seamHits(ax, ay, dx, dy, cells, below) {
  * Independent checker: proves a tiling is an exact, supported cover that
  * respects inventory. Used by tests and as a guard before showing a plan.
  */
-export function validate(shape, result, inventory, { buy = false } = {}) {
+export function validate(shape, result, inventory, { buy = false, byColor = false } = {}) {
   const errors = [];
   const occ = shape.layers.map(() => new Map());
   const counts = {};
@@ -456,7 +525,8 @@ export function validate(shape, result, inventory, { buy = false } = {}) {
     if (!t) { errors.push(`brick ${i}: unknown type ${b.type}`); return; }
     const [dx, dy] = b.rot ? [t.w, t.l] : [t.l, t.w];
     if (dx !== b.dx || dy !== b.dy) errors.push(`brick ${i}: footprint mismatch`);
-    counts[b.type] = (counts[b.type] || 0) + 1;
+    const ck = byColor ? `${b.role}|${b.type}` : b.type;
+    counts[ck] = (counts[ck] || 0) + 1;
     const layer = shape.layers[b.z];
     if (!layer) { errors.push(`brick ${i}: layer ${b.z} out of range`); return; }
     for (let j = 0; j < dy; j++) for (let k = 0; k < dx; k++) {

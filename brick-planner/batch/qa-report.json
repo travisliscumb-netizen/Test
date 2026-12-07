@@ -1,0 +1,679 @@
+{
+ "inventory": {
+  "file": "batch/inventory-source.json",
+  "sha256": "fbcc11385f979f27327aab995a994c6107958438ace08b272201a1f91980c877",
+  "bricks": 1462
+ },
+ "baseline": {
+  "source": "Brick Planner gallery (src/planner.js GALLERY)",
+  "designs": 124
+ },
+ "checkedAt": "2026-12-07",
+ "summary": {
+  "checked": 22,
+  "passed": 21,
+  "bySize": {
+   "quick": 10,
+   "medium": 10,
+   "big": 1
+  },
+  "byCategory": {
+   "boats": 6,
+   "vehicles": 9,
+   "dinosaurs": 6
+  }
+ },
+ "models": [
+  {
+   "id": "b100-rowing-boat",
+   "name": "Rowing boat",
+   "category": "boats",
+   "size": "quick",
+   "errors": [],
+   "warnings": [],
+   "bricks": 11,
+   "core": 11,
+   "steps": 2,
+   "footprint": [
+    10,
+    4
+   ],
+   "layers": 2,
+   "modules": [
+    "main:boat"
+   ],
+   "stats": {
+    "bricks": 11,
+    "steps": 2,
+    "oneStudGrips": 0,
+    "maxOverhang": 0,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "10x4x2:jp5ato:62",
+   "nearest": null,
+   "ms": 222
+  },
+  {
+   "id": "b100-speedboat",
+   "name": "Speedboat",
+   "category": "boats",
+   "size": "quick",
+   "errors": [],
+   "warnings": [],
+   "bricks": 16,
+   "core": 16,
+   "steps": 4,
+   "footprint": [
+    13,
+    4
+   ],
+   "layers": 3,
+   "modules": [
+    "main:boat"
+   ],
+   "stats": {
+    "bricks": 16,
+    "steps": 4,
+    "oneStudGrips": 0,
+    "maxOverhang": 1,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "13x4x3:1d5ndab:88",
+   "nearest": null,
+   "ms": 220
+  },
+  {
+   "id": "b100-tugboat",
+   "name": "Tugboat",
+   "category": "boats",
+   "size": "quick",
+   "errors": [],
+   "warnings": [],
+   "bricks": 48,
+   "core": 48,
+   "steps": 13,
+   "footprint": [
+    14,
+    6
+   ],
+   "layers": 10,
+   "modules": [
+    "main:tug"
+   ],
+   "stats": {
+    "bricks": 48,
+    "steps": 13,
+    "oneStudGrips": 0,
+    "maxOverhang": 2,
+    "features": 2,
+    "maxLoose": 1
+   },
+   "key": "14x6x10:kfs5ou:260",
+   "nearest": null,
+   "ms": 179
+  },
+  {
+   "id": "b100-houseboat",
+   "name": "Canal houseboat",
+   "category": "boats",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 91,
+   "core": 91,
+   "steps": 16,
+   "footprint": [
+    22,
+    6
+   ],
+   "layers": 9,
+   "modules": [
+    "main:hull",
+    "liftoff:roof"
+   ],
+   "stats": {
+    "bricks": 91,
+    "steps": 16,
+    "oneStudGrips": 0,
+    "maxOverhang": 0,
+    "features": 7,
+    "maxLoose": 1
+   },
+   "key": "22x6x9:mnzrtt:528",
+   "nearest": null,
+   "ms": 232
+  },
+  {
+   "id": "b100-trawler",
+   "name": "Fishing trawler",
+   "category": "boats",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 67,
+   "core": 67,
+   "steps": 13,
+   "footprint": [
+    18,
+    6
+   ],
+   "layers": 9,
+   "modules": [
+    "main:boat"
+   ],
+   "stats": {
+    "bricks": 67,
+    "steps": 13,
+    "oneStudGrips": 0,
+    "maxOverhang": 2,
+    "features": 1,
+    "maxLoose": 1
+   },
+   "key": "18x6x9:piokn2:360",
+   "nearest": null,
+   "ms": 251
+  },
+  {
+   "id": "b100-paddle-steamer",
+   "name": "Paddle steamer",
+   "category": "boats",
+   "size": "big",
+   "errors": [],
+   "warnings": [],
+   "bricks": 204,
+   "core": 204,
+   "steps": 37,
+   "footprint": [
+    28,
+    12
+   ],
+   "layers": 18,
+   "modules": [
+    "main:hull",
+    "liftoff:top"
+   ],
+   "stats": {
+    "bricks": 204,
+    "steps": 37,
+    "oneStudGrips": 0,
+    "maxOverhang": 2,
+    "features": 8,
+    "maxLoose": 1
+   },
+   "key": "12x28x18:1h74m32:1292",
+   "nearest": null,
+   "ms": 516
+  },
+  {
+   "id": "b100-go-kart",
+   "name": "Go-kart",
+   "category": "vehicles",
+   "size": "quick",
+   "errors": [],
+   "warnings": [],
+   "bricks": 13,
+   "core": 13,
+   "steps": 4,
+   "footprint": [
+    7,
+    6
+   ],
+   "layers": 4,
+   "modules": [
+    "main:kart"
+   ],
+   "stats": {
+    "bricks": 13,
+    "steps": 4,
+    "oneStudGrips": 2,
+    "maxOverhang": 1,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "6x7x4:177gdts:54",
+   "nearest": null,
+   "ms": 133
+  },
+  {
+   "id": "b100-motorbike",
+   "name": "Motorbike",
+   "category": "vehicles",
+   "size": "quick",
+   "errors": [],
+   "warnings": [],
+   "bricks": 9,
+   "core": 9,
+   "steps": 5,
+   "footprint": [
+    8,
+    4
+   ],
+   "layers": 5,
+   "modules": [
+    "main:bike"
+   ],
+   "stats": {
+    "bricks": 9,
+    "steps": 5,
+    "oneStudGrips": 0,
+    "maxOverhang": 1,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "4x8x5:zmk2pu:46",
+   "nearest": null,
+   "ms": 134
+  },
+  {
+   "id": "b100-forklift",
+   "name": "Forklift",
+   "category": "vehicles",
+   "size": "quick",
+   "errors": [],
+   "warnings": [],
+   "bricks": 25,
+   "core": 25,
+   "steps": 6,
+   "footprint": [
+    10,
+    4
+   ],
+   "layers": 5,
+   "modules": [
+    "main:lift"
+   ],
+   "stats": {
+    "bricks": 25,
+    "steps": 6,
+    "oneStudGrips": 1,
+    "maxOverhang": 1,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "10x4x5:r2j4e8:100",
+   "nearest": {
+    "id": "gallery:convertible",
+    "similarity": 0.52
+   },
+   "ms": 162
+  },
+  {
+   "id": "b100-excavator",
+   "name": "Excavator",
+   "category": "vehicles",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 94,
+   "core": 94,
+   "steps": 14,
+   "footprint": [
+    15,
+    8
+   ],
+   "layers": 7,
+   "modules": [
+    "main:digger"
+   ],
+   "stats": {
+    "bricks": 94,
+    "steps": 14,
+    "oneStudGrips": 0,
+    "maxOverhang": 1,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "15x8x7:svihs:405",
+   "nearest": null,
+   "ms": 261
+  },
+  {
+   "id": "b100-cement-mixer",
+   "name": "Cement mixer truck",
+   "category": "vehicles",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 78,
+   "core": 78,
+   "steps": 12,
+   "footprint": [
+    14,
+    6
+   ],
+   "layers": 8,
+   "modules": [
+    "main:truck"
+   ],
+   "stats": {
+    "bricks": 78,
+    "steps": 12,
+    "oneStudGrips": 1,
+    "maxOverhang": 2,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "14x6x8:mynzx:432",
+   "nearest": null,
+   "ms": 238
+  },
+  {
+   "id": "b100-steamroller",
+   "name": "Steamroller",
+   "category": "vehicles",
+   "size": "quick",
+   "errors": [],
+   "warnings": [],
+   "bricks": 48,
+   "core": 48,
+   "steps": 11,
+   "footprint": [
+    13,
+    6
+   ],
+   "layers": 8,
+   "modules": [
+    "main:roller"
+   ],
+   "stats": {
+    "bricks": 48,
+    "steps": 11,
+    "oneStudGrips": 0,
+    "maxOverhang": 1,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "13x6x8:10ahq8i:284",
+   "nearest": null,
+   "ms": 211
+  },
+  {
+   "id": "b100-helicopter",
+   "name": "Rescue helicopter",
+   "category": "vehicles",
+   "size": "quick",
+   "errors": [],
+   "warnings": [],
+   "bricks": 29,
+   "core": 29,
+   "steps": 9,
+   "footprint": [
+    15,
+    4
+   ],
+   "layers": 7,
+   "modules": [
+    "main:heli"
+   ],
+   "stats": {
+    "bricks": 29,
+    "steps": 9,
+    "oneStudGrips": 0,
+    "maxOverhang": 6,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "15x4x7:15xbakv:188",
+   "nearest": null,
+   "ms": 209
+  },
+  {
+   "id": "b100-monster-truck",
+   "name": "Monster truck",
+   "category": "vehicles",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 81,
+   "core": 81,
+   "steps": 14,
+   "footprint": [
+    12,
+    8
+   ],
+   "layers": 8,
+   "modules": [
+    "main:truck"
+   ],
+   "stats": {
+    "bricks": 81,
+    "steps": 14,
+    "oneStudGrips": 0,
+    "maxOverhang": 1,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "12x8x8:1i1apwi:458",
+   "nearest": null,
+   "ms": 232
+  },
+  {
+   "id": "b100-garbage-truck",
+   "name": "Bin lorry",
+   "category": "vehicles",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 87,
+   "core": 87,
+   "steps": 12,
+   "footprint": [
+    16,
+    6
+   ],
+   "layers": 6,
+   "modules": [
+    "main:truck"
+   ],
+   "stats": {
+    "bricks": 87,
+    "steps": 12,
+    "oneStudGrips": 0,
+    "maxOverhang": 2,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "16x6x6:jq0lnq:458",
+   "nearest": null,
+   "ms": 233
+  },
+  {
+   "id": "b100-t-rex",
+   "name": "T. rex",
+   "category": "dinosaurs",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 72,
+   "core": 72,
+   "steps": 15,
+   "footprint": [
+    20,
+    6
+   ],
+   "layers": 14,
+   "modules": [
+    "main:rex"
+   ],
+   "stats": {
+    "bricks": 72,
+    "steps": 15,
+    "oneStudGrips": 2,
+    "maxOverhang": 2,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "20x6x14:1nnqj9i:394",
+   "nearest": null,
+   "ms": 281
+  },
+  {
+   "id": "b100-triceratops",
+   "name": "Triceratops",
+   "category": "dinosaurs",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 55,
+   "core": 55,
+   "steps": 11,
+   "footprint": [
+    16,
+    6
+   ],
+   "layers": 8,
+   "modules": [
+    "main:tri"
+   ],
+   "stats": {
+    "bricks": 55,
+    "steps": 11,
+    "oneStudGrips": 0,
+    "maxOverhang": 2,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "16x6x8:zx2n1v:328",
+   "nearest": null,
+   "ms": 292
+  },
+  {
+   "id": "b100-stegosaurus",
+   "name": "Stegosaurus",
+   "category": "dinosaurs",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 65,
+   "core": 65,
+   "steps": 13,
+   "footprint": [
+    17,
+    6
+   ],
+   "layers": 10,
+   "modules": [
+    "main:steg"
+   ],
+   "stats": {
+    "bricks": 65,
+    "steps": 13,
+    "oneStudGrips": 0,
+    "maxOverhang": 2,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "17x6x10:15pjb1c:350",
+   "nearest": null,
+   "ms": 223
+  },
+  {
+   "id": "b100-dino-egg",
+   "name": "Hatching dinosaur egg",
+   "category": "dinosaurs",
+   "size": "quick",
+   "errors": [],
+   "warnings": [],
+   "bricks": 17,
+   "core": 17,
+   "steps": 8,
+   "footprint": [
+    11,
+    6
+   ],
+   "layers": 6,
+   "modules": [
+    "main:egg",
+    "separate:shell"
+   ],
+   "stats": {
+    "bricks": 17,
+    "steps": 8,
+    "oneStudGrips": 1,
+    "maxOverhang": 1,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "11x6x6:uqpjt8:108",
+   "nearest": null,
+   "ms": 149
+  },
+  {
+   "id": "b100-ankylosaurus",
+   "name": "Ankylosaurus",
+   "category": "dinosaurs",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 61,
+   "core": 61,
+   "steps": 10,
+   "footprint": [
+    18,
+    6
+   ],
+   "layers": 6,
+   "modules": [
+    "main:anky"
+   ],
+   "stats": {
+    "bricks": 61,
+    "steps": 10,
+    "oneStudGrips": 0,
+    "maxOverhang": 4,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "18x6x6:1knu35n:360",
+   "nearest": null,
+   "ms": 207
+  },
+  {
+   "id": "b100-spinosaurus",
+   "name": "Spinosaurus",
+   "category": "dinosaurs",
+   "size": "medium",
+   "errors": [
+    "plan: Module spino: no arrangement from the pile at layer 9"
+   ],
+   "warnings": [],
+   "ms": 95
+  },
+  {
+   "id": "b100-pterodactyl",
+   "name": "Pterodactyl on a rock",
+   "category": "dinosaurs",
+   "size": "quick",
+   "errors": [],
+   "warnings": [],
+   "bricks": 25,
+   "core": 25,
+   "steps": 7,
+   "footprint": [
+    16,
+    6
+   ],
+   "layers": 7,
+   "modules": [
+    "main:rock",
+    "separate:ptero"
+   ],
+   "stats": {
+    "bricks": 25,
+    "steps": 7,
+    "oneStudGrips": 1,
+    "maxOverhang": 2,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "16x6x7:16cyr10:204",
+   "nearest": {
+    "id": "gallery:boxtruck",
+    "similarity": 0.24
+   },
+   "ms": 182
+  }
+ ]
+}
