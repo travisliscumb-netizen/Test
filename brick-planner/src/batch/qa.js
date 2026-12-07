@@ -45,8 +45,12 @@ function index(plan) {
   return { all, byModule, overlaps };
 }
 
-/** Would module m, slid by (dx,dy,dz) step after step, ever hit another module before leaving the model's box? */
-function sweepFree(plan, idx, m, [dx, dy, dz]) {
+/**
+ * Would module m, slid by (dx,dy,dz) step after step, ever hit another
+ * module before leaving the model's box? Lift-off sections count only when
+ * `liftFirst` is false: with it, they are lifted off before m comes out.
+ */
+function sweepFree(plan, idx, m, [dx, dy, dz], liftFirst = false) {
   const cells = idx.byModule[m];
   const [W, D] = plan.footprintStuds, H = plan.layers;
   for (let s = 1; s < W + D + H + 2; s++) {
@@ -55,7 +59,7 @@ function sweepFree(plan, idx, m, [dx, dy, dz]) {
       const nx = x + dx * s, ny = y + dy * s, nz = z + dz * s;
       if (nx >= 0 && ny >= 0 && nx < W && ny < D && nz < H) outside = false;
       const o = idx.all.get(K(nx, ny, nz));
-      if (o !== undefined && plan.bricks[o].module !== m) return false;
+      if (o !== undefined && plan.bricks[o].module !== m && !(liftFirst && plan.modules[plan.bricks[o].module].kind === 'liftoff')) return false;
     }
     if (outside) return true;
   }
@@ -165,7 +169,8 @@ export function checkPlan(plan, pools) {
   plan.modules.forEach((m, mi) => {
     if (m.kind === 'main') return;
     if (m.kind === 'liftoff') {
-      if (!sweepFree(plan, idx, mi, DIRS.up)) errors.push(`lift-off: ${m.name} catches on something when lifted`);
+      // Lift-off sections come off top down, so the ones above are already off.
+      if (!sweepFree(plan, idx, mi, DIRS.up, true)) errors.push(`lift-off: ${m.name} catches on something when lifted`);
       const cells = idx.byModule[mi];
       const zb = Math.min(...cells.map((c) => c[2]));
       const bottom = cells.filter((c) => c[2] === zb);
@@ -182,7 +187,12 @@ export function checkPlan(plan, pools) {
         const rest = cells.filter(([x, y, z]) => z === zb && idx.all.has(K(x, y, z - 1)));
         if (rest.length < 2) errors.push(`rests: ${m.name} would float: it stands on ${rest.length} studs`);
       }
-      const free = Object.entries(DIRS).filter(([, d]) => sweepFree(plan, idx, mi, d)).map(([k]) => k);
+      let free = Object.entries(DIRS).filter(([, d]) => sweepFree(plan, idx, mi, d)).map(([k]) => k);
+      m.liftFirst = false;
+      if (!free.length) {
+        free = Object.entries(DIRS).filter(([, d]) => sweepFree(plan, idx, mi, d, true)).map(([k]) => k);
+        m.liftFirst = free.length > 0;
+      }
       if (!free.length) errors.push(`removal: ${m.name} is boxed in and can't be taken out`);
       m.removable = free;
     }
@@ -196,8 +206,11 @@ export function checkPlan(plan, pools) {
     featureCount++;
     if (f.type === 'door' || f.type === 'window') errors.push(...checkOpening(plan, idx, f, o));
     else if (f.type === 'room') {
+      // Clear of the building itself (main and lift-off sections); furniture
+      // and vehicles (separate models, add-ons) may stand in it.
+      const fixedAt = (x, y, z) => { const i = idx.all.get(K(x, y, z)); return i !== undefined && ['main', 'liftoff'].includes(plan.modules[plan.bricks[i].module].kind); };
       for (let z = f.z; z < f.z + f.h; z++) for (let y = f.y; y < f.y + f.d; y++) for (let x = f.x; x < f.x + f.w; x++) {
-        if (idx.all.has(K(x - o[0], y - o[1], z))) { errors.push(`${f.id}: room not clear at (${x},${y},${z})`); z = Infinity; break; }
+        if (fixedAt(x - o[0], y - o[1], z)) { errors.push(`${f.id}: room not clear at (${x},${y},${z})`); z = Infinity; y = Infinity; break; }
       }
       if (f.z > 0) {
         let gaps = 0;

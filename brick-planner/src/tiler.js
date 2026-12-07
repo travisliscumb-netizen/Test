@@ -114,6 +114,13 @@ function tileWith(shape, inventory, opts, w) {
   const slot = slotFn(opts);
   const owned = ownedSlots(shape, inventory, opts);
   const remaining = { ...owned };
+  // Pinned bricks are set aside before any layer is laid, so a lower layer
+  // can't use up the one long brick a span higher up needs.
+  for (const p of opts.pins || []) {
+    const t = typeFor(p.dx, p.dy), layer = shape.layers[p.z];
+    const role = layer && layer.get(key(p.x, p.y));
+    if (t && role !== undefined) remaining[slot(t.type, role)]--;
+  }
   const bought = {};
   const used = {};
   const bricks = [];
@@ -242,12 +249,11 @@ function tileWith(shape, inventory, opts, w) {
         if (cells.get(k) !== role || covered.has(k)) { ok = false; break; }
       }
       const sk = t && slot(t.type, role);
-      if (ok && !(remaining[sk] > 0) && !opts.buy) ok = false;
+      if (ok && !(remaining[sk] >= 0) && !opts.buy) ok = false;
       if (!ok) { pinFail = p; break; }
       const idx = placed.length;
       placed.push({ type: t.type, x: p.x, y: p.y, z, rot: t.rot, dx: p.dx, dy: p.dy, pinned: true });
       for (let j = 0; j < p.dy; j++) for (let i = 0; i < p.dx; i++) covered.set(key(p.x + i, p.y + j), idx);
-      remaining[sk]--;
     }
     if (pinFail) return { ok: false, layer: z, cell: { x: pinFail.x, y: pinFail.y, z }, strategy: w.name, bricks, used, bought, pin: pinFail };
 

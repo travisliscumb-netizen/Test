@@ -148,4 +148,59 @@ export const VEHICLES = [
     m.box(14, 1, 4, 2, 4, 1, 'Clear').box(12, 0, 4, 2, 6, 1, 'Green').box(14, 0, 4, 2, 1, 1, 'Green').box(14, 5, 4, 2, 1, 1, 'Green');
     m.box(12, 0, 5, 4, 6, 1, 'White');
   }),
+
+  model({
+    id: 'b100-fire-station', name: 'Fire station with fire engine', category: 'vehicles', size: 'big', difficulty: 'hard', who: 'together',
+    blurb: 'A red fire station with a tall open engine bay, an office with its own door and window, a hose-drying tower, a grey roof that lifts off with a yellow warning light, and a fire engine that drives in and out of the bay.',
+    play: ['Drive the fire engine out of the bay', 'Lift the roof to reach the office'],
+    fixed: [WHEELS, 'The bay is an opening: there is no roller door.'],
+  }, (c) => {
+    const m = c.module('station', 'Fire station', 'main');
+    m.walls(0, 0, 0, 16, 12, 7, 2, 'Red');
+    m.box(8, 2, 0, 2, 8, 7, 'Red');
+    m.door('bay', 2, 0, 0, 6, 6, 'x', 2, { label: 'Engine bay', lf: 'Red' });
+    m.door('office-door', 11, 0, 0, 2, 4, 'x', 2, { label: 'Office door' });
+    m.window('office-window', 14, 5, 2, 2, 2, 'y', 2);
+    m.window('bay-window', 0, 5, 2, 2, 2, 'y', 2);
+    m.room('bay-room', 2, 2, 0, 6, 8, 6, 'bay', 'Engine bay');
+    m.room('office', 10, 2, 0, 4, 8, 4, 'office-door', 'Office');
+    m.box(16, 7, 0, 4, 5, 10, 'Red').walls(16, 7, 10, 4, 5, 1, 1, 'White');
+    const roof = c.module('roof', 'Roof', 'liftoff', [0, 0, 7]);
+    roof.box(0, 0, 0, 16, 12, 2, 'Grey');
+    roof.box(11, 5, 2, 2, 2, 1, 'TYellow');
+    const t = c.module('engine', 'Fire engine', 'separate', [3, 2, 0]);
+    t.box(0, 1, 0, 4, 2, 1, 'Black').box(0, 5, 0, 4, 2, 1, 'Black');
+    t.box(1, 3, 0, 2, 2, 1, 'Grey');
+    t.box(0, 0, 1, 4, 8, 1, 'Red');
+    t.box(0, 0, 2, 4, 3, 2, 'Red');
+    t.box(1, 0, 3, 2, 1, 1, 'Clear');
+    t.box(0, 3, 2, 4, 5, 1, 'Red');
+    t.box(1, 3, 3, 2, 5, 1, 'Grey');
+    t.box(0, 0, 4, 4, 3, 1, 'Red');
+    c.fits('engine-out', 'engine', 'bay', '-y');
+  }),
+
+  model({
+    id: 'b100-hangar', name: 'Aircraft hangar with plane', category: 'vehicles', size: 'big', difficulty: 'hard', who: 'together',
+    blurb: 'A big grey hangar with a 10-stud-wide door, side windows and a stepped blue roof that lifts off, and a white propeller plane with red wings that rolls out through the door.',
+    play: ['Push the plane out to the runway', 'Lift the roof off to look inside'],
+    fixed: ['The plane\'s propeller and wheels are bricks and do not turn.'],
+  }, (c) => {
+    const m = c.module('hangar', 'Hangar', 'main');
+    m.walls(0, 0, 0, 18, 16, 7, 2, 'Grey');
+    m.door('hangar-door', 4, 0, 0, 10, 6, 'x', 2, { label: 'Hangar door' });
+    m.window('h-w1', 0, 6, 3, 4, 2, 'y', 2).window('h-w2', 16, 6, 3, 4, 2, 'y', 2);
+    m.room('hall', 2, 2, 0, 14, 12, 6, 'hangar-door', 'Hangar floor');
+    const roof = c.module('roof', 'Roof', 'liftoff', [0, 0, 7]);
+    roof.gable(0, 0, 0, 18, 16, 'Blue', 'y', 'Blue');
+    const p = c.module('plane', 'Plane', 'separate', [4, 3, 0]);
+    p.box(4, 0, 0, 2, 2, 1, 'Black').box(4, 8, 0, 2, 2, 1, 'Black');
+    p.box(4, 0, 1, 2, 10, 2, 'White');
+    p.box(0, 3, 2, 10, 2, 1, 'Red');
+    p.box(4, 0, 3, 2, 2, 1, 'Clear').box(4, 2, 3, 2, 2, 1, 'White');
+    p.box(2, 8, 3, 6, 2, 1, 'Red').box(4, 9, 4, 2, 1, 1, 'White');
+    p.box(4, -1, 1, 2, 1, 1, 'Grey');
+    c.fits('plane-out', 'plane', 'hangar-door', '-y');
+  }),
 ];
+
