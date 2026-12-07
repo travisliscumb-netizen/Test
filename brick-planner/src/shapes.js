@@ -11,9 +11,14 @@ import { TOWER_BUILDS } from './builds/towers.js';
 import { VEHICLE_BUILDS } from './builds/vehicles.js';
 import { NATURE_BUILDS, TREE_SIZES, addTree } from './builds/nature.js';
 import { FUN_BUILDS, cleanSignText } from './builds/fun.js';
+import { TOWN_BUILDS } from './builds/town.js';
+import { SPACE_BUILDS } from './builds/space.js';
+import { ANIMAL_BUILDS } from './builds/animals.js';
+import { MORE_BUILDS } from './builds/more.js';
 import { Shape, clampInt } from './geometry.js';
 
-export const BUILDS = [...HOUSE_BUILDS, ...CASTLE_BUILDS, ...TOWER_BUILDS, ...VEHICLE_BUILDS, ...NATURE_BUILDS, ...FUN_BUILDS];
+export const BUILDS = [...HOUSE_BUILDS, ...CASTLE_BUILDS, ...TOWER_BUILDS, ...VEHICLE_BUILDS, ...NATURE_BUILDS, ...FUN_BUILDS,
+  ...TOWN_BUILDS, ...SPACE_BUILDS, ...ANIMAL_BUILDS, ...MORE_BUILDS];
 
 export const BUILD_BY_ID = Object.fromEntries(BUILDS.map((b) => [b.id, b]));
 

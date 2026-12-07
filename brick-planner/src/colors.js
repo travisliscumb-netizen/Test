@@ -46,6 +46,13 @@ export const ROLE_LEGO = Object.freeze({
   sand: 5, snow: 1, hat: 26, carrot: 106, star: 24, letter: 26, sign: 24, clock: 1,
   'm-red': 21, 'm-orange': 106, 'm-yellow': 24, 'm-green': 37, 'm-blue': 23,
   'm-purple': 268, 'm-pink': 222, 'm-black': 26,
+  // town, space and more
+  iron: 199, glass2: 42, solar: 140, sub: 24, stem: 5, cap: 21, cactus: 141, pot: 38, rock: 308, lava: 106,
+  plinth: 26, heart: 21, 'chess-w': 1, 'chess-b': 26, gold: 191, canvas: 28,
+  // animals
+  eye: 26, beak: 106, 'a-dog': 312, 'a-cat': 106, 'a-horse': 192, 'a-cow': 1, 'a-spot': 26, 'a-pig': 222,
+  'a-snout': 221, 'a-sheep': 1, 'a-face': 26, 'a-elephant': 194, 'a-giraffe': 191, 'a-spot2': 192,
+  'a-dino': 37, 'a-penguin': 26, 'a-duck': 24, 'a-owl': 192, 'a-owl2': 5, 'a-hen': 1,
 });
 
 export const ROLE_COLORS = Object.freeze(Object.fromEntries(Object.entries(ROLE_LEGO).map(([r, id]) => [r, hexOf(id)])));
@@ -63,6 +70,13 @@ export const ROLE_LABELS = Object.freeze({
   sign: 'Sign board', clock: 'Clock faces',
   'm-red': 'Red', 'm-orange': 'Orange', 'm-yellow': 'Yellow', 'm-green': 'Green', 'm-blue': 'Blue',
   'm-purple': 'Purple', 'm-pink': 'Pink', 'm-black': 'Black',
+  iron: 'Dark metal', glass2: 'See-through domes', solar: 'Solar panels', sub: 'Submarine hull', stem: 'Stem',
+  cap: 'Cap', cactus: 'Cactus', pot: 'Pot', rock: 'Rock', lava: 'Lava', plinth: 'Plinth', heart: 'Heart',
+  'chess-w': 'White piece', 'chess-b': 'Black piece', gold: 'Gold', canvas: 'Canvas',
+  eye: 'Eyes', beak: 'Beaks and feet', 'a-dog': 'Dog', 'a-cat': 'Cat', 'a-horse': 'Horse', 'a-cow': 'Cow',
+  'a-spot': 'Black patches', 'a-pig': 'Pig', 'a-snout': 'Snout', 'a-sheep': 'Wool', 'a-face': 'Face',
+  'a-elephant': 'Elephant', 'a-giraffe': 'Giraffe', 'a-spot2': 'Brown patches', 'a-dino': 'Dinosaur',
+  'a-penguin': 'Penguin', 'a-duck': 'Duck', 'a-owl': 'Owl', 'a-owl2': 'Owl chest', 'a-hen': 'Hen',
 });
 
 /**

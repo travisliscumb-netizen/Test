@@ -209,3 +209,47 @@ export function cone(s, cx, cy, D, z0, role, hold = 1) {
   for (let d = D; d >= 1; d -= 2) for (let h = 0; h < hold; h++) disc(s, cx, cy, d, z++, role);
   return z;
 }
+
+/**
+ * A round shape turned on a lathe: one diameter per layer from z0 up. Solid
+ * discs, or rings `wall` studs thick when `wall` > 0 (a solid floor is laid
+ * first so the ring has something to stand on). Diameters should change by
+ * at most 2 per layer (one stud on each side) so every course is held.
+ *
+ * A round course that is wider than the one below cannot be laid: at each
+ * diagonal step two overhanging studs and the corner between them all need
+ * the same two held studs. A square that grows does work (its corner is one
+ * 2 × 2 on the held diagonal stud), so a course that grows, and the course
+ * under it, are laid square; and so is anything 4 studs or less across (a
+ * 4-stud disc is a plus sign, which cannot sit on a 2 × 2).
+ * Returns the layer above the top.
+ */
+export function lathe(s, cx, cy, diameters, z0, role, wall = 0) {
+  const grows = (i) => i > 0 && diameters[i] > diameters[i - 1];
+  diameters.forEach((d, i) => {
+    if (d <= 0) return;
+    const z = z0 + i;
+    const square = d <= 4 || grows(i) || grows(i + 1);
+    const ring = wall > 0 && i > 0 && d > 2 * wall + 1;
+    if (square) {
+      const x0 = Math.round(cx - d / 2), y0 = Math.round(cy - d / 2);
+      if (ring) s.ring(x0, y0, d, d, wall, z, role); else s.rect(x0, y0, d, d, z, role);
+    } else if (ring) circleRing(s, cx, cy, d, wall, z, role);
+    else disc(s, cx, cy, d, z, role);
+  });
+  return z0 + diameters.length;
+}
+
+/** Scale a shape by a whole number: every cell becomes k × k × k cells. Wheels scale too. */
+export function scaleShape(src, k) {
+  if (k === 1) return src;
+  const s = new Shape(src.width * k, src.depth * k);
+  src.layers.forEach((layer, z) => {
+    for (const [key, role] of layer) {
+      const x = key % 4096, y = Math.floor(key / 4096);
+      for (let dz = 0; dz < k; dz++) s.rect(x * k, y * k, k, k, z * k + dz, role);
+    }
+  });
+  s.wheels = src.wheels.map((w) => ({ x: w.x * k, y: w.y * k, w: w.w * k }));
+  return s;
+}

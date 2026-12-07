@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import { GROUPS } from '../src/planner.js';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -141,7 +142,7 @@ try {
     await page.click('.tabs a[data-tab="gallery"]');
     await page.waitForSelector('.idea', { timeout: 30000 });
     assert.ok(await page.locator('.idea').count() >= 75);
-    assert.equal(await page.locator('#gallery .group-title').count(), 6);
+    assert.equal(await page.locator('#gallery .group-title').count(), GROUPS.length);
     assert.ok(await page.locator('.idea svg.iso polygon').count() > 0);
     assert.ok(await page.locator('.badge.ready').count() >= 1, 'something is ready for the example pile');
     assert.ok(await page.locator('.badge.short').count() >= 1);

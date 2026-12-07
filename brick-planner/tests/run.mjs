@@ -4,8 +4,9 @@
 import assert from 'node:assert/strict';
 import { BRICKS, BRICK_BY_ID, INVENTORY_PRESETS, WHEEL_SET, SYSTEM, TUBE_OUTER_DIAMETER, brickDimensions, spanMM, areaFromStuds, interiorArea, stackHeightMM } from '../src/bricks.js';
 import { BUILDS, BUILD_BY_ID, Shape, defaultParams, sanitizeParams, houseLot } from '../src/shapes.js';
+import { lathe, disc } from '../src/geometry.js';
 import { tile, validate, key, components } from '../src/tiler.js';
-import { planBuild, fitLargest, buildIdeas, buildGallery, GALLERY, inventoryStuds, inventoryCount } from '../src/planner.js';
+import { planBuild, fitLargest, buildIdeas, buildGallery, GALLERY, GROUPS, inventoryStuds, inventoryCount } from '../src/planner.js';
 import { colorFor, ROLE_COLORS, ROLE_LABELS, ROLE_LEGO, SWATCHES, WHITE, BASEPLATE_COLOR, DEFAULT_SOLID, isTrans, colorLabel, nearestSolid } from '../src/colors.js';
 import { LEGO_COLORS, COLOR_BY_ID, SOLID_COLORS } from '../src/palette.js';
 import { TYPE_COLORS, TYPE_LEGO } from '../src/bricks.js';
@@ -475,11 +476,13 @@ test('gallery with the huge collection: everything is ready', () => {
   const notReady = g.filter((x) => !x.full.buildable).map((x) => x.label);
   assert.deepEqual(notReady, []);
 });
-test('gallery: at least 75 designs in six groups, unique keys, each in one piece', () => {
-  assert.ok(GALLERY.length >= 75, `${GALLERY.length} designs`);
+test('gallery: at least 120 designs in nine groups, unique keys, each in one piece', () => {
+  assert.ok(GALLERY.length >= 120, `${GALLERY.length} designs`);
   assert.equal(new Set(GALLERY.map((g) => g.key)).size, GALLERY.length);
   const groups = new Set(GALLERY.map((g) => BUILD_BY_ID[g.buildId].group));
-  assert.deepEqual([...groups].sort(), ['castles', 'fun', 'houses', 'nature', 'towers', 'vehicles']);
+  assert.deepEqual([...groups].sort(), ['animals', 'castles', 'fun', 'houses', 'nature', 'space', 'towers', 'town', 'vehicles']);
+  assert.deepEqual([...groups].sort(), GROUPS.map(([g]) => g).sort(), 'every group has a heading');
+  for (const b of BUILDS) assert.ok(GALLERY.some((g) => g.buildId === b.id), `${b.id} is in the gallery`);
   for (const item of GALLERY) {
     const p = planBuild(item.buildId, item.params, UNLIMITED);
     assert.ok(p.ok, item.label);
@@ -692,6 +695,44 @@ test('file: junk is refused with a clear message', () => {
   assert.throws(() => parseInventory('{nope'), /not valid JSON/);
   assert.throws(() => parseInventory('{"a":1}'), /no "bricks" section/);
   assert.throws(() => parseInventory('{"format":"other","bricks":{}}'), /Unknown inventory format/);
+});
+
+group('more designs (v8)');
+const MINE = { ...stockTotals(COLL.stock), ...COLL.parts };
+test('lathe: a course wider than the one below is laid square; shrinking courses stay round', () => {
+  const s = new Shape(10, 10);
+  lathe(s, 5, 5, [6, 8, 8, 6], 0, 'x');
+  const n = (z) => s.layers[z].size;
+  assert.equal(n(0), 36, 'under a growing course: square 6 × 6');
+  assert.equal(n(1), 64, 'growing course: square 8 × 8');
+  assert.ok(n(2) < 64 && n(3) < 36, 'courses that do not grow are round');
+  const r = tile(s, UNLIMITED, { connected: true });
+  assert.ok(r.ok); assert.equal(components(s, r.bricks), 1);
+  // The round version of the same profile cannot be laid: that is why.
+  const round = new Shape(10, 10);
+  [6, 8].forEach((d, z) => disc(round, 5, 5, d, z, 'x'));
+  assert.equal(tile(round, UNLIMITED, { connected: true }).ok, false);
+});
+test('fitLargest finds a size low on a long ladder within the gallery\'s attempt limit', () => {
+  // The 28-stud liner needs more 1 × 1 bricks than the pile has; the ship's
+  // ladder has 13 lengths, and the gallery allows 6 attempts.
+  assert.equal(planBuild('ship', { kind: 'liner', length: 28, width: 8 }, MINE, COLL.stock).buildable, false);
+  const f = fitLargest('ship', { kind: 'liner', length: 28, width: 8 }, MINE, { maxAttempts: 6, stock: COLL.stock });
+  assert.ok(f && f.buildable && f.boughtCount === 0, 'a smaller liner fits');
+  assert.ok(f.params.length < 28);
+});
+test('every new design can be built from my collection in some size, in one piece', () => {
+  const NEW_GROUPS = new Set(['town', 'space', 'animals']);
+  const NEW_TYPES = new Set(['ship', 'submarine', 'igloo', 'mushroom', 'cactus', 'volcano', 'heart', 'chess', 'trophy', 'vase', 'tent']);
+  const items = GALLERY.filter((g) => NEW_TYPES.has(g.buildId) || NEW_GROUPS.has(BUILD_BY_ID[g.buildId].group));
+  assert.ok(items.length >= 45, `${items.length} new designs`);
+  for (const item of items) {
+    const full = planBuild(item.buildId, item.params, MINE, COLL.stock);
+    const plan = full.buildable ? full : fitLargest(item.buildId, item.params, MINE, { maxAttempts: 6, stock: COLL.stock });
+    assert.ok(plan && plan.buildable, `${item.label}: nothing fits`);
+    assert.equal(plan.boughtCount, 0, item.label);
+    assert.equal(plan.pieces, 1, `${item.label} comes apart`);
+  }
 });
 
 group('plan analysis (debug checks)');

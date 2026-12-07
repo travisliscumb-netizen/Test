@@ -41,6 +41,7 @@ const STRATEGIES = [
 
 const NODE_BUDGET_PER_LAYER = 6000;
 const BUY_PENALTY = 40;
+const HELD_PENALTY = 60; // a ground brick nothing sits on (see `above`)
 
 /** Orientations of a brick type as [dx, dy] footprints (dx along x). */
 function orientations(brick) {
@@ -73,6 +74,18 @@ export function tile(shape, inventory, opts = {}) {
     }
     last = last && last.layer >= result.layer ? last : result;
   }
+  // Still in pieces: the usual cause is a ground brick that nothing sits on
+  // (the edge of a step or a rim). Try again with every ground brick made to
+  // reach the layer above. Only shapes that came apart pay for this.
+  if (firstOk && !shape.baseplate) {
+    for (const strategy of STRATEGIES) {
+      const result = tileWith(shape, inventory, opts, { ...strategy, heldGround: true });
+      if (!result.ok) continue;
+      if (isConnected(shape, result.bricks)) return result;
+      const fixed = repairConnectivity(shape, result, inventory, opts);
+      if (isConnected(shape, fixed.bricks)) return fixed;
+    }
+  }
   return firstOk || last;
 }
 
@@ -93,6 +106,11 @@ function tileWith(shape, inventory, opts, w) {
     const order = [...cells.keys()].sort(z % 2 === 0
       ? (a, b) => a - b
       : (a, b) => (a % KEY) - (b % KEY) || a - b);
+    // Ground bricks of a free-standing model are joined to the rest only by
+    // the bricks laid on them, so prefer ground bricks that reach a cell of
+    // the layer above: a brick that nothing will sit on (an exposed step or
+    // rim) would be a loose piece.
+    const above = z === 0 && opts.connected && !shape.baseplate && shape.layers[1] && shape.layers[1].size ? shape.layers[1] : null;
     const covered = new Map(); // cellKey -> index into `placed`
     const placed = [];
     let nodes = 0;
@@ -109,15 +127,19 @@ function tileWith(shape, inventory, opts, w) {
           let fits = true, supported = z === 0;
           const role = cells.get(key(ax, ay));
           const belowIds = new Set();
+          let held = false;
           for (let j = 0; j < dy && fits; j++) {
             for (let i = 0; i < dx; i++) {
               const k = key(ax + i, ay + j);
               if (cells.get(k) !== role || covered.has(k)) { fits = false; break; }
               if (below && below.has(k)) { supported = true; belowIds.add(below.get(k)); }
+              if (above && above.has(k)) held = true;
             }
           }
           if (!fits || !supported) continue;
+          if (above && !held && w.heldGround) continue;
           let score = w.area * t.brick.studs;
+          if (above && !held) score -= HELD_PENALTY;
           if (z > 0) score += w.bridge * Math.min(belowIds.size - 1, 2);
           if (below && w.seam) score -= w.seam * seamHits(ax, ay, dx, dy, cells, below);
           if (t.brick.studs === 1) score -= w.small;
@@ -136,6 +158,9 @@ function tileWith(shape, inventory, opts, w) {
     // nothing underneath must still be coverable by some brick that reaches a
     // supported cell. Overhangs are where the search dead-ends, and catching
     // them at once instead of many cells later keeps the search small.
+    // `holds` is the set a brick must reach: the layer below, or on the
+    // ground in held-ground mode, the layer above.
+    const holds = z === 0 ? (w.heldGround ? above : null) : below;
     const coverable = (cx, cy) => {
       const role = cells.get(key(cx, cy));
       for (const t of types) {
@@ -147,7 +172,7 @@ function tileWith(shape, inventory, opts, w) {
             for (let j = 0; j < dy && fits; j++) for (let i = 0; i < dx; i++) {
               const k = key(ax + i, ay + j);
               if (cells.get(k) !== role || covered.has(k)) { fits = false; break; }
-              if (below.has(k)) sup = true;
+              if (holds.has(k)) sup = true;
             }
             if (fits && sup) return true;
           }
@@ -156,11 +181,11 @@ function tileWith(shape, inventory, opts, w) {
       return false;
     };
     const neighboursOk = (ax, ay, dx, dy) => {
-      if (z === 0 || !below) return true;
+      if (!holds) return true;
       for (let i = -1; i <= dx; i++) for (let j = -1; j <= dy; j++) {
         if ((i >= 0 && i < dx && j >= 0 && j < dy) || ((i < 0 || i >= dx) && (j < 0 || j >= dy))) continue;
         const k = key(ax + i, ay + j);
-        if (cells.has(k) && !covered.has(k) && !below.has(k) && !coverable(ax + i, ay + j)) return false;
+        if (cells.has(k) && !covered.has(k) && !holds.has(k) && !coverable(ax + i, ay + j)) return false;
       }
       return true;
     };
@@ -245,9 +270,11 @@ function componentRoots(shape, bricks) {
  * Join separate pieces by moving the joint between two neighbouring bricks
  * of one colour. Two bricks side by side in a line (say a 1 × 4 and a 1 × 4)
  * are re-cut into another pair covering the same strip (a 1 × 2 and a 1 × 6),
- * so the joint no longer lines up with the joints above and below. Only
- * changes that keep every brick supported and within the inventory (unless
- * buying is allowed) are made, and only when they reduce the piece count.
+ * so the joint no longer lines up with the joints above and below; or, when
+ * a brick that long exists, merged into one (a 1 × 1 and a 1 × 3 into a
+ * 1 × 4), which removes the joint. Only changes that keep every brick
+ * supported and within the inventory (unless buying is allowed) are made,
+ * and only when they reduce the piece count.
  */
 function repairConnectivity(shape, result, inventory, opts) {
   const bricks = result.bricks.map((b) => ({ ...b }));
@@ -271,6 +298,24 @@ function repairConnectivity(shape, result, inventory, opts) {
         if (horizontal ? (b.y !== a.y || b.dy !== a.dy || b.x !== a.x + a.dx) : (b.x !== a.x || b.dx !== a.dx || b.y !== a.y + a.dy)) continue;
         const n = horizontal ? a.dx + b.dx : a.dy + b.dy, cross = horizontal ? a.dy : a.dx;
         const lenA = horizontal ? a.dx : a.dy;
+        // Merge: one brick over the whole strip (it rests on whatever held
+        // either brick, so support is kept).
+        const tm = horizontal ? typeFor(n, cross) : typeFor(cross, n);
+        if (tm && allowed.has(tm.type)) {
+          const merged = { ...a, ...tm, dx: horizontal ? n : a.dx, dy: horizontal ? a.dy : n };
+          const delta = { ...used };
+          delta[a.type]--; delta[b.type]--; delta[merged.type] = (delta[merged.type] || 0) + 1;
+          if (opts.buy || delta[merged.type] <= owned(merged.type)) {
+            const trial = bricks.filter((_, k) => k !== j);
+            trial[i < j ? i : i - 1] = merged;
+            if (components(shape, trial) < pieces) {
+              bricks.splice(0, bricks.length, ...trial);
+              Object.assign(used, delta);
+              improved = true;
+              break;
+            }
+          }
+        }
         for (let cut = 1; cut < n && !improved; cut++) {
           if (cut === lenA) continue;
           const ta = horizontal ? typeFor(cut, cross) : typeFor(cross, cut);
@@ -296,6 +341,7 @@ function repairConnectivity(shape, result, inventory, opts) {
         }
       }
     }
+    if (!improved) improved = retileAcross(shape, bricks, used, owned, allowed, opts, pieces);
     if (!improved) break;
   }
   for (const id of Object.keys(used)) if (!used[id]) delete used[id];
@@ -305,6 +351,82 @@ function repairConnectivity(shape, result, inventory, opts) {
     if (extra > 0) bought[b.id] = extra;
   }
   return { ...result, bricks, used, bought };
+}
+
+/**
+ * The last resort of `repairConnectivity`: take a brick of a loose piece and
+ * a neighbouring brick of the same colour in another piece, and lay their
+ * cells again from scratch with at most three bricks (any arrangement, not
+ * just a straight strip: an L of a 1 × 1 beside a 2 × 6 can become a 1 × 3
+ * and a 2 × 4 and a 1 × 2). The first new arrangement that keeps every
+ * brick supported and in stock and leaves fewer pieces is kept. Changes
+ * `bricks` and `used` in place; returns whether it did.
+ */
+function retileAcross(shape, bricks, used, owned, allowed, opts, pieces) {
+  const { roots, layers } = componentRoots(shape, bricks);
+  const size = new Map();
+  for (const r of roots) size.set(r, (size.get(r) || 0) + 1);
+  const main = [...size.entries()].sort((p, q) => q[1] - p[1])[0][0];
+  const kinds = TYPES.filter((t) => allowed.has(t.brick.id));
+  for (let i = 0; i < bricks.length; i++) {
+    if (roots[i] === main) continue;
+    const a = bricks[i], layer = layers[a.z], under = layers[a.z - 1];
+    const partners = new Set();
+    for (let y = a.y; y < a.y + a.dy; y++) for (let x = a.x; x < a.x + a.dx; x++) {
+      for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
+        const j = layer.get(key(nx, ny));
+        if (j !== undefined && j !== i && roots[j] !== roots[i] && bricks[j].role === a.role) partners.add(j);
+      }
+    }
+    for (const j of partners) {
+      const b = bricks[j];
+      const cells = new Set();
+      for (const q of [a, b]) for (let y = q.y; y < q.y + q.dy; y++) for (let x = q.x; x < q.x + q.dx; x++) cells.add(key(x, y));
+      const order = [...cells].sort((p, q) => p - q);
+      const taken = new Set();
+      const cover = [];
+      let tried = 0, found = null;
+      const search = () => {
+        if (found || ++tried > 4000) return;
+        const k = order.find((c) => !taken.has(c));
+        if (k === undefined) {
+          const same = cover.length === 2 && cover.every((c) => [a, b].some((q) => q.x === c.x && q.y === c.y && q.dx === c.dx && q.dy === c.dy));
+          if (same) return;
+          const delta = { ...used };
+          delta[a.type]--; delta[b.type]--;
+          for (const c of cover) delta[c.type] = (delta[c.type] || 0) + 1;
+          if (!opts.buy && cover.some((c) => delta[c.type] > owned(c.type))) return;
+          const trial = bricks.filter((_, n) => n !== i && n !== j).concat(cover.map((c) => ({ ...c, z: a.z, role: a.role })));
+          if (components(shape, trial) < pieces) found = { trial, delta };
+          return;
+        }
+        if (cover.length >= 3) return;
+        const [ax, ay] = unkey(k);
+        for (const t of kinds) for (const [dx, dy, rot] of t.orients) {
+          let fits = true, held = a.z === 0;
+          for (let y = ay; y < ay + dy && fits; y++) for (let x = ax; x < ax + dx; x++) {
+            const c = key(x, y);
+            if (!cells.has(c) || taken.has(c)) { fits = false; break; }
+            if (under && under.has(c)) held = true;
+          }
+          if (!fits || !held) continue;
+          for (let y = ay; y < ay + dy; y++) for (let x = ax; x < ax + dx; x++) taken.add(key(x, y));
+          cover.push({ type: t.brick.id, x: ax, y: ay, rot, dx, dy });
+          search();
+          cover.pop();
+          for (let y = ay; y < ay + dy; y++) for (let x = ax; x < ax + dx; x++) taken.delete(key(x, y));
+          if (found) return;
+        }
+      };
+      search();
+      if (found) {
+        bricks.splice(0, bricks.length, ...found.trial);
+        Object.assign(used, found.delta);
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 /** Count rows/columns where this brick's edge would sit directly on a joint below. */

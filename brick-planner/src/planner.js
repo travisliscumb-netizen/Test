@@ -6,6 +6,7 @@ import { BRICKS, BRICK_BY_ID, BASEPLATE_BY_SIZE, WHEEL_SET, areaFromStuds, inter
 import { BUILDS, BUILD_BY_ID, sanitizeParams, defaultParams, houseLot } from './shapes.js';
 import { tile, validate, components } from './tiler.js';
 import { assignColors, stockTotals, cleanStock } from './stock.js';
+import { SPECIES_NAMES, SPECIES_LABEL, BIRD_NAMES, BIRD_LABEL } from './builds/animals.js';
 
 const count = (inv, id) => Math.max(0, Math.floor(Number(inv[id]) || 0));
 const UNLIMITED = Object.fromEntries(BRICKS.map((b) => [b.id, Infinity]));
@@ -155,8 +156,12 @@ function tryStrict(build, params, inventory, stock) {
 
 /**
  * Largest version of a build along its size ladder that your bricks can make
- * without buying anything. Walks down from the largest size whose cell count
- * fits in your total studs; stops after `maxAttempts` real tiling attempts.
+ * without buying anything. Sizes whose cell count is more than your total
+ * studs are dropped at once; the rest, smallest to largest, are searched by
+ * halving (whether a size fits is close to "every size up to some point"),
+ * so even a long ladder takes about log2(n) tiling attempts. Attempts left
+ * over try the sizes just above the best one, in case a bigger size happens
+ * to suit the pile better. At most `maxAttempts` real tiling attempts.
  */
 export function fitLargest(buildId, rawParams, inventoryIn, { maxAttempts = 14, stock: stockIn } = {}) {
   const build = BUILD_BY_ID[buildId];
@@ -166,14 +171,22 @@ export function fitLargest(buildId, rawParams, inventoryIn, { maxAttempts = 14, 
   if (budget === 0) return null;
   const ladder = build.ladder(params).map((p) => resolveParams(build, sanitizeParams(build, p), inventory));
   // Cheap necessary condition first: the shape cannot need more studs than you own.
-  const sized = ladder.map((p) => ({ p, cells: build.build(p).cellCount() })).filter((e) => e.cells > 0 && e.cells <= budget);
-  let attempts = 0;
-  for (let i = sized.length - 1; i >= 0 && attempts < maxAttempts; i--) {
-    attempts++;
-    const plan = tryStrict(build, sized[i].p, inventory, stock);
-    if (plan) return { ok: true, buildable: true, ...plan };
+  const sized = ladder
+    .map((p) => ({ p, cells: build.build(p).cellCount() }))
+    .filter((e) => e.cells > 0 && e.cells <= budget)
+    .sort((a, b) => a.cells - b.cells);
+  const tried = new Map();
+  const attempt = (i) => {
+    if (!tried.has(i)) tried.set(i, tryStrict(build, sized[i].p, inventory, stock));
+    return tried.get(i);
+  };
+  let lo = 0, hi = sized.length - 1, best = -1;
+  while (lo <= hi && tried.size < maxAttempts) {
+    const mid = (lo + hi) >> 1;
+    if (attempt(mid)) { best = mid; lo = mid + 1; } else hi = mid - 1;
   }
-  return null;
+  for (let i = best + 1; i < sized.length && tried.size < maxAttempts; i++) if (!tried.has(i) && attempt(i)) best = i;
+  return best >= 0 ? { ok: true, buildable: true, ...attempt(best) } : null;
 }
 
 // ------------------------------------------------------------------ gallery
@@ -185,6 +198,9 @@ export const GROUPS = Object.freeze([
   ['vehicles', 'Vehicles'],
   ['nature', 'Gardens & nature'],
   ['fun', 'Fun & more'],
+  ['town', 'Town & landmarks'],
+  ['space', 'Space & robots'],
+  ['animals', 'Animals'],
 ]);
 
 const HOUSE = {
@@ -281,6 +297,45 @@ export const GALLERY = Object.freeze([
   { key: 'smiley', label: 'Smiley mosaic', buildId: 'mosaic', params: { pattern: 'smiley', plate: 16 } },
   { key: 'flowermosaic', label: 'Flower mosaic', buildId: 'mosaic', params: { pattern: 'flower', plate: 16 } },
   { key: 'rainbow', label: 'Rainbow mosaic', buildId: 'mosaic', params: { pattern: 'rainbow', plate: 32 } },
+  { key: 'heart3d', label: 'Heart sculpture', buildId: 'heart', params: { size: 12 } },
+  { key: 'pawn', label: 'Giant pawn', buildId: 'chess', params: { piece: 'pawn', color: 'chess-w' } },
+  { key: 'rook', label: 'Giant rook', buildId: 'chess', params: { piece: 'rook', color: 'chess-b' } },
+  { key: 'king', label: 'Giant king', buildId: 'chess', params: { piece: 'king', color: 'chess-w' } },
+  { key: 'queen', label: 'Giant queen', buildId: 'chess', params: { piece: 'queen', color: 'chess-b' } },
+  { key: 'trophy', label: 'Trophy', buildId: 'trophy', params: { size: 8, handles: true } },
+  { key: 'vase', label: 'Blue vase', buildId: 'vase', params: { shape: 'classic', color: 'body2' } },
+  { key: 'amphora', label: 'Amphora', buildId: 'vase', params: { shape: 'amphora', color: 'body' } },
+  { key: 'tent', label: 'Camping tent', buildId: 'tent', params: { length: 10, width: 6 } },
+  // Vehicles (more)
+  { key: 'containership', label: 'Container ship', buildId: 'ship', params: { kind: 'cargo', length: 24, width: 6 } },
+  { key: 'liner', label: 'Cruise liner', buildId: 'ship', params: { kind: 'liner', length: 28, width: 8 } },
+  { key: 'submarine', label: 'Yellow submarine', buildId: 'submarine', params: { length: 18 } },
+  // Nature (more)
+  { key: 'igloo', label: 'Igloo', buildId: 'igloo', params: { diameter: 10, tunnel: true } },
+  { key: 'toadstool', label: 'Toadstool', buildId: 'mushroom', params: { size: 'small', spots: true } },
+  { key: 'bigtoadstool', label: 'Giant toadstool', buildId: 'mushroom', params: { size: 'big', spots: true } },
+  { key: 'cactus', label: 'Potted cactus', buildId: 'cactus', params: { height: 9, arms: 2, pot: true } },
+  { key: 'volcano', label: 'Volcano', buildId: 'volcano', params: { size: 16, lava: true } },
+  // Town & landmarks
+  { key: 'windmill', label: 'Windmill', buildId: 'windmill', params: { height: 14, size: 6, sails: true } },
+  { key: 'shop', label: 'Corner shop', buildId: 'shop', params: { width: 12, depth: 8, storeys: 2, awning: 'stripe' } },
+  { key: 'fountain', label: 'Fountain', buildId: 'fountain', params: { diameter: 10, tiers: 2 } },
+  { key: 'streetlamp', label: 'Street lamp', buildId: 'streetlamp', params: { height: 7, lamps: 2 } },
+  { key: 'stall', label: 'Market stall', buildId: 'stall', params: { width: 6, roof: 'striped' } },
+  { key: 'flats', label: 'Block of flats', buildId: 'flats', params: { width: 12, depth: 8, floors: 4, balconies: true } },
+  { key: 'church', label: 'Village church', buildId: 'church', params: { length: 14, width: 8, spire: true } },
+  { key: 'amphitheatre', label: 'Amphitheatre', buildId: 'amphitheatre', params: { diameter: 14, rows: 4 } },
+  // Space & robots
+  { key: 'robot', label: 'Robot', buildId: 'robot', params: { pose: 'up', color: 'body2', scale: 1 } },
+  { key: 'bigrobot', label: 'Big robot', buildId: 'robot', params: { pose: 'down', color: 'metal', scale: 2 } },
+  { key: 'ufo', label: 'Flying saucer', buildId: 'ufo', params: { diameter: 14, legs: true } },
+  { key: 'telescope', label: 'Radio telescope', buildId: 'telescope', params: { dish: 12, height: 4 } },
+  { key: 'moonbase', label: 'Moon base', buildId: 'moonbase', params: { domes: 2, size: 8, solar: true } },
+  { key: 'rover', label: 'Moon rover', buildId: 'rover', params: { length: 10, mast: true } },
+  // Animals
+  ...SPECIES_NAMES.map((k) => ({ key: `animal-${k}`, label: SPECIES_LABEL[k], buildId: 'animal', params: { species: k, scale: 1 } })),
+  { key: 'bigdog', label: 'Big dog', buildId: 'animal', params: { species: 'dog', scale: 2 } },
+  ...BIRD_NAMES.map((k) => ({ key: `bird-${k}`, label: BIRD_LABEL[k], buildId: 'bird', params: { species: k, scale: 1 } })),
 ]);
 
 /**
