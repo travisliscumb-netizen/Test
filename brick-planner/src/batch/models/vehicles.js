@@ -252,7 +252,7 @@ export const VEHICLES = [
   }),
   model({
     id: 'b100-building-site', name: 'Building site with tower crane', category: 'vehicles', size: 'big', difficulty: 'hard', who: 'together',
-    blurb: 'A grey building site with a tall yellow tower crane and a long red jib rising out over the site, a half-built orange house with a doorway and grey scaffold poles at its corners, and a yellow dumper truck.',
+    blurb: 'A grey building site with a tall yellow tower crane and a long red jib rising out over the site, a half-built orange house with a white top course and a doorway and grey scaffold poles at its corners, and a yellow dumper truck.',
     play: ['Lift bricks up to the builders', 'Tip the dumper truck'], fixed: ['The crane does not turn.', 'The wheels are black bricks and do not turn.'],
   }, (c) => {
     const m = c.module('site', 'Site and crane', 'main');
@@ -261,7 +261,8 @@ export const VEHICLES = [
     m.box(0, 4, 18, 10, 2, 1, 'Red').box(6, 4, 19, 10, 2, 1, 'Red').box(12, 4, 20, 8, 2, 1, 'Red');
     m.box(0, 4, 19, 2, 2, 2, 'Grey');
     m.walls(12, 6, 2, 10, 8, 5, 2, 'Orange');
-    m.door('doorway', 15, 6, 2, 2, 4, 'x', 2, { label: 'Doorway' });
+    m.paint(12, 6, 6, 10, 8, 1, 'White');
+    m.door('doorway', 15, 6, 2, 2, 4, 'x', 2, { lf: 'White', label: 'Doorway' });
     m.room('inside', 14, 8, 2, 6, 4, 4, 'doorway', 'Inside the house');
     for (const [x, y] of [[10, 4], [22, 4], [10, 12], [22, 12]]) m.box(x, y, 2, 2, 2, 8, 'Grey');
     const d = c.module('dumper', 'Dumper truck', 'separate', [2, 9, 2]);

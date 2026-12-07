@@ -20,12 +20,12 @@ export const FURNITURE = [
 
   model({
     id: 'b100-bunk-bed', name: 'Bunk bed', category: 'furniture', size: 'medium', difficulty: 'medium', who: 'solo',
-    blurb: 'A white bunk bed with a brown base, blue mattresses and white pillows. The red top bunk lifts off the corner posts.',
+    blurb: 'A white bunk bed with a black base, blue mattresses and white pillows. The red top bunk lifts off the corner posts.',
     play: ['Lift off the top bunk to make the beds'], fixed: ['There is no ladder.'],
   }, (c) => {
     const m = c.module('lower', 'Bottom bunk and posts', 'main');
     for (const x of [0, 5, 10]) for (const y of [0, 4]) m.box(x, y, 0, 2, 2, 1, 'White');
-    m.box(0, 0, 1, 12, 6, 1, 'Brown');
+    m.box(0, 0, 1, 12, 6, 1, 'Black');
     m.box(2, 0, 2, 8, 6, 1, 'Blue');
     m.box(0, 0, 2, 2, 6, 2, 'White').box(10, 0, 2, 2, 6, 2, 'White');
     m.box(2, 1, 3, 2, 4, 1, 'White');

@@ -139,7 +139,7 @@ button, input, select { font: inherit; color: inherit; }
 /* Tabs: a floating rounded bar on phones, a pill tray on wide screens */
 .tabs {
   position: fixed; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 30;
-  display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px;
+  display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px;
   padding: 6px; border-radius: 26px;
   background: color-mix(in srgb, var(--surface) 88%, transparent);
   -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
@@ -163,7 +163,7 @@ button, input, select { font: inherit; color: inherit; }
   body { padding-bottom: 0; }
   .tabs {
     position: sticky; top: 10px; left: auto; right: auto; bottom: auto;
-    width: max-content; margin: 20px auto 0; grid-template-columns: repeat(5, max-content);
+    width: max-content; margin: 20px auto 0; grid-template-columns: repeat(6, max-content);
   }
   .tabs a { flex-direction: row; gap: 8px; min-height: 46px; padding: 0 20px; font-size: 15px; }
   .tabs a svg { width: 19px; height: 19px; }
@@ -583,3 +583,46 @@ table.color-parts td, table.color-parts th { white-space: nowrap; }
 .debug-shot { display: block; max-width: min(100%, 420px); border-radius: 14px; margin-top: 8px; box-shadow: var(--shadow); }
 .debug-json { width: 100%; height: 160px; margin-top: 8px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); padding: 8px; font: 12px ui-monospace, Menlo, Consolas, monospace; }
 #dev-panel .field { box-shadow: none; background: var(--surface2); max-width: 460px; }
+
+/* Model book */
+.model-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 4px; }
+.pill {
+  display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800;
+  background: var(--surface2); color: var(--ink); border: 1px solid var(--line);
+}
+.badge.file { background: var(--surface2); color: var(--ink); }
+.model-card .thumb { display: block; width: 100%; height: 100%; }
+.model-card .thumb .iso { width: 100%; height: 100%; display: block; padding: 10px; box-sizing: border-box; transition: transform .25s ease-out; }
+.model-card .pic:hover .thumb .iso { transform: scale(1.04); }
+#model-detail > .btn { margin-bottom: 14px; }
+.md-head h2 { margin: 0; }
+.md-stage { display: grid; gap: 14px; }
+@media (min-width: 820px) { .md-stage { grid-template-columns: minmax(0, 1fr) 230px; } }
+.md-pic { min-width: 0; }
+.md-page {
+  border-radius: 20px; overflow: hidden; height: min(62vh, 520px); display: grid; place-items: center;
+  background: #fff; box-shadow: inset 0 0 0 1px var(--line);
+}
+.md-page .iso { width: 100%; height: 100%; padding: 14px; box-sizing: border-box; }
+.md-parts { background: var(--surface2); border-radius: 18px; padding: 12px 14px; align-self: start; max-height: min(62vh, 520px); overflow: auto; }
+.md-parts h4 { margin: 0 0 8px; font-size: 13px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; }
+.md-parts .step-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.md-parts .step-list li { display: flex; align-items: center; gap: 10px; }
+.md-parts .step-list span { display: grid; }
+.md-parts .step-list .qty { display: block; min-width: 2.6em; font-size: 18px; font-weight: 900; text-align: right; }
+.md-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+.md-nav { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.md-count { font-weight: 900; min-width: 64px; text-align: center; }
+#md-lift[aria-pressed="true"] { outline: 3px solid var(--blue); outline-offset: 1px; }
+.md-about h4, .md-checks h4 { margin: 16px 0 6px; font-size: 15px; }
+.md-about ul, .md-checks ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.md-about .pill { margin: 0 4px; }
+tbody.addon th { text-align: left; padding-top: 16px; }
+/* Six tabs on a phone: labels shrink to fit one line */
+@media (max-width: 819px) {
+  .tabs a { padding: 4px 0; font-size: min(12px, 2.7vw); white-space: nowrap; }
+  /* A step's parts sit in one row under the picture, so Next stays close by */
+  .md-parts { max-height: none; padding: 10px 12px; }
+  .md-parts .step-list { grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; padding-bottom: 4px; }
+  .md-parts .step-list li { padding-right: 8px; }
+}

@@ -167,6 +167,56 @@ try {
     assert.ok((await page.locator('#result').innerText()).includes(title) || (await page.locator('#build-status').innerText()).includes(title), `plan names "${title}"`);
   });
 
+  await check('model book: every designed build listed with a picture, all buildable from the collection, filters narrow it', async () => {
+    await page.click('.tabs a[data-tab="models"]');
+    await page.waitForSelector('#models-grid .model-card', { timeout: 30000 });
+    const n = await page.locator('#models-grid .model-card').count();
+    assert.ok(n >= 100, `${n} models`);
+    assert.match(await page.locator('#models-status').innerText(), new RegExp(`${n} builds of ${n} can be built now`));
+    assert.equal(await page.locator('#models-grid .badge.short').count(), 0);
+    // Pictures are drawn as cards scroll into view: the first ones are there.
+    await page.waitForFunction(() => document.querySelectorAll('#models-grid .thumb svg.iso polygon').length > 0);
+    await page.click('#models-size [data-size="quick"]');
+    const quick = await page.locator('#models-grid .model-card').count();
+    assert.ok(quick >= 30 && quick < n, `${quick} quick builds`);
+    await page.click('#models-size [data-size="all"]');
+    await page.fill('#models-search', 'lighthouse');
+    assert.equal(await page.locator('#models-grid .model-card').count(), 1);
+    await page.fill('#models-search', '');
+    await page.screenshot({ path: `${ROOT}.shots/9-models.png` });
+  });
+
+  await check('a model opens on the finished build in 3D; Build steps through with new bricks outlined and parts listed; pages draw the same steps', async () => {
+    await page.goto(`${BASE}#models/b100-apartments`);
+    await page.waitForSelector('#model-detail:not([hidden])');
+    assert.equal(await page.locator('#md-title').innerText(), 'Apartment block with lift-off floors');
+    assert.match(await page.locator('#md-step-title').innerText(), /Finished model/);
+    assert.match(await page.locator('#md-status').innerText(), /Build now/);
+    assert.match(await page.locator('#md-sub').innerText(), /Houses · Big build/);
+    await page.waitForSelector('#md-view3d canvas', { timeout: 10000 });
+    await page.waitForTimeout(300);
+    assert.ok(await distinctColors(page, '#md-view3d') > 20, 'finished model drawn');
+    assert.ok(await page.locator('#md-nav').isHidden(), 'no step controls before Build');
+    await page.click('#md-build');
+    assert.match(await page.locator('#md-step-title').innerText(), /^Step 1 of \d+$/);
+    assert.ok(await page.locator('#md-step-parts li').count() > 0, 'step parts listed');
+    assert.ok(await page.locator('#md-prev').isDisabled());
+    await page.click('#md-next');
+    assert.match(await page.locator('#md-step-title').innerText(), /^Step 2 of/);
+    await page.click('#md-mode [data-mode="pages"]');
+    assert.ok(await page.locator('#md-view3d').isHidden());
+    assert.ok(await page.locator('#md-page svg.iso path[stroke="#14161a"]').count() > 0, 'new bricks outlined on the page');
+    await page.screenshot({ path: `${ROOT}.shots/10-model-steps.png` });
+    await page.click('#md-mode [data-mode="3d"]');
+    await page.click('#md-finish');
+    await page.click('#md-lift');
+    assert.equal(await page.getAttribute('#md-lift', 'aria-pressed'), 'true');
+    assert.match(await page.locator('#md-about').innerText(), /Lift-off section/);
+    assert.match(await page.locator('#md-checks').innerText(), /None of these models has been assembled with real bricks/);
+    await page.click('#model-detail a[href="#models"]');
+    await page.waitForSelector('#models-list:not([hidden])');
+  });
+
   await check('back to the example pile', async () => {
     await page.goto(BASE);
     await page.click('[data-preset="example"]');

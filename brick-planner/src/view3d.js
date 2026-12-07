@@ -24,7 +24,7 @@ import {
 } from '../vendor/three.bundle.js';
 import { SYSTEM } from './bricks.js';
 import { colorFor, isTrans, BASEPLATE_COLOR, WHITE } from './colors.js';
-import { WHEEL } from './svg.js';
+import { WHEEL, STEP_GREY, NEW_STROKE } from './svg.js';
 import { analyzePlan, supportBand, SUPPORT_COLORS, SUPPORT_LABELS } from './analysis.js';
 
 const H = SYSTEM.brickHeight / SYSTEM.studPitch;          // 1.2
@@ -35,6 +35,9 @@ const PLATE_H = SYSTEM.plateHeight / SYSTEM.studPitch;     // 0.4, a wheel-holde
 // Drawn thickness of a baseplate. A display choice, not a measured value.
 const PLATE_T = 0.2;
 const NEAR = 0.1;
+// Where the camera starts for each side of a build: the outward direction of
+// that side (grid x, grid y) and the way to step aside to see a corner.
+const SIDE_DIRS = { front: [0, -1], back: [0, 1], left: [-1, 0], right: [1, 0] };
 
 export function webglAvailable() {
   try {
@@ -152,12 +155,18 @@ export class BrickView {
     };
     this.lineMat = new LineBasicMaterial({ color: '#000000', transparent: true, opacity: 0.2 });
     this.highlightMat = new LineBasicMaterial({ color: '#ffcc00', depthTest: false, transparent: true });
+    // A building step's new bricks: outlined, hidden behind nearer bricks like any edge.
+    this.newLineMat = new LineBasicMaterial({ color: NEW_STROKE });
+    this.stepGrey = new Color(STEP_GREY);
     this.plateMat = plastic(BASEPLATE_COLOR);
     this.tyreMat = new MeshStandardMaterial({ color: '#1b1d21', roughness: 0.85, metalness: 0 });
     this.hubMat = new MeshStandardMaterial({ color: '#c8cdd3', roughness: 0.3, metalness: 0.3 });
     this.holderMat = plastic('#646464'); // Dark Stone Grey
     this.parts = [];
     this.plan = null; this.step = null; this.colorMode = 'role'; this.solid = WHITE;
+    // Model-pack plans (plan.batch): a building step as a brick range, and
+    // per-brick lifts in layers (lift-off sections shown apart).
+    this.range = null; this.raise = null; this.facing = 'front';
     this.analysis = null;
     this.pass = 'shaded';
     this.opts = {
@@ -194,7 +203,7 @@ export class BrickView {
       if (m.isLineSegments || (m.isMesh && !m.isInstancedMesh)) m.geometry.dispose();
     }
     this.parts = [];
-    this.meshes = this.lines = this.highlightBox = null;
+    this.meshes = this.lines = this.highlightBox = this.newLines = null;
     this.analysis = null;
     this.highlighted = null;
     this.clearHelpers();
@@ -203,9 +212,12 @@ export class BrickView {
   add(parent, ...meshes) { for (const m of meshes) { parent.add(m); this.parts.push(m); } }
 
   /** Show a plan. Bricks must be sorted by layer (the tiler emits them that way). */
-  setPlan(plan, { colorMode = this.colorMode, solid = this.solid } = {}) {
+  setPlan(plan, { colorMode = this.colorMode, solid = this.solid, facing = 'front' } = {}) {
     this.disposeModel();
     this.plan = plan;
+    this.range = null;
+    this.raise = null;
+    this.facing = SIDE_DIRS[facing] ? facing : 'front';
     this.colorMode = colorMode;
     this.solid = solid;
     const bricks = plan.bricks;
@@ -244,8 +256,10 @@ export class BrickView {
     this.highlightBox.geometry.setAttribute('position', new Float32BufferAttribute(new Float32Array(72), 3));
     this.highlightBox.renderOrder = 10;
     this.highlightBox.visible = false;
+    this.newLines = new LineSegments(new BufferGeometry(), this.newLineMat);
+    this.newLines.visible = false;
     const { body, stud, glass, glassStud } = this.meshes;
-    this.add(this.model, body, stud, this.lines, glass, glassStud, this.highlightBox);
+    this.add(this.model, body, stud, this.lines, glass, glassStud, this.highlightBox, this.newLines);
     if (plan.baseplate) this.addBaseplate(plan.baseplate.size);
     if (plan.wheels) this.addWheels(plan.wheels.axles, this.lift);
 
@@ -255,24 +269,74 @@ export class BrickView {
     this.dims = { w, d, tall, span };
     this.ground.scale.set(span * 4 + 20, span * 4 + 20, 1);
     this.ground.position.set(w / 2, -0.002, d / 2);
-    // Sun from the front left, high; the shadow camera just covers the model.
+    this.fitSun(tall);
+
+    // From the chosen side (the entrance), a little to its right, looking down.
+    const [nx, nz] = SIDE_DIRS[this.facing], [tx, tz] = [-nz, nx];
+    this.home = plan.batch ? this.fitHome(tall) : {
+      target: new Vector3(w / 2, tall / 3, d / 2),
+      position: new Vector3(w / 2 + span * (1.45 * nx + 1.0 * tx), span * 0.85 + tall * 0.45, d / 2 + span * (1.45 * nz + 1.0 * tz)),
+    };
+    this.camera.far = span * 20 + 100;
+    if (this.home.position.distanceTo(this.home.target) * 3 > this.camera.far) this.camera.far = this.home.position.distanceTo(this.home.target) * 3;
+    this.resetCamera(false);
+    this.step = null;
+    this.applyOptions();
+    this.applyStep();
+  }
+
+  /**
+   * A camera that shows the whole model: from the chosen side and a little to
+   * its right, 28° above the ground, far enough back that the model's
+   * bounding sphere fits the narrower of the two view angles.
+   */
+  fitHome(tall) {
+    const { w, d } = this.dims;
+    const [nx, nz] = SIDE_DIRS[this.facing], [tx, tz] = [-nz, nx];
+    const flat = new Vector3(1.45 * nx + tx, 0, 1.45 * nz + tz).normalize();
+    const e = (28 * Math.PI) / 180;
+    const dir = new Vector3(flat.x * Math.cos(e), Math.sin(e), flat.z * Math.cos(e));
+    const r = 0.5 * Math.hypot(w, d, tall + STUD_H);
+    const v = (this.camera.fov * Math.PI) / 180, h = 2 * Math.atan(Math.tan(v / 2) * (this.camera.aspect || 1));
+    const dist = r / Math.sin(Math.min(v, h) / 2) * 1.04;
+    const target = new Vector3(w / 2, tall / 2, d / 2);
+    return { target, position: target.clone().addScaledVector(dir, dist) };
+  }
+
+  /** Sun from the front left, high; the shadow camera just covers a model this tall. */
+  fitSun(tall) {
+    const { w, d } = this.dims;
+    const span = Math.max(w, d, tall);
     this.sun.position.set(w / 2 - span * 0.8, tall + span * 1.6, d / 2 - span * 1.1);
     this.sun.target.position.set(w / 2, 0, d / 2);
     const sc = this.sun.shadow.camera;
     sc.left = sc.bottom = -span * 1.3; sc.right = sc.top = span * 1.3;
     sc.near = 0.5; sc.far = span * 6 + 50;
     sc.updateProjectionMatrix();
+  }
 
-    this.home = {
-      target: new Vector3(w / 2, tall / 3, d / 2),
-      position: new Vector3(w / 2 + span * 1.0, span * 0.85 + tall * 0.45, d / 2 - span * 1.45),
-    };
-    this.camera.far = span * 20 + 100;
+  /**
+   * Model-pack plans: show a building step. range = { start, end } shows
+   * bricks before `end`, with earlier steps grey and the step's own bricks
+   * in colour and outlined; null shows the finished model.
+   */
+  setRange(range) { this.range = range; this.applyStep(); }
+
+  /** Model-pack plans: lift each brick by raise[i] layers (null: none), to show lift-off sections apart. */
+  setRaise(raise) {
+    const next = raise && raise.some((v) => v) ? raise : null;
+    if (next === this.raise) return; // unchanged: keep the camera where the user turned it
+    this.raise = next;
+    const top = this.raise ? Math.max(...this.plan.bricks.map((b, i) => b.z + 1 + this.raise[i])) : this.plan.layers;
+    this.fitSun(top * H + this.lift);
+    this.home = this.fitHome(top * H + this.lift);
     this.resetCamera(false);
-    this.step = null;
-    this.applyOptions();
+    this.linesExplode = null; // outlines move with the bricks
     this.applyStep();
   }
+
+  /** The bottom of brick i (on layer b.z), with the exploded-view spacing and any lift. */
+  brickY(b, i) { return this.layerY(b.z + (this.raise ? this.raise[i] : 0)); }
 
   /** A thin green plate with studs under the build; bricks stand on its top face (y = 0). */
   addBaseplate(n) {
@@ -347,8 +411,16 @@ export class BrickView {
   applyStep() {
     if (!this.plan || !this.meshes) return this.render();
     const bricks = this.plan.bricks;
-    const last = this.step === null ? this.layerBrickEnd.length - 1 : Math.min(this.step, this.layerBrickEnd.length - 1);
-    const shown = last >= 0 ? this.layerBrickEnd[last] : 0;
+    // Pack plans are in building order, not layer order: they show steps (a
+    // brick range) or the whole model. Other plans show layers 0..step.
+    const batch = !!this.plan.batch;
+    const range = batch ? this.range : null;
+    let shown;
+    if (batch) shown = range ? Math.min(range.end, bricks.length) : bricks.length;
+    else {
+      const last = this.step === null ? this.layerBrickEnd.length - 1 : Math.min(this.step, this.layerBrickEnd.length - 1);
+      shown = last >= 0 ? this.layerBrickEnd[last] : 0;
+    }
     const { body, stud, glass, glassStud } = this.meshes;
     const n = { body: 0, stud: 0, glass: 0, glassStud: 0 };
     const c = this._color, m = this._m;
@@ -358,9 +430,10 @@ export class BrickView {
       const b = bricks[i];
       const clearPart = splitGlass && isTrans(colorFor(b, this.colorMode, this.solid));
       this.brickColor(b, i, c);
-      if (this.step !== null && b.z < this.step) c.lerp(this.background, 0.6);
+      if (range) { if (i < range.start) c.lerp(this.stepGrey, 0.8); }
+      else if (!batch && this.step !== null && b.z < this.step) c.lerp(this.background, 0.6);
       const [bm, sm, bk, sk] = clearPart ? [glass, glassStud, 'glass', 'glassStud'] : [body, stud, 'body', 'stud'];
-      const y0 = this.layerY(b.z);
+      const y0 = this.brickY(b, i);
       m.makeScale(b.dx - GAP, H, b.dy - GAP).setPosition(b.x + b.dx / 2, y0 + H / 2, b.y + b.dy / 2);
       this.slots[bk][n[bk]] = i;
       bm.setMatrixAt(n[bk], m);
@@ -381,6 +454,19 @@ export class BrickView {
     }
     if (this.linesExplode !== this.opts.explode) this.buildLines();
     this.lines.geometry.setDrawRange(0, shown * 24);
+    this.newLines.visible = !!range;
+    if (range) {
+      const from = Math.min(range.start, shown);
+      const pos = new Float32Array((shown - from) * 72);
+      let p = 0;
+      const e = 0.012; // just outside the brick, so the edge isn't lost in its faces
+      for (let i = from; i < shown; i++) {
+        const b = bricks[i], y0 = this.brickY(b, i);
+        p = pushBoxEdges(pos, p, b.x + GAP / 2 - e, y0 - e, b.y + GAP / 2 - e, b.x + b.dx - GAP / 2 + e, y0 + H + e, b.y + b.dy - GAP / 2 + e);
+      }
+      this.newLines.geometry.setAttribute('position', new Float32BufferAttribute(pos, 3));
+      this.newLines.geometry.computeBoundingSphere();
+    }
     this.shownBricks = shown;
     this.updateHighlight();
     this.render();
@@ -391,10 +477,10 @@ export class BrickView {
     const bricks = this.plan.bricks;
     const pos = new Float32Array(bricks.length * 24 * 3);
     let p = 0;
-    for (const b of bricks) {
-      const sx = b.dx - GAP, sz = b.dy - GAP, cx = b.x + b.dx / 2, cz = b.y + b.dy / 2, y0 = this.layerY(b.z);
+    bricks.forEach((b, i) => {
+      const sx = b.dx - GAP, sz = b.dy - GAP, cx = b.x + b.dx / 2, cz = b.y + b.dy / 2, y0 = this.brickY(b, i);
       p = pushBoxEdges(pos, p, cx - sx / 2, y0, cz - sz / 2, cx + sx / 2, y0 + H, cz + sz / 2);
-    }
+    });
     this.lines.geometry.setAttribute('position', new Float32BufferAttribute(pos, 3));
     this.lines.geometry.computeBoundingSphere();
     this.linesExplode = this.opts.explode;
@@ -472,7 +558,7 @@ export class BrickView {
   }
 
   allMaterials() {
-    return [...Object.values(this.mats), this.lineMat, this.highlightMat, this.plateMat, this.tyreMat, this.hubMat, this.holderMat, this.ground.material];
+    return [...Object.values(this.mats), this.lineMat, this.highlightMat, this.newLineMat, this.plateMat, this.tyreMat, this.hubMat, this.holderMat, this.ground.material];
   }
 
   /** Back to the normal view: shaded pass, default options, no highlight, no spin, the device pixel ratio. */
@@ -558,7 +644,7 @@ export class BrickView {
     const b = this.highlighted === null ? null : this.plan.bricks[this.highlighted];
     box.visible = !!b;
     if (!b) return;
-    const y0 = this.layerY(b.z), e = 0.04;
+    const y0 = this.brickY(b, this.highlighted), e = 0.04;
     box.geometry.getAttribute('position').array.set(boxArray(b.x - e, y0 - e, b.y - e, b.x + b.dx + e, y0 + H + STUD_H + e, b.y + b.dy + e));
     box.geometry.getAttribute('position').needsUpdate = true;
     box.geometry.computeBoundingSphere();

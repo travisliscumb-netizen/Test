@@ -5,11 +5,11 @@ import { model, beast } from '../kit.js';
 export const ADVENTURE = [
   model({
     id: 'b100-treasure-chest', name: 'Treasure chest', category: 'adventure', size: 'quick', difficulty: 'easy', who: 'solo',
-    blurb: 'A brown treasure chest with a gold lock and a gold-rimmed lid that lifts off to show two piles of treasure inside.',
+    blurb: 'A brown treasure chest on a black base, with a gold lock and a gold-rimmed lid that lifts off to show two piles of treasure inside.',
     play: ['Bury it and draw a map'], fixed: ['The lid lifts off: it has no hinge.'],
   }, (c) => {
     const m = c.module('chest', 'Chest', 'main');
-    m.box(0, 0, 0, 8, 6, 1, 'Brown');
+    m.box(0, 0, 0, 8, 6, 1, 'Black');
     m.walls(0, 0, 1, 8, 6, 2, 2, 'Brown');
     m.paint(3, 0, 1, 2, 1, 1, 'Yellow');
     m.room('inside', 2, 2, 1, 4, 2, 2, null, 'Treasure space');
@@ -162,7 +162,7 @@ export const ADVENTURE = [
 
   model({
     id: 'b100-treehouse', name: 'Treehouse', category: 'adventure', size: 'medium', difficulty: 'medium', who: 'together',
-    blurb: 'A brown tree trunk with yellow climbing rungs on a patch of grass, spreading out into a tan platform with a blue hut on top, a door and a green leafy roof that lifts off.',
+    blurb: 'A brown tree trunk with yellow climbing rungs on a patch of grass, spreading out into a tan and orange platform with a blue hut on top, a door and a green leafy roof that lifts off.',
     play: ['Climb up to the secret den', 'Lift the roof off to play inside'], fixed: ['The door is an opening.'],
   }, (c) => {
     const m = c.module('tree', 'Tree and hut', 'main');
@@ -171,7 +171,7 @@ export const ADVENTURE = [
     for (const z of [3, 5, 7]) m.box(5, 3, z, 1, 2, 1, 'Yellow');
     m.box(3, 3, 9, 6, 6, 1, 'Brown');
     m.box(2, 2, 10, 8, 8, 1, 'Tan');
-    m.box(1, 1, 11, 10, 10, 1, 'Tan');
+    m.box(1, 1, 11, 10, 10, 1, 'Orange');
     m.walls(2, 3, 12, 8, 6, 5, 2, 'Blue');
     m.door('den-door', 5, 3, 12, 2, 4, 'x', 2, { label: 'Den door' });
     m.room('den', 4, 5, 12, 4, 2, 4, 'den-door', 'Den');

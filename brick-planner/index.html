@@ -28,6 +28,7 @@
   <a href="#bricks" data-tab="bricks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="9" width="19" height="11" rx="2"/><path d="M6 9V6h4v3M14 9V6h4v3"/></svg><span>My bricks</span></a>
   <a href="#ideas" data-tab="ideas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21.5h4"/><path d="M12 2.5a6.5 6.5 0 0 0-3.9 11.7c.6.5.9 1.2.9 1.9V16h6v-.9c0-.7.3-1.4.9-1.9A6.5 6.5 0 0 0 12 2.5z"/></svg><span>Ideas</span></a>
   <a href="#gallery" data-tab="gallery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg><span>Gallery</span></a>
+  <a href="#models" data-tab="models"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5h6.5a2 2 0 0 1 2 2V20a2 2 0 0 0-2-2H4z"/><path d="M20 4.5h-6.5a2 2 0 0 0-2 2V20a2 2 0 0 1 2-2H20z"/></svg><span>Models</span></a>
   <a href="#build" data-tab="build"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5 21 7.5v9L12 21.5 3 16.5v-9z"/><path d="M3 7.5 12 12.5l9-5M12 12.5v9"/></svg><span>Build</span></a>
   <a href="#reference" data-tab="reference"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="7" width="19" height="10" rx="1.5"/><path d="M6.5 7v4M10.5 7v3M14.5 7v4M18.5 7v3"/></svg><span>Reference</span></a>
 </nav>
@@ -101,6 +102,77 @@
     </div>
     <div id="gallery-status" class="status" aria-live="polite"></div>
     <div id="gallery"></div>
+  </section>
+
+  <section id="view-models" class="view" aria-labelledby="h-models" hidden>
+    <div id="models-list">
+      <div class="view-head">
+        <h2 id="h-models">Model book</h2>
+        <p class="hint">Designed builds with step-by-step instructions, each one planned brick for brick from your inventory file and checked so it stands up. Quick builds to do on your own, and big ones to build together, some with lift-off floors and separate models. Tap a picture to see the finished model, then press Build.</p>
+      </div>
+      <div class="gallery-tools">
+        <label class="visually-hidden" for="models-search">Search the models</label>
+        <input type="search" id="models-search" class="search" placeholder="Search: dragon, boat, castle…" autocomplete="off" enterkeyhint="search">
+        <div class="filters" id="models-cats" role="group" aria-label="Category"></div>
+        <div class="filters" id="models-size" role="group" aria-label="Size"></div>
+        <div class="filters" id="models-who" role="group" aria-label="Who builds"></div>
+      </div>
+      <div id="models-status" class="status" aria-live="polite"></div>
+      <div id="models-grid"></div>
+    </div>
+
+    <article id="model-detail" aria-labelledby="md-title" hidden>
+      <a class="btn ghost small" href="#models">◀ All models</a>
+      <div class="view-head md-head">
+        <h2 id="md-title"></h2>
+        <p class="hint" id="md-sub"></p>
+      </div>
+      <div id="md-status" class="status" aria-live="polite"></div>
+      <div class="stats" id="md-stats"></div>
+
+      <div class="panel viewer">
+        <div class="viewer-bar">
+          <h3 id="md-step-title" aria-live="polite">Finished model</h3>
+          <div class="seg" id="md-mode" role="group" aria-label="Show as">
+            <button type="button" data-mode="3d" aria-pressed="true">3D</button>
+            <button type="button" data-mode="pages" aria-pressed="false">Pages</button>
+          </div>
+        </div>
+        <div class="md-stage">
+          <div class="md-pic">
+            <div class="view3d" id="md-view3d"><span class="tip">Drag to turn · pinch or scroll to zoom</span></div>
+            <div class="md-page" id="md-page" hidden></div>
+          </div>
+          <aside class="md-parts" id="md-step-parts" aria-label="Parts"></aside>
+        </div>
+        <p class="note" id="md-step-note"></p>
+        <div class="md-controls">
+          <button type="button" class="btn primary" id="md-build">Build</button>
+          <div class="md-nav" id="md-nav" hidden>
+            <button type="button" class="btn" id="md-prev">◀ Back</button>
+            <span class="md-count" id="md-count" aria-live="polite"></span>
+            <button type="button" class="btn primary" id="md-next">Next ▶</button>
+            <button type="button" class="btn ghost" id="md-finish">Finished model</button>
+          </div>
+          <button type="button" class="btn ghost" id="md-lift" aria-pressed="false" hidden>Lift off sections</button>
+        </div>
+      </div>
+
+      <div class="split">
+        <div class="panel md-about">
+          <h3>About this build</h3>
+          <div id="md-about"></div>
+        </div>
+        <div class="panel">
+          <h3>Parts</h3>
+          <div class="table-scroll"><table class="parts" id="md-bom"></table></div>
+        </div>
+      </div>
+      <div class="panel md-checks">
+        <h3>How it was checked</h3>
+        <div id="md-checks"></div>
+      </div>
+    </article>
   </section>
 
   <section id="view-build" class="view" aria-labelledby="h-build" hidden>

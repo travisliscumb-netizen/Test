@@ -20,6 +20,9 @@ import { ANY, MIXED_GROUPS, assignColors, cleanStock, colorDistance, colorInfo, 
 import { parseInventory, exportInventory, colorKeyFor, sizeKeyFor, describeImport } from '../src/importer.js';
 import { MY_COLLECTION } from '../src/collection.js';
 import { readFileSync, readdirSync } from 'node:fs';
+import { PACK_FORMAT, planFromPack, facingOf, turnPlan, poolsFromStock, shortfall, stepParts, liftOffsets, typeOf } from '../src/batch/pack.js';
+import { poolsFromFile } from '../src/batch/families.js';
+import { STEP_GREY, NEW_STROKE } from '../src/svg.js';
 
 let pass = 0, fail = 0;
 const failures = [];
@@ -884,6 +887,152 @@ test('theme colours keep WCAG AA contrast (4.5:1) for text, in light and dark', 
   }
 });
 
+group('model pack (batch/brick-batch-100.json)');
+const PACK = JSON.parse(readFileSync(new URL('../batch/brick-batch-100.json', import.meta.url), 'utf8'));
+// The planning pile, worked out here independently of tools/pile.mjs: the
+// inventory file, capped by the app's My collection, size and colour family.
+const FILE_POOLS = poolsFromFile(JSON.parse(readFileSync(new URL('../batch/inventory-source.json', import.meta.url), 'utf8'))).pools;
+const MY_FAMILY_POOLS = poolsFromStock(parseInventory(MY_COLLECTION).stock).pools;
+const cellsOfBrick = (b) => { const out = []; for (let j = 0; j < b.dy; j++) for (let k = 0; k < b.dx; k++) out.push(`${b.x + k},${b.y + j},${b.z}`); return out; };
+
+test('pack: format, at least 100 models, 30 quick / 40 medium / 30 big, 10+ categories, unique stable ids', () => {
+  assert.equal(PACK.format, PACK_FORMAT);
+  const ms = PACK.models;
+  assert.ok(ms.length >= 100, `${ms.length} models`);
+  const by = (k) => ms.reduce((o, m) => ((o[m[k]] = (o[m[k]] || 0) + 1), o), {});
+  const size = by('size');
+  assert.ok(size.quick >= 30 && size.medium >= 40 && size.big >= 30, JSON.stringify(size));
+  assert.ok(Object.keys(by('category')).length >= 10);
+  assert.equal(new Set(ms.map((m) => m.id)).size, ms.length);
+  for (const m of ms) assert.match(m.id, /^b100-[a-z0-9-]+$/);
+  assert.ok(ms.some((m) => m.who === 'solo') && ms.some((m) => m.who === 'together'));
+  assert.ok(ms.some((m) => m.modules.some((x) => x.kind === 'liftoff')) && ms.some((m) => m.modules.some((x) => x.kind === 'separate')));
+  assert.equal(PACK.checks.digitalOnly, true);
+});
+
+test('pack: every model sits in its size class, its steps cover every brick once in order, and no two bricks overlap', () => {
+  for (const m of PACK.models) {
+    const s = PACK.sizes[m.size];
+    assert.ok(m.coreBricks >= s.min && m.coreBricks <= s.max, `${m.id}: ${m.coreBricks} bricks for ${m.size}`);
+    assert.equal(m.totalBricks, m.bricks.length, m.id);
+    let at = 0;
+    for (const [a, b] of m.steps) { assert.equal(a, at, `${m.id}: steps leave a gap`); assert.ok(b > a && b - a <= 8, `${m.id}: step of ${b - a}`); at = b; }
+    assert.equal(at, m.bricks.length, `${m.id}: steps stop short`);
+    const plan = planFromPack(m);
+    const seen = new Set();
+    for (const b of plan.bricks) {
+      assert.ok(BRICK_BY_ID[b.type], `${m.id}: no ${b.type} brick`);
+      assert.ok(b.x >= 0 && b.y >= 0 && b.z >= 0 && b.x + b.dx <= m.footprint[0] && b.y + b.dy <= m.footprint[1] && b.z < m.layers, `${m.id}: brick outside the footprint`);
+      for (const c of cellsOfBrick(b)) { assert.ok(!seen.has(c), `${m.id}: overlap at ${c}`); seen.add(c); }
+    }
+  }
+});
+
+test('pack: bills of materials match the bricks and never ask for more than the file or My collection holds', () => {
+  for (const m of PACK.models) {
+    const count = {}, core = {};
+    for (const [, , , dx, dy, fam, mod] of m.bricks) {
+      const k = `${fam}|${typeOf(dx, dy)}`;
+      count[k] = (count[k] || 0) + 1;
+      if (m.modules[mod].kind !== 'addon') core[k] = (core[k] || 0) + 1;
+    }
+    assert.deepEqual(count, m.bom, `${m.id}: BOM`);
+    assert.deepEqual(core, m.bomCore, `${m.id}: core BOM`);
+    assert.deepEqual(shortfall(m.bom, FILE_POOLS), [], `${m.id}: more than the inventory file`);
+    assert.deepEqual(shortfall(m.bom, MY_FAMILY_POOLS), [], `${m.id}: more than My collection`);
+  }
+});
+
+test('pack: at every step every brick above the table sits on a brick placed before it (its own section, or the main build)', () => {
+  for (const m of PACK.models) {
+    const plan = planFromPack(m);
+    const placed = new Map();
+    for (const [a, b] of m.steps) {
+      for (let i = a; i < b; i++) {
+        const br = plan.bricks[i];
+        if (br.lz === 0) continue;
+        const main = m.modules[br.module].kind === 'main';
+        const held = cellsOfBrick({ ...br, z: br.z - 1 }).some((c) => placed.has(c) && (main || placed.get(c) === br.module));
+        assert.ok(held, `${m.id}: step brick ${i} (${br.type} at ${br.x},${br.y},${br.z}) floats`);
+      }
+      for (let i = a; i < b; i++) for (const c of cellsOfBrick(plan.bricks[i])) placed.set(c, plan.bricks[i].module);
+    }
+  }
+});
+
+test('pack: a picture is drawn from every model, turned to its entrance', () => {
+  for (const m of PACK.models) {
+    const svg = isoThumb(turnPlan(planFromPack(m), m.facing), { colorMode: 'role', size: 120 });
+    assert.ok((svg.match(/<polygon/g) || []).length > 20, `${m.id}: picture is nearly empty`);
+  }
+});
+
+test('entrance side: first door that is not a back door, judged by what you can see out of it', () => {
+  const door = (o) => ({ type: 'door', id: 'd', w: 2, h: 4, t: 2, z: 0, label: '', ...o });
+  assert.equal(facingOf([], [10, 10]), 'front');
+  assert.equal(facingOf([door({ x: 4, y: 0, axis: 'x' })], [10, 10]), 'front');
+  assert.equal(facingOf([door({ x: 4, y: 8, axis: 'x' })], [10, 10]), 'back');
+  assert.equal(facingOf([door({ x: 0, y: 4, axis: 'y' })], [10, 10]), 'left');
+  assert.equal(facingOf([door({ x: 8, y: 4, axis: 'y', label: 'Back door' }), door({ x: 0, y: 4, axis: 'y', id: 'e' })], [10, 10]), 'left');
+  // A door in the middle opening onto a clear front, with the room's far wall behind it.
+  const wall = [{ x: 0, y: 9, z: 0, dx: 10, dy: 1, module: 0 }, { x: 0, y: 9, z: 1, dx: 10, dy: 1, module: 0 }];
+  assert.equal(facingOf([door({ x: 4, y: 4, axis: 'x' })], [10, 10], wall), 'front');
+  // A parked car (a separate model) in front of the door doesn't turn the view round.
+  const car = { x: 4, y: 1, z: 0, dx: 2, dy: 2, module: 1 };
+  assert.equal(facingOf([door({ x: 4, y: 4, axis: 'x' })], [10, 10], [...wall, car], [{ kind: 'main' }, { kind: 'separate' }]), 'front');
+});
+
+test('turning a plan to face a side is a rotation: cells kept, four quarter turns come back, never a mirror image', () => {
+  const plan = planFromPack(PACK.models.find((m) => m.id === 'b100-car-ferry'));
+  const key = (p) => p.bricks.map((b) => `${b.x},${b.y},${b.z},${b.dx},${b.dy}`).sort().join(' ');
+  let p = plan;
+  for (let i = 0; i < 4; i++) p = turnPlan(p, 'left');
+  assert.equal(key(p), key(plan));
+  assert.equal(key(turnPlan(turnPlan(plan, 'left'), 'right')), key(plan));
+  assert.equal(key(turnPlan(turnPlan(plan, 'left'), 'left')), key(turnPlan(plan, 'back')));
+  // Handedness: an L of three cells keeps its turn direction.
+  const L = { footprintStuds: [2, 2], bricks: [{ x: 0, y: 0, z: 0, dx: 1, dy: 1 }, { x: 1, y: 0, z: 0, dx: 1, dy: 1 }, { x: 0, y: 1, z: 0, dx: 1, dy: 1 }] };
+  const cross = (q) => { const [a, b, c] = q.bricks; return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); };
+  for (const side of ['left', 'right', 'back']) assert.equal(cross(turnPlan(L, side)), cross(L), side);
+  assert.equal(turnPlan(plan, 'front'), plan);
+});
+
+test('your pile by colour family: mixed piles and exact colours counted, colour not set and two-family colours left out', () => {
+  const { pools, unknown } = poolsFromStock({ '2x4': { 'mix-grey': 5, 1: 2, 199: 3, 191: 4, any: 6 }, '1x1': { 40: 2, 44: 1, 26: 7 }, bogus: { 1: 9 } });
+  assert.deepEqual(pools, { 'Grey|2x4': 8, 'White|2x4': 2, 'Clear|1x1': 2, 'TYellow|1x1': 1, 'Black|1x1': 7 });
+  assert.equal(unknown, 10);
+  assert.deepEqual(shortfall({ 'Grey|2x4': 10, 'White|2x4': 1, 'Red|1x2': 2 }, pools), [{ fam: 'Red', type: '1x2', need: 2, have: 0 }, { fam: 'Grey', type: '2x4', need: 10, have: 8 }], 'biggest gap first, then by size');
+});
+
+test('step parts and lift-off view: parts per step add up; lift-off sections rise in order and riders go with them', () => {
+  const m = PACK.models.find((x) => x.id === 'b100-apartments');
+  const plan = planFromPack(m);
+  let n = 0;
+  for (const s of plan.steps) n += stepParts(plan, s).reduce((a, r) => a + r.n, 0);
+  assert.equal(n, plan.bricks.length);
+  const raise = liftOffsets(plan, 3);
+  const lifts = plan.modules.map((x, i) => i).filter((i) => plan.modules[i].kind === 'liftoff');
+  assert.ok(lifts.length >= 2);
+  const raiseOf = (mi) => raise[plan.bricks.findIndex((b) => b.module === mi)];
+  assert.ok(plan.bricks.every((b, i) => plan.modules[b.module].kind !== 'main' || raise[i] === 0));
+  const byBase = lifts.map((mi) => [Math.min(...plan.bricks.filter((b) => b.module === mi).map((b) => b.z)), raiseOf(mi)]).sort((a, b) => a[0] - b[0]);
+  for (let i = 1; i < byBase.length; i++) assert.ok(byBase[i][1] > byBase[i - 1][1], 'higher sections rise further');
+  // No two bricks meet when lifted apart.
+  const seen = new Set();
+  plan.bricks.forEach((b, i) => { for (const c of cellsOfBrick({ ...b, z: b.z + raise[i] })) { assert.ok(!seen.has(c)); seen.add(c); } });
+});
+
+test('instruction pages: only bricks up to the step, earlier steps grey, the new bricks outlined', () => {
+  const plan = planFromPack(PACK.models.find((x) => x.id === 'b100-rowing-boat'));
+  const [a, b] = [plan.steps[1].start, plan.steps[1].end];
+  const page = isoThumb(plan, { colorMode: 'role', size: 300, range: { start: a, end: b } });
+  assert.ok(page.includes(`stroke="${NEW_STROKE}"`));
+  const firstOnly = isoThumb(plan, { colorMode: 'role', size: 300, range: { start: 0, end: plan.steps[0].end } });
+  assert.ok(!firstOnly.includes(STEP_GREY) && (firstOnly.match(/<polygon/g) || []).length < (page.match(/<polygon/g) || []).length);
+  // The finished picture is unchanged by the new option.
+  assert.equal(isoThumb(plan, { colorMode: 'role', size: 300 }), isoThumb(plan, { colorMode: 'role', size: 300, range: null }));
+});
+
 group('offline app shell');
 test('the service worker caches every module, the styles, the 3D library and the icons', () => {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
@@ -895,6 +1044,25 @@ test('the service worker caches every module, the styles, the 3D library and the
     './vendor/three.bundle.js', './index.html', './manifest.webmanifest',
   ];
   const missing = files.filter((f) => !sw.includes(`'${f}'`));
+  assert.deepEqual(missing, []);
+});
+
+test('the service worker caches every module the app can load, and the model pack', () => {
+  const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  const root = new URL('../', import.meta.url);
+  // Follow static and dynamic imports from the entry points.
+  const seen = new Set();
+  const visit = (rel) => {
+    if (seen.has(rel)) return;
+    seen.add(rel);
+    const src = readFileSync(new URL(rel, root), 'utf8');
+    for (const [, spec] of src.matchAll(/(?:from|import\()\s*'(\.{1,2}\/[^']+\.js)'/g)) {
+      const next = new URL(spec, new URL(rel, root)).href.slice(root.href.length);
+      visit(next);
+    }
+  };
+  for (const entry of ['src/app.js', 'src/worker.js']) visit(entry);
+  const missing = [...seen, 'batch/brick-batch-100.json'].filter((f) => !sw.includes(`'./${f}'`));
   assert.deepEqual(missing, []);
 });
 

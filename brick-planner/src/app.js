@@ -10,6 +10,7 @@ import { ROLE_COLORS, ROLE_LABELS, SWATCHES, COLOR_MODE_LABELS, BASEPLATE_COLOR,
 import { SOLID_COLORS, TRANS_COLORS, COLOR_BY_ID } from './palette.js';
 import { load, save, emptyInventory, cleanInventory, withTotals, COLOR_MODES } from './store.js';
 import { ANY, COLOR_CHOICES, MIXED_GROUPS, colorInfo, colorTotals, sizeTotal, stockFromSizes } from './stock.js';
+import { initModelBook, showModels, modelsThemeChanged } from './modelbook.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -1129,15 +1130,18 @@ function bindDebug() {
 
 // ------------------------------------------------------------------ routing
 
-const VIEWS = ['bricks', 'ideas', 'gallery', 'build', 'reference'];
+const VIEWS = ['bricks', 'ideas', 'gallery', 'models', 'build', 'reference'];
 
 function route() {
-  let name = location.hash.slice(1);
+  // "#models/b100-tugboat" opens one model; other views have no sub-page.
+  const [first, sub = ''] = location.hash.slice(1).split('/');
+  let name = first;
   if (!VIEWS.includes(name)) name = 'bricks';
   for (const v of VIEWS) $(`#view-${v}`).hidden = v !== name;
   $$('.tabs a').forEach((a) => (a.dataset.tab === name ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   if (name === 'gallery') refreshGallery();
   if (name === 'ideas') refreshFeed();
+  if (name === 'models') showModels(sub);
   if (name === 'build' && view3d) view3d.resize();
   window.scrollTo(0, 0);
 }
@@ -1155,8 +1159,9 @@ renderColorBars();
 bindColorBars();
 renderReference();
 bindDebug();
+initModelBook({ getStock: () => state.stock, stageColor });
 window.addEventListener('hashchange', route);
-window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (view3d) view3d.setBackground(stageColor()); });
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (view3d) view3d.setBackground(stageColor()); modelsThemeChanged(); });
 route();
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {

@@ -15,6 +15,17 @@ import { KEY } from './tiler.js';
 
 const f = (n) => Math.round(n * 1000) / 1000;
 
+/** Earlier steps of a build are drawn in this grey; a step's new bricks get a dark outline. */
+export const STEP_GREY = '#e1e5ea';
+export const NEW_STROKE = '#14161a';
+
+/** Blend two #rrggbb colours: t = 0 gives a, 1 gives b. */
+export function mix(a, b, t) {
+  const p = parseInt(a.slice(1), 16), q = parseInt(b.slice(1), 16);
+  const ch = (s) => Math.round(((p >> s) & 255) * (1 - t) + ((q >> s) & 255) * t);
+  return `#${((1 << 24) | (ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).slice(1)}`;
+}
+
 /** Scale a #rrggbb colour by a factor: below 1 darkens, above 1 lightens (clamped). */
 export function shade(hex, k) {
   const n = parseInt(hex.slice(1), 16);
@@ -109,13 +120,23 @@ const TYRE = '#202226', HUB = '#c4c9cf';
  * their visible faces, so painter's order is exact for this viewpoint.
  * Brick seams are drawn where neighbouring cells belong to different
  * bricks, and studs on exposed tops when the picture is big enough to show them.
+ *
+ * `range` ({ start, end }) draws a building step: only bricks before `end`,
+ * with the bricks before `start` (earlier steps) in grey and the step's own
+ * bricks in colour with a bold outline.
  */
-export function isoThumb(plan, { colorMode = 'white', solid, size = 160, studs = 'auto' } = {}) {
+export function isoThumb(plan, { colorMode = 'white', solid, size = 160, studs = 'auto', range = null } = {}) {
   const pack = (x, y, z) => (z * KEY + y) * KEY + x;
   const owner = new Map();
   const colors = [];
+  const glassy = [];
+  const end = range ? Math.min(range.end, plan.bricks.length) : plan.bricks.length;
+  const start = range ? range.start : 0;
   plan.bricks.forEach((b, i) => {
-    colors.push(colorFor(b, colorMode, solid));
+    if (i >= end) return;
+    const c = colorFor(b, colorMode, solid);
+    colors.push(i < start ? mix(c, STEP_GREY, 0.8) : c);
+    glassy.push(isTrans(c));
     for (let j = 0; j < b.dy; j++) for (let k = 0; k < b.dx; k++) owner.set(pack(b.x + k, b.y + j, b.z), i);
   });
   const lift = plan.wheels ? WHEEL.lift / HZ : 0; // in layers
@@ -136,7 +157,6 @@ export function isoThumb(plan, { colorMode = 'white', solid, size = 160, studs =
   };
   const out = [];
   const poly = (pts, fill, glass = false) => out.push(`<polygon points="${pts.map((p) => pt(...p)).join(' ')}" fill="${fill}"${glass ? ` fill-opacity="${GLASS_OPACITY}"` : ''}/>`);
-  const glassy = colors.map(isTrans);
 
   if (plan.baseplate) {
     const n = plan.baseplate.size, t = 0.12;
@@ -162,6 +182,9 @@ export function isoThumb(plan, { colorMode = 'white', solid, size = 160, studs =
 
   const stroke = 'rgba(0,0,0,.32)';
   const span = Math.max(plan.footprintStuds[0], plan.footprintStuds[1], (plan.layers || 1) * HZ);
+  // The default stroke is 1/700 of the picture; a new brick's outline is a
+  // fixed share of a stud, so it reads at any model size.
+  const newWidth = 0.09;
   const tops = list.filter(([x, y, z]) => !owner.has(pack(x, y, z + 1))).length;
   const drawStuds = studs === true || (studs === 'auto' && size / span >= 5 && tops <= 900);
   const sr = 0.3 * Math.SQRT2, srx = f(sr * COS), sry = f(sr * SIN), sh = 1.7 / 8;
@@ -195,7 +218,7 @@ export function isoThumb(plan, { colorMode = 'white', solid, size = 160, studs =
       if (!same(x, y + 1, z, i)) seg([x + 1, y + 1, z], [x + 1, y + 1, z + 1]);
       if (!top) seg([x + 1, y, z + 1], [x + 1, y + 1, z + 1]);
     }
-    if (d) out.push(`<path d="${d}" fill="none" stroke="${stroke}"/>`);
+    if (d) out.push(range && i >= start ? `<path d="${d}" fill="none" stroke="${NEW_STROKE}" stroke-width="${f(newWidth)}"/>` : `<path d="${d}" fill="none" stroke="${stroke}"/>`);
     if (top && drawStuds) {
       const [bx, by] = P(x + 0.5, y + 0.5, z + 1 + lift);
       const ty = by - sh;

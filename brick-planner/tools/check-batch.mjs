@@ -10,8 +10,8 @@
 // Exit code 0 only if every model passes and no duplicate is found.
 
 import { readFileSync, writeFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
-import { poolsFromFile, poolTotal } from '../src/batch/families.js';
+import { poolTotal } from '../src/batch/families.js';
+import { planningPile } from './pile.mjs';
 import { planModel } from '../src/batch/plan.js';
 import { checkPlan } from '../src/batch/qa.js';
 import { BATCH, CATEGORIES, SIZES } from '../src/batch/catalogue.js';
@@ -23,11 +23,10 @@ const args = process.argv.slice(2);
 const catIdx = args.indexOf('--catalogue');
 const extraCatalogue = catIdx >= 0 ? args.splice(catIdx, 2)[1] : null;
 const only = new Set(args);
-const INV = 'batch/inventory-source.json';
-const raw = readFileSync(INV);
-const { pools, ignored } = poolsFromFile(JSON.parse(raw));
-const sha = createHash('sha256').update(raw).digest('hex');
-console.log(`inventory ${INV}: ${poolTotal(pools)} bricks, sha256 ${sha.slice(0, 16)}…${ignored.length ? `, ${ignored.length} lines ignored` : ''}`);
+const pile = planningPile();
+const { pools, ignored } = pile;
+console.log(`inventory ${pile.summary.file}: ${pile.summary.fileBricks} bricks, sha256 ${pile.sha256.slice(0, 16)}…${ignored.length ? `, ${ignored.length} lines ignored` : ''}`);
+console.log(`planning pile: ${poolTotal(pools)} bricks (capped by My collection on ${pile.capped.length} size/colour piles: ${pile.capped.map((c) => `${c.key} ${c.file}→${c.collection}`).join(', ')})`);
 
 // Baseline: the app's current catalogue (every gallery design as shipped).
 const baseline = GALLERY.map((g) => {
@@ -90,7 +89,7 @@ const tally = (k) => pass.reduce((o, r) => ((o[r[k]] = (o[r[k]] || 0) + 1), o), 
 console.log(`\n${pass.length} of ${results.length} pass. By size: ${JSON.stringify(tally('size'))}. Categories: ${Object.keys(tally('category')).length} ${JSON.stringify(tally('category'))}`);
 if (!only.size) {
   writeFileSync('batch/qa-report.json', `${JSON.stringify({
-    inventory: { file: INV, sha256: sha, bricks: poolTotal(pools) },
+    inventory: pile.summary,
     baseline: { source: 'Brick Planner gallery (src/planner.js GALLERY)', designs: GALLERY.length },
     checkedAt: new Date().toISOString().slice(0, 10),
     summary: { checked: results.length, passed: pass.length, bySize: tally('size'), byCategory: tally('category') },
