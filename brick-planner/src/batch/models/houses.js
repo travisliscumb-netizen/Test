@@ -63,4 +63,29 @@ export const HOUSES = [
     roof.walls(0, 0, 2, W, D, 1, 1, 'Grey');
     roof.box(2, 2, 2, 2, 2, 2, 'Black');
   }),
+  model({
+    id: 'b100-bungalow-garage', name: 'Bungalow with garage and car', category: 'houses', size: 'big', difficulty: 'hard', who: 'together',
+    blurb: 'A red bungalow on a grey footing with a front door and window openings, joined to a grey garage with a wide door, under one long blue roof that lifts off. The yellow car drives into the garage.',
+    play: ['Park the car in the garage', 'Lift the roof off to play inside'],
+    fixed: ['The doors are openings.', 'The wheels are black bricks and do not turn.'],
+  }, (c) => {
+    const m = c.module('house', 'Bungalow and garage', 'main');
+    m.walls(0, 0, 0, 20, 12, 1, 2, 'Grey');
+    m.walls(0, 0, 1, 20, 12, 5, 2, 'Red');
+    m.walls(18, 0, 0, 10, 12, 6, 2, 'Grey');
+    m.door('front-door', 8, 0, 0, 2, 4, 'x', 2, { label: 'Front door' });
+    m.window('w1', 2, 0, 2, 2, 2, 'x', 2).window('w2', 13, 0, 2, 2, 2, 'x', 2);
+    m.window('w3', 0, 5, 2, 2, 2, 'y', 2).window('w4', 8, 10, 2, 2, 2, 'x', 2);
+    m.door('garage-door', 20, 0, 0, 6, 4, 'x', 2, { label: 'Garage door' });
+    m.room('living', 2, 2, 0, 16, 8, 5, 'front-door', 'Living room');
+    m.room('garage', 20, 2, 0, 6, 8, 5, 'garage-door', 'Garage');
+    const roof = c.module('roof', 'Roof', 'liftoff', [0, 0, 6]);
+    roof.gable(0, 0, 0, 28, 12, 'Blue', 'x', 'Blue');
+    const car = c.module('car', 'Yellow car', 'separate', [21, 3, 0]);
+    car.box(0, 0, 0, 4, 2, 1, 'Black').box(0, 4, 0, 4, 2, 1, 'Black');
+    car.box(0, 0, 1, 4, 6, 2, 'Yellow');
+    car.box(0, 1, 3, 4, 4, 1, 'Yellow');
+    car.paint(0, 1, 3, 4, 1, 1, 'Clear');
+    c.fits('car-fits', 'car', 'garage-door', '-y');
+  }),
 ];

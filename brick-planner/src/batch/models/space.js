@@ -120,4 +120,27 @@ export const SPACE = [
     r.paint(2, 1, 4, 4, 1, 1, 'Red').paint(2, 1, 12, 4, 1, 1, 'Black');
     r.box(2, 1, 16, 4, 4, 1, 'Red').box(3, 2, 17, 2, 2, 2, 'Red');
   }),
+  model({
+    id: 'b100-moon-base', name: 'Moon base', category: 'space', size: 'big', difficulty: 'hard', who: 'together',
+    blurb: 'A grey moon surface with craters, a white habitat with a door, a window and a see-through dome on a roof that lifts off, a black landing pad with a yellow H, a tall comms tower with a white dish, and a yellow moon rover.',
+    play: ['Land on the pad and drive the rover', 'Lift the roof off to sleep in the habitat'], fixed: ['The rover\'s wheels are black bricks and do not turn.'],
+  }, (c) => {
+    const m = c.module('base', 'Moon base', 'main');
+    m.box(0, 0, 0, 24, 16, 2, 'Grey');
+    m.clear(3, 4, 1, 2, 2, 1).clear(9, 2, 1, 2, 2, 1);
+    m.walls(2, 8, 2, 10, 8, 5, 2, 'White');
+    m.door('hab-door', 6, 8, 2, 2, 4, 'x', 2, { label: 'Habitat door' });
+    m.window('hab-window', 2, 11, 3, 2, 2, 'y', 2);
+    m.room('habitat', 4, 10, 2, 6, 4, 4, 'hab-door', 'Habitat');
+    m.box(14, 2, 2, 8, 8, 1, 'Black');
+    m.paint(16, 4, 2, 1, 4, 1, 'Yellow').paint(19, 4, 2, 1, 4, 1, 'Yellow').paint(17, 5, 2, 2, 1, 1, 'Yellow');
+    m.box(20, 12, 2, 2, 2, 10, 'Grey');
+    m.box(19, 11, 12, 4, 4, 1, 'White');
+    const roof = c.module('roof', 'Habitat roof and dome', 'liftoff', [2, 8, 7]);
+    roof.box(0, 0, 0, 10, 8, 2, 'White');
+    roof.box(3, 2, 2, 4, 4, 2, 'Clear');
+    const rover = c.module('rover', 'Moon rover', 'separate', [3, 1, 2]);
+    rover.box(0, 0, 0, 2, 4, 1, 'Black').box(4, 0, 0, 2, 4, 1, 'Black');
+    rover.box(0, 0, 1, 6, 4, 1, 'Yellow').box(4, 1, 2, 2, 2, 1, 'Blue');
+  }),
 ];

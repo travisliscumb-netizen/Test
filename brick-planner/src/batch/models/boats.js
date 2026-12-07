@@ -95,5 +95,49 @@ export const BOATS = [
     top.box(6, 2, 5, 2, 2, 5, 'Black').box(10, 2, 5, 2, 2, 5, 'Black');
     top.box(6, 2, 10, 2, 2, 1, 'Red').box(10, 2, 10, 2, 2, 1, 'Red');
   }),
+  model({
+    id: 'b100-car-ferry', name: 'Car ferry', category: 'boats', size: 'big', difficulty: 'hard', who: 'together',
+    blurb: 'A red-hulled car ferry with an enclosed white car deck, a wide loading door at the stern, a blue passenger deck with a bridge, a funnel and two orange lifeboats that lifts off, and a green car that drives aboard.',
+    play: ['Drive the car on through the stern door', 'Lift the top deck off to park it'],
+    fixed: ['The stern door is an opening: there is no ramp.', 'The wheels are black bricks and do not turn.'],
+  }, (c) => {
+    const m = c.module('hull', 'Hull and car deck', 'main');
+    hull(m, 0, 0, 0, 30, 10, 2, 'Red', { hollow: false, bowLen: 4 });
+    m.box(0, 0, 2, 24, 2, 5, 'White').box(0, 8, 2, 24, 2, 5, 'White');
+    m.box(22, 2, 2, 2, 6, 5, 'White').box(0, 2, 2, 2, 6, 5, 'White');
+    m.door('stern-door', 0, 2, 2, 6, 4, 'y', 2, { lf: 'Blue', label: 'Stern loading door' });
+    m.room('car-deck', 2, 2, 2, 20, 6, 4, 'stern-door', 'Car deck');
+    const top = c.module('top', 'Passenger deck', 'liftoff', [0, 0, 7]);
+    top.box(0, 0, 0, 24, 10, 2, 'Blue');
+    top.box(14, 2, 2, 6, 6, 3, 'White');
+    top.paint(19, 3, 3, 1, 4, 1, 'Black');
+    top.box(13, 1, 5, 8, 8, 1, 'Blue');
+    top.box(6, 4, 2, 2, 2, 4, 'Red').box(6, 4, 6, 2, 2, 1, 'Black');
+    top.box(2, 0, 2, 4, 2, 1, 'Orange').box(2, 8, 2, 4, 2, 1, 'Orange');
+    const car = c.module('car', 'Green car', 'separate', [4, 3, 2]);
+    car.box(0, 0, 0, 2, 4, 1, 'Black').box(4, 0, 0, 2, 4, 1, 'Black');
+    car.box(0, 0, 1, 6, 4, 2, 'Green').box(1, 0, 3, 4, 4, 1, 'Green');
+    car.paint(4, 0, 3, 1, 4, 1, 'Clear');
+    c.fits('car-fits', 'car', 'stern-door', '-x');
+  }),
+
+  model({
+    id: 'b100-pirate-ship', name: 'Pirate ship', category: 'boats', size: 'big', difficulty: 'hard', who: 'together',
+    blurb: 'A black pirate ship with a red deck, a brown captain\'s cabin at the stern with yellow lit windows, and three black masts each carrying a white sail between blue and grey spars, with a black flag on top.',
+    play: ['Hunt for treasure', 'Fight off the navy'], fixed: ['The sails are fixed bricks.'],
+  }, (c) => {
+    const m = c.module('ship', 'Pirate ship', 'main');
+    hull(m, 0, 0, 0, 30, 8, 2, 'Black', { hollow: false, bowLen: 3, deck: 'Red' });
+    m.box(0, 0, 3, 6, 8, 3, 'Brown');
+    m.paint(0, 2, 4, 1, 4, 1, 'Yellow');
+    for (const x of [9, 16, 23]) {
+      m.box(x, 3, 3, 2, 2, 4, 'Black');
+      m.box(x, 0, 7, 2, 8, 1, 'Blue');
+      m.box(x, 0, 8, 2, 8, 5, 'White');
+      m.box(x, 0, 13, 2, 8, 1, 'Grey');
+      m.box(x, 3, 14, 2, 2, 2, 'Black');
+      m.box(x, 3, 16, 2, 2, 1, 'Black');
+    }
+  }),
 ];
 

@@ -111,4 +111,35 @@ export const DINOSAURS = [
     p.box(1, 3, 3, 12, 2, 1, 'Orange');
     p.box(6, 7, 2, 2, 2, 1, 'Red');
   }),
+  model({
+    id: 'b100-dino-park-gate', name: 'Dinosaur park gate', category: 'dinosaurs', size: 'big', difficulty: 'hard', who: 'together',
+    blurb: 'A huge grey park entrance with two tall towers under green leafy caps, flaming torches on top, a wide gateway with a red beam and a yellow sign above it, and grey fences with green tops on both sides. A jeep can drive right through.',
+    play: ['Drive through the gate into the park', 'Keep the dinosaurs inside'], fixed: ['The gateway is open: there are no gate doors.', 'The torch flames are coloured bricks.'],
+  }, (c) => {
+    const m = c.module('gate', 'Gate', 'main');
+    for (const x of [8, 22]) {
+      m.walls(x, 0, 0, 6, 6, 14, 2, 'Grey');
+      m.box(x, 0, 14, 6, 6, 1, 'Green').box(x + 1, 1, 15, 4, 4, 1, 'Green').box(x + 2, 2, 16, 2, 2, 1, 'Orange').box(x + 2, 2, 17, 2, 2, 1, 'TYellow');
+    }
+    m.box(12, 2, 0, 12, 2, 12, 'Grey');
+    m.door('gateway', 14, 2, 0, 8, 8, 'x', 2, { lf: 'Red', label: 'Gateway' });
+    m.walk('drive', 14, 2, 0, 8, 2, 8, 'Drive-through');
+    m.box(13, 2, 12, 10, 2, 2, 'Yellow');
+    m.paint(15, 2, 13, 6, 1, 1, 'Red');
+    m.box(0, 2, 0, 9, 2, 2, 'Grey').box(27, 2, 0, 9, 2, 2, 'Grey');
+    m.box(0, 2, 2, 8, 2, 1, 'Green').box(28, 2, 2, 8, 2, 1, 'Green');
+  }),
+
+  model({
+    id: 'b100-brachiosaurus', name: 'Brachiosaurus', category: 'dinosaurs', size: 'medium', difficulty: 'medium', who: 'solo',
+    blurb: 'A tall green long-necked dinosaur on four sturdy legs, its neck stepping up and forward to a small head, with a tail sticking out behind.',
+    play: ['Reach the tallest treetops'], fixed: [],
+  }, (c) => {
+    const m = c.module('brachio', 'Brachiosaurus', 'main');
+    const top = beast(m, { x: 4, len: 10, wid: 6, legXs: [5, 11], legH: 5, f: 'Green', bodyH: 3 });
+    m.box(2, 2, 7, 2, 2, 1, 'Green').box(0, 2, 8, 4, 2, 1, 'Green');
+    for (let k = 0; k < 4; k++) m.box(12 + k, 2, top + 2 * k, 2, 2, 2, 'Green');
+    m.box(15, 2, top + 8, 4, 2, 1, 'Green').box(16, 2, top + 9, 2, 2, 1, 'Green');
+    m.paint(17, 2, top + 9, 1, 2, 1, 'Black');
+  }),
 ];

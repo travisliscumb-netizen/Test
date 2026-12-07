@@ -50,7 +50,7 @@ function index(plan) {
  * module before leaving the model's box? Lift-off sections count only when
  * `liftFirst` is false: with it, they are lifted off before m comes out.
  */
-function sweepFree(plan, idx, m, [dx, dy, dz], liftFirst = false) {
+function sweepFree(plan, idx, m, [dx, dy, dz], liftFirst = false, ignore = null) {
   const cells = idx.byModule[m];
   const [W, D] = plan.footprintStuds, H = plan.layers;
   for (let s = 1; s < W + D + H + 2; s++) {
@@ -59,7 +59,9 @@ function sweepFree(plan, idx, m, [dx, dy, dz], liftFirst = false) {
       const nx = x + dx * s, ny = y + dy * s, nz = z + dz * s;
       if (nx >= 0 && ny >= 0 && nx < W && ny < D && nz < H) outside = false;
       const o = idx.all.get(K(nx, ny, nz));
-      if (o !== undefined && plan.bricks[o].module !== m && !(liftFirst && plan.modules[plan.bricks[o].module].kind === 'liftoff')) return false;
+      if (o === undefined) continue;
+      const om = plan.bricks[o].module;
+      if (om !== m && !(liftFirst && plan.modules[om].kind === 'liftoff') && !(ignore && ignore.has(om))) return false;
     }
     if (outside) return true;
   }
@@ -169,8 +171,18 @@ export function checkPlan(plan, pools) {
   plan.modules.forEach((m, mi) => {
     if (m.kind === 'main') return;
     if (m.kind === 'liftoff') {
-      // Lift-off sections come off top down, so the ones above are already off.
-      if (!sweepFree(plan, idx, mi, DIRS.up, true)) errors.push(`lift-off: ${m.name} catches on something when lifted`);
+      // Lift-off sections come off top down, so the ones above are already off,
+      // and loose cargo standing on it (a car on a deck) is taken off first:
+      // a separate model or add-on that itself lifts straight off.
+      const cargo = new Set();
+      plan.modules.forEach((o, oi) => {
+        if ((o.kind === 'separate' || o.kind === 'addon') && sweepFree(plan, idx, oi, DIRS.up, true)) {
+          const zb = Math.min(...idx.byModule[oi].map((c) => c[2]));
+          if (idx.byModule[oi].some(([x, y, z]) => z === zb && idx.byModule[mi].some((c) => c[0] === x && c[1] === y && c[2] === z - 1))) cargo.add(oi);
+        }
+      });
+      if (!sweepFree(plan, idx, mi, DIRS.up, true, cargo)) errors.push(`lift-off: ${m.name} catches on something when lifted`);
+      m.cargoFirst = [...cargo].map((oi) => plan.modules[oi].name);
       const cells = idx.byModule[mi];
       const zb = Math.min(...cells.map((c) => c[2]));
       const bottom = cells.filter((c) => c[2] === zb);

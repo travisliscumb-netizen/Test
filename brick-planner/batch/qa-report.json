@@ -10,20 +10,26 @@
  },
  "checkedAt": "2026-12-07",
  "summary": {
-  "checked": 43,
-  "passed": 43,
+  "checked": 90,
+  "passed": 90,
   "bySize": {
-   "quick": 20,
-   "medium": 17,
-   "big": 6
+   "quick": 32,
+   "medium": 38,
+   "big": 20
   },
   "byCategory": {
-   "boats": 6,
-   "vehicles": 11,
-   "dinosaurs": 7,
+   "boats": 8,
+   "vehicles": 13,
+   "dinosaurs": 9,
    "animals": 10,
-   "houses": 2,
-   "castles": 7
+   "houses": 3,
+   "castles": 7,
+   "robots": 8,
+   "space": 8,
+   "shops": 6,
+   "furniture": 6,
+   "sports": 5,
+   "adventure": 7
   }
  },
  "models": [
@@ -55,7 +61,7 @@
    },
    "key": "10x4x2:jp5ato:62",
    "nearest": null,
-   "ms": 140
+   "ms": 185
   },
   {
    "id": "b100-speedboat",
@@ -85,7 +91,7 @@
    },
    "key": "13x4x3:1d5ndab:88",
    "nearest": null,
-   "ms": 132
+   "ms": 217
   },
   {
    "id": "b100-tugboat",
@@ -115,7 +121,7 @@
    },
    "key": "14x6x10:kfs5ou:260",
    "nearest": null,
-   "ms": 177
+   "ms": 253
   },
   {
    "id": "b100-houseboat",
@@ -146,7 +152,7 @@
    },
    "key": "22x6x9:mnzrtt:528",
    "nearest": null,
-   "ms": 237
+   "ms": 311
   },
   {
    "id": "b100-trawler",
@@ -176,7 +182,7 @@
    },
    "key": "18x6x9:piokn2:360",
    "nearest": null,
-   "ms": 235
+   "ms": 361
   },
   {
    "id": "b100-paddle-steamer",
@@ -207,7 +213,69 @@
    },
    "key": "12x28x18:1h74m32:1292",
    "nearest": null,
-   "ms": 395
+   "ms": 675
+  },
+  {
+   "id": "b100-car-ferry",
+   "name": "Car ferry",
+   "category": "boats",
+   "size": "big",
+   "errors": [],
+   "warnings": [],
+   "bricks": 267,
+   "core": 267,
+   "steps": 42,
+   "footprint": [
+    30,
+    10
+   ],
+   "layers": 14,
+   "modules": [
+    "main:hull",
+    "liftoff:top",
+    "separate:car"
+   ],
+   "stats": {
+    "bricks": 267,
+    "steps": 42,
+    "oneStudGrips": 0,
+    "maxOverhang": 1,
+    "features": 3,
+    "maxLoose": 1
+   },
+   "key": "10x30x14:1qyy3jp:1864",
+   "nearest": null,
+   "ms": 893
+  },
+  {
+   "id": "b100-pirate-ship",
+   "name": "Pirate ship",
+   "category": "boats",
+   "size": "big",
+   "errors": [],
+   "warnings": [],
+   "bricks": 187,
+   "core": 187,
+   "steps": 33,
+   "footprint": [
+    30,
+    8
+   ],
+   "layers": 17,
+   "modules": [
+    "main:ship"
+   ],
+   "stats": {
+    "bricks": 187,
+    "steps": 33,
+    "oneStudGrips": 0,
+    "maxOverhang": 3,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "30x8x17:cddmnc:1230",
+   "nearest": null,
+   "ms": 631
   },
   {
    "id": "b100-go-kart",
@@ -237,7 +305,7 @@
    },
    "key": "6x7x4:177gdts:54",
    "nearest": null,
-   "ms": 126
+   "ms": 140
   },
   {
    "id": "b100-motorbike",
@@ -267,7 +335,7 @@
    },
    "key": "4x8x5:zmk2pu:46",
    "nearest": null,
-   "ms": 131
+   "ms": 150
   },
   {
    "id": "b100-forklift",
@@ -300,7 +368,7 @@
     "id": "gallery:convertible",
     "similarity": 0.52
    },
-   "ms": 141
+   "ms": 182
   },
   {
    "id": "b100-excavator",
@@ -330,7 +398,7 @@
    },
    "key": "15x8x7:svihs:405",
    "nearest": null,
-   "ms": 201
+   "ms": 278
   },
   {
    "id": "b100-cement-mixer",
@@ -360,7 +428,7 @@
    },
    "key": "14x6x8:mynzx:432",
    "nearest": null,
-   "ms": 307
+   "ms": 316
   },
   {
    "id": "b100-steamroller",
@@ -390,7 +458,7 @@
    },
    "key": "13x6x8:10ahq8i:284",
    "nearest": null,
-   "ms": 191
+   "ms": 296
   },
   {
    "id": "b100-helicopter",
@@ -420,7 +488,7 @@
    },
    "key": "15x4x7:15xbakv:188",
    "nearest": null,
-   "ms": 183
+   "ms": 228
   },
   {
    "id": "b100-monster-truck",
@@ -450,7 +518,7 @@
    },
    "key": "12x8x8:1i1apwi:458",
    "nearest": null,
-   "ms": 213
+   "ms": 247
   },
   {
    "id": "b100-garbage-truck",
@@ -480,7 +548,7 @@
    },
    "key": "16x6x6:jq0lnq:458",
    "nearest": null,
-   "ms": 223
+   "ms": 307
   },
   {
    "id": "b100-fire-station",
@@ -512,7 +580,7 @@
    },
    "key": "12x20x11:vdvkdd:1400",
    "nearest": null,
-   "ms": 465
+   "ms": 620
   },
   {
    "id": "b100-hangar",
@@ -544,7 +612,75 @@
    },
    "key": "16x18x16:mz410e:1430",
    "nearest": null,
-   "ms": 509
+   "ms": 745
+  },
+  {
+   "id": "b100-steam-train",
+   "name": "Steam train",
+   "category": "vehicles",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 175,
+   "core": 175,
+   "steps": 31,
+   "footprint": [
+    40,
+    6
+   ],
+   "layers": 10,
+   "modules": [
+    "main:track",
+    "separate:engine",
+    "separate:coach1",
+    "separate:coach2"
+   ],
+   "stats": {
+    "bricks": 175,
+    "steps": 31,
+    "oneStudGrips": 1,
+    "maxOverhang": 2,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "40x6x10:zgusrt:1140",
+   "nearest": null,
+   "ms": 694
+  },
+  {
+   "id": "b100-car-transporter",
+   "name": "Car transporter lorry",
+   "category": "vehicles",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 142,
+   "core": 142,
+   "steps": 31,
+   "footprint": [
+    30,
+    6
+   ],
+   "layers": 11,
+   "modules": [
+    "main:lorry",
+    "liftoff:deck",
+    "separate:car1",
+    "separate:car2",
+    "separate:car3",
+    "separate:car4"
+   ],
+   "stats": {
+    "bricks": 142,
+    "steps": 31,
+    "oneStudGrips": 2,
+    "maxOverhang": 2,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "30x6x11:saaqdx:1012",
+   "nearest": null,
+   "ms": 438
   },
   {
    "id": "b100-t-rex",
@@ -574,7 +710,7 @@
    },
    "key": "20x6x14:1nnqj9i:394",
    "nearest": null,
-   "ms": 213
+   "ms": 241
   },
   {
    "id": "b100-triceratops",
@@ -604,7 +740,7 @@
    },
    "key": "16x6x8:zx2n1v:328",
    "nearest": null,
-   "ms": 203
+   "ms": 304
   },
   {
    "id": "b100-stegosaurus",
@@ -634,7 +770,7 @@
    },
    "key": "17x6x10:15pjb1c:350",
    "nearest": null,
-   "ms": 204
+   "ms": 239
   },
   {
    "id": "b100-dino-egg",
@@ -665,7 +801,7 @@
    },
    "key": "11x6x6:uqpjt8:108",
    "nearest": null,
-   "ms": 151
+   "ms": 168
   },
   {
    "id": "b100-ankylosaurus",
@@ -695,7 +831,7 @@
    },
    "key": "18x6x6:1knu35n:360",
    "nearest": null,
-   "ms": 209
+   "ms": 229
   },
   {
    "id": "b100-spinosaurus",
@@ -725,7 +861,7 @@
    },
    "key": "21x6x12:1gn77vx:298",
    "nearest": null,
-   "ms": 219
+   "ms": 292
   },
   {
    "id": "b100-pterodactyl",
@@ -756,7 +892,67 @@
    },
    "key": "10x12x8:1c2utci:248",
    "nearest": null,
-   "ms": 198
+   "ms": 239
+  },
+  {
+   "id": "b100-dino-park-gate",
+   "name": "Dinosaur park gate",
+   "category": "dinosaurs",
+   "size": "big",
+   "errors": [],
+   "warnings": [],
+   "bricks": 195,
+   "core": 195,
+   "steps": 33,
+   "footprint": [
+    36,
+    6
+   ],
+   "layers": 18,
+   "modules": [
+    "main:gate"
+   ],
+   "stats": {
+    "bricks": 195,
+    "steps": 33,
+    "oneStudGrips": 0,
+    "maxOverhang": 2,
+    "features": 2,
+    "maxLoose": 1
+   },
+   "key": "36x6x18:1tl28bu:1208",
+   "nearest": null,
+   "ms": 545
+  },
+  {
+   "id": "b100-brachiosaurus",
+   "name": "Brachiosaurus",
+   "category": "dinosaurs",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 73,
+   "core": 73,
+   "steps": 22,
+   "footprint": [
+    19,
+    6
+   ],
+   "layers": 19,
+   "modules": [
+    "main:brachio"
+   ],
+   "stats": {
+    "bricks": 73,
+    "steps": 22,
+    "oneStudGrips": 0,
+    "maxOverhang": 3,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "19x6x19:4ig7nq:356",
+   "nearest": null,
+   "ms": 239
   },
   {
    "id": "b100-turtle",
@@ -786,7 +982,7 @@
    },
    "key": "10x6x5:1jph3o5:142",
    "nearest": null,
-   "ms": 163
+   "ms": 182
   },
   {
    "id": "b100-frog",
@@ -816,7 +1012,7 @@
    },
    "key": "6x6x5:1ed70ab:120",
    "nearest": null,
-   "ms": 164
+   "ms": 175
   },
   {
    "id": "b100-snail",
@@ -846,7 +1042,7 @@
    },
    "key": "10x4x6:a5pn70:134",
    "nearest": null,
-   "ms": 179
+   "ms": 178
   },
   {
    "id": "b100-rabbit",
@@ -879,7 +1075,7 @@
     "id": "gallery:bird-penguin",
     "similarity": 0.62
    },
-   "ms": 157
+   "ms": 176
   },
   {
    "id": "b100-goldfish",
@@ -909,7 +1105,7 @@
    },
    "key": "4x8x7:1jkafug:82",
    "nearest": null,
-   "ms": 154
+   "ms": 166
   },
   {
    "id": "b100-crocodile",
@@ -939,7 +1135,7 @@
    },
    "key": "24x6x3:1vo8ugi:154",
    "nearest": null,
-   "ms": 174
+   "ms": 243
   },
   {
    "id": "b100-lion",
@@ -969,7 +1165,7 @@
    },
    "key": "16x7x11:yd6gtw:404",
    "nearest": null,
-   "ms": 285
+   "ms": 317
   },
   {
    "id": "b100-panda",
@@ -999,7 +1195,7 @@
    },
    "key": "12x6x10:1s5nj9o:284",
    "nearest": null,
-   "ms": 264
+   "ms": 270
   },
   {
    "id": "b100-whale",
@@ -1029,7 +1225,7 @@
    },
    "key": "27x6x9:cictk4:712",
    "nearest": null,
-   "ms": 314
+   "ms": 386
   },
   {
    "id": "b100-octopus",
@@ -1062,7 +1258,7 @@
     "id": "gallery:pyramid",
     "similarity": 0.38
    },
-   "ms": 314
+   "ms": 311
   },
   {
    "id": "b100-family-house",
@@ -1096,7 +1292,7 @@
    },
    "key": "14x20x14:1ad4397:1386",
    "nearest": null,
-   "ms": 547
+   "ms": 615
   },
   {
    "id": "b100-apartments",
@@ -1130,7 +1326,39 @@
    },
    "key": "10x14x23:1njhp1d:2028",
    "nearest": null,
-   "ms": 716
+   "ms": 780
+  },
+  {
+   "id": "b100-bungalow-garage",
+   "name": "Bungalow with garage and car",
+   "category": "houses",
+   "size": "big",
+   "errors": [],
+   "warnings": [],
+   "bricks": 211,
+   "core": 211,
+   "steps": 34,
+   "footprint": [
+    28,
+    12
+   ],
+   "layers": 12,
+   "modules": [
+    "main:house",
+    "liftoff:roof",
+    "separate:car"
+   ],
+   "stats": {
+    "bricks": 211,
+    "steps": 34,
+    "oneStudGrips": 0,
+    "maxOverhang": 0,
+    "features": 9,
+    "maxLoose": 1
+   },
+   "key": "12x28x12:y8r44o:1600",
+   "nearest": null,
+   "ms": 821
   },
   {
    "id": "b100-four-tower-castle",
@@ -1162,7 +1390,7 @@
    },
    "key": "20x20x14:fzyi7k:1448",
    "nearest": null,
-   "ms": 548
+   "ms": 609
   },
   {
    "id": "b100-siege-tower",
@@ -1192,7 +1420,7 @@
    },
    "key": "6x6x12:10gluum:258",
    "nearest": null,
-   "ms": 205
+   "ms": 250
   },
   {
    "id": "b100-prison-tower",
@@ -1226,7 +1454,7 @@
     "id": "gallery:snowman",
     "similarity": 0.32
    },
-   "ms": 262
+   "ms": 295
   },
   {
    "id": "b100-catapult",
@@ -1256,7 +1484,7 @@
    },
    "key": "4x8x6:fipdha:84",
    "nearest": null,
-   "ms": 166
+   "ms": 206
   },
   {
    "id": "b100-throne",
@@ -1286,7 +1514,7 @@
    },
    "key": "6x8x8:7uuwxv:122",
    "nearest": null,
-   "ms": 192
+   "ms": 223
   },
   {
    "id": "b100-battering-ram",
@@ -1319,7 +1547,7 @@
     "id": "b100-turtle",
     "similarity": 0.4
    },
-   "ms": 189
+   "ms": 286
   },
   {
    "id": "b100-joust-arena",
@@ -1351,7 +1579,1267 @@
    },
    "key": "12x28x8:1yc9oeh:776",
    "nearest": null,
+   "ms": 434
+  },
+  {
+   "id": "b100-robot-dog",
+   "name": "Robot dog",
+   "category": "robots",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 54,
+   "core": 54,
+   "steps": 13,
+   "footprint": [
+    11,
+    6
+   ],
+   "layers": 11,
+   "modules": [
+    "main:dog"
+   ],
+   "stats": {
+    "bricks": 54,
+    "steps": 13,
+    "oneStudGrips": 1,
+    "maxOverhang": 2,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "11x6x11:nn1ub4:324",
+   "nearest": null,
+   "ms": 257
+  },
+  {
+   "id": "b100-tracked-robot",
+   "name": "Tracked rover robot",
+   "category": "robots",
+   "size": "quick",
+   "errors": [],
+   "warnings": [],
+   "bricks": 36,
+   "core": 36,
+   "steps": 11,
+   "footprint": [
+    8,
+    8
+   ],
+   "layers": 10,
+   "modules": [
+    "main:robot"
+   ],
+   "stats": {
+    "bricks": 36,
+    "steps": 11,
+    "oneStudGrips": 0,
+    "maxOverhang": 2,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "8x8x10:1otwjdk:250",
+   "nearest": {
+    "id": "gallery:amphora",
+    "similarity": 0.32
+   },
+   "ms": 267
+  },
+  {
+   "id": "b100-robot-arm",
+   "name": "Factory robot arm",
+   "category": "robots",
+   "size": "quick",
+   "errors": [],
+   "warnings": [],
+   "bricks": 31,
+   "core": 31,
+   "steps": 18,
+   "footprint": [
+    11,
+    8
+   ],
+   "layers": 13,
+   "modules": [
+    "main:arm",
+    "separate:belt"
+   ],
+   "stats": {
+    "bricks": 31,
+    "steps": 18,
+    "oneStudGrips": 0,
+    "maxOverhang": 6,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "11x8x13:192o6n8:224",
+   "nearest": null,
+   "ms": 288
+  },
+  {
+   "id": "b100-giant-robot",
+   "name": "Giant robot",
+   "category": "robots",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 103,
+   "core": 103,
+   "steps": 23,
+   "footprint": [
+    12,
+    6
+   ],
+   "layers": 19,
+   "modules": [
+    "main:robot"
+   ],
+   "stats": {
+    "bricks": 103,
+    "steps": 23,
+    "oneStudGrips": 0,
+    "maxOverhang": 2,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "12x6x19:k5qca:742",
+   "nearest": null,
+   "ms": 486
+  },
+  {
+   "id": "b100-bug-bot",
+   "name": "Six-legged bug bot",
+   "category": "robots",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 67,
+   "core": 67,
+   "steps": 11,
+   "footprint": [
+    12,
+    9
+   ],
+   "layers": 6,
+   "modules": [
+    "main:bug"
+   ],
+   "stats": {
+    "bricks": 67,
+    "steps": 11,
+    "oneStudGrips": 0,
+    "maxOverhang": 2,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "12x9x6:153wke2:356",
+   "nearest": null,
+   "ms": 283
+  },
+  {
+   "id": "b100-tiny-bot",
+   "name": "Tiny helper bot",
+   "category": "robots",
+   "size": "quick",
+   "errors": [],
+   "warnings": [],
+   "bricks": 39,
+   "core": 39,
+   "steps": 10,
+   "footprint": [
+    7,
+    4
+   ],
+   "layers": 8,
+   "modules": [
+    "main:bot"
+   ],
+   "stats": {
+    "bricks": 39,
+    "steps": 10,
+    "oneStudGrips": 2,
+    "maxOverhang": 1,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "4x7x8:13vlhj4:138",
+   "nearest": null,
+   "ms": 210
+  },
+  {
+   "id": "b100-drone",
+   "name": "Camera drone",
+   "category": "robots",
+   "size": "quick",
+   "errors": [],
+   "warnings": [],
+   "bricks": 12,
+   "core": 12,
+   "steps": 5,
+   "footprint": [
+    10,
+    10
+   ],
+   "layers": 5,
+   "modules": [
+    "main:drone"
+   ],
+   "stats": {
+    "bricks": 12,
+    "steps": 5,
+    "oneStudGrips": 0,
+    "maxOverhang": 4,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "10x10x5:1u7tfjt:80",
+   "nearest": null,
+   "ms": 208
+  },
+  {
+   "id": "b100-robot-factory",
+   "name": "Robot factory",
+   "category": "robots",
+   "size": "big",
+   "errors": [],
+   "warnings": [],
+   "bricks": 210,
+   "core": 210,
+   "steps": 43,
+   "footprint": [
+    20,
+    12
+   ],
+   "layers": 10,
+   "modules": [
+    "main:factory",
+    "separate:belt",
+    "separate:arm",
+    "separate:robot1",
+    "separate:robot2",
+    "liftoff:roof"
+   ],
+   "stats": {
+    "bricks": 210,
+    "steps": 43,
+    "oneStudGrips": 0,
+    "maxOverhang": 0,
+    "features": 5,
+    "maxLoose": 1
+   },
+   "key": "12x20x10:dc0ar0:1372",
+   "nearest": null,
+   "ms": 813
+  },
+  {
+   "id": "b100-astronaut",
+   "name": "Astronaut",
+   "category": "space",
+   "size": "quick",
+   "errors": [],
+   "warnings": [],
+   "bricks": 37,
+   "core": 37,
+   "steps": 17,
+   "footprint": [
+    8,
+    4
+   ],
+   "layers": 9,
+   "modules": [
+    "main:astronaut",
+    "separate:flag"
+   ],
+   "stats": {
+    "bricks": 37,
+    "steps": 17,
+    "oneStudGrips": 1,
+    "maxOverhang": 1,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "4x8x9:ulxab:131",
+   "nearest": null,
+   "ms": 233
+  },
+  {
+   "id": "b100-alien",
+   "name": "Friendly alien",
+   "category": "space",
+   "size": "quick",
+   "errors": [],
+   "warnings": [],
+   "bricks": 28,
+   "core": 28,
+   "steps": 10,
+   "footprint": [
+    6,
+    4
+   ],
+   "layers": 9,
+   "modules": [
+    "main:alien"
+   ],
+   "stats": {
+    "bricks": 28,
+    "steps": 10,
+    "oneStudGrips": 0,
+    "maxOverhang": 0,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "4x6x9:gfo4r9:168",
+   "nearest": null,
+   "ms": 233
+  },
+  {
+   "id": "b100-ufo",
+   "name": "Flying saucer",
+   "category": "space",
+   "size": "quick",
+   "errors": [],
+   "warnings": [],
+   "bricks": 42,
+   "core": 42,
+   "steps": 11,
+   "footprint": [
+    10,
+    10
+   ],
+   "layers": 8,
+   "modules": [
+    "main:ufo"
+   ],
+   "stats": {
+    "bricks": 42,
+    "steps": 11,
+    "oneStudGrips": 1,
+    "maxOverhang": 1,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "10x10x8:1nxeik2:304",
+   "nearest": null,
+   "ms": 268
+  },
+  {
+   "id": "b100-satellite",
+   "name": "Satellite",
+   "category": "space",
+   "size": "quick",
+   "errors": [],
+   "warnings": [],
+   "bricks": 17,
+   "core": 17,
+   "steps": 10,
+   "footprint": [
+    9,
+    4
+   ],
+   "layers": 10,
+   "modules": [
+    "main:sat"
+   ],
+   "stats": {
+    "bricks": 17,
+    "steps": 10,
+    "oneStudGrips": 0,
+    "maxOverhang": 4,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "4x9x10:2jf8er:126",
+   "nearest": null,
+   "ms": 210
+  },
+  {
+   "id": "b100-lunar-lander",
+   "name": "Moon lander",
+   "category": "space",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 72,
+   "core": 72,
+   "steps": 17,
+   "footprint": [
+    8,
+    8
+   ],
+   "layers": 13,
+   "modules": [
+    "main:lander"
+   ],
+   "stats": {
+    "bricks": 72,
+    "steps": 17,
+    "oneStudGrips": 1,
+    "maxOverhang": 4,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "8x8x13:kzk42z:418",
+   "nearest": null,
+   "ms": 390
+  },
+  {
+   "id": "b100-star-fighter",
+   "name": "Delta-wing star fighter",
+   "category": "space",
+   "size": "quick",
+   "errors": [],
+   "warnings": [],
+   "bricks": 45,
+   "core": 45,
+   "steps": 10,
+   "footprint": [
+    16,
+    8
+   ],
+   "layers": 6,
+   "modules": [
+    "main:fighter"
+   ],
+   "stats": {
+    "bricks": 45,
+    "steps": 10,
+    "oneStudGrips": 2,
+    "maxOverhang": 2,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "16x8x6:1p2oifj:296",
+   "nearest": {
+    "id": "gallery:boat",
+    "similarity": 0.27
+   },
+   "ms": 373
+  },
+  {
+   "id": "b100-rocket-pad",
+   "name": "Rocket on its launch pad",
+   "category": "space",
+   "size": "big",
+   "errors": [],
+   "warnings": [],
+   "bricks": 198,
+   "core": 198,
+   "steps": 50,
+   "footprint": [
+    16,
+    14
+   ],
+   "layers": 21,
+   "modules": [
+    "main:pad",
+    "separate:rocket"
+   ],
+   "stats": {
+    "bricks": 198,
+    "steps": 50,
+    "oneStudGrips": 0,
+    "maxOverhang": 2,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "14x16x21:84bqcv:1116",
+   "nearest": null,
+   "ms": 589
+  },
+  {
+   "id": "b100-moon-base",
+   "name": "Moon base",
+   "category": "space",
+   "size": "big",
+   "errors": [],
+   "warnings": [],
+   "bricks": 206,
+   "core": 206,
+   "steps": 39,
+   "footprint": [
+    24,
+    16
+   ],
+   "layers": 13,
+   "modules": [
+    "main:base",
+    "liftoff:roof",
+    "separate:rover"
+   ],
+   "stats": {
+    "bricks": 206,
+    "steps": 39,
+    "oneStudGrips": 0,
+    "maxOverhang": 1,
+    "features": 3,
+    "maxLoose": 1
+   },
+   "key": "16x24x13:uosapn:1372",
+   "nearest": null,
+   "ms": 699
+  },
+  {
+   "id": "b100-bakery",
+   "name": "Corner bakery",
+   "category": "shops",
+   "size": "big",
+   "errors": [],
+   "warnings": [],
+   "bricks": 201,
+   "core": 201,
+   "steps": 37,
+   "footprint": [
+    20,
+    12
+   ],
+   "layers": 14,
+   "modules": [
+    "main:shop",
+    "separate:counter",
+    "separate:oven",
+    "liftoff:roof"
+   ],
+   "stats": {
+    "bricks": 201,
+    "steps": 37,
+    "oneStudGrips": 0,
+    "maxOverhang": 0,
+    "features": 7,
+    "maxLoose": 1
+   },
+   "key": "12x20x14:1u49ayx:1362",
+   "nearest": null,
+   "ms": 733
+  },
+  {
+   "id": "b100-toy-shop",
+   "name": "Toy shop with a teddy on the roof",
+   "category": "shops",
+   "size": "big",
+   "errors": [],
+   "warnings": [],
+   "bricks": 201,
+   "core": 201,
+   "steps": 38,
+   "footprint": [
+    16,
+    12
+   ],
+   "layers": 15,
+   "modules": [
+    "main:shop",
+    "separate:shelves",
+    "separate:display-toys",
+    "liftoff:roof"
+   ],
+   "stats": {
+    "bricks": 201,
+    "steps": 38,
+    "oneStudGrips": 0,
+    "maxOverhang": 0,
+    "features": 6,
+    "maxLoose": 1
+   },
+   "key": "12x16x15:lr91an:1218",
+   "nearest": null,
+   "ms": 694
+  },
+  {
+   "id": "b100-petrol-station",
+   "name": "Petrol station with car",
+   "category": "shops",
+   "size": "big",
+   "errors": [],
+   "warnings": [],
+   "bricks": 242,
+   "core": 242,
+   "steps": 40,
+   "footprint": [
+    24,
+    14
+   ],
+   "layers": 12,
+   "modules": [
+    "main:forecourt",
+    "liftoff:canopy",
+    "liftoff:kiosk-roof",
+    "separate:car"
+   ],
+   "stats": {
+    "bricks": 242,
+    "steps": 40,
+    "oneStudGrips": 0,
+    "maxOverhang": 2,
+    "features": 3,
+    "maxLoose": 1
+   },
+   "key": "14x24x12:ybz4k2:1732",
+   "nearest": null,
+   "ms": 896
+  },
+  {
+   "id": "b100-pizzeria",
+   "name": "Pizzeria with a wood oven",
+   "category": "shops",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 130,
+   "core": 124,
+   "steps": 30,
+   "footprint": [
+    14,
+    16
+   ],
+   "layers": 11,
+   "modules": [
+    "main:shop",
+    "separate:oven",
+    "liftoff:roof",
+    "addon:table1",
+    "addon:table2"
+   ],
+   "stats": {
+    "bricks": 130,
+    "steps": 30,
+    "oneStudGrips": 0,
+    "maxOverhang": 1,
+    "features": 5,
+    "maxLoose": 1
+   },
+   "key": "14x16x11:17cq6w4:792",
+   "nearest": null,
+   "ms": 644
+  },
+  {
+   "id": "b100-ice-cream-kiosk",
+   "name": "Ice-cream kiosk",
+   "category": "shops",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 58,
+   "core": 58,
+   "steps": 14,
+   "footprint": [
+    8,
+    6
+   ],
+   "layers": 13,
+   "modules": [
+    "main:kiosk",
+    "liftoff:roof"
+   ],
+   "stats": {
+    "bricks": 58,
+    "steps": 14,
+    "oneStudGrips": 0,
+    "maxOverhang": 1,
+    "features": 3,
+    "maxLoose": 1
+   },
+   "key": "6x8x13:j7rxm2:309",
+   "nearest": null,
+   "ms": 423
+  },
+  {
+   "id": "b100-market-stalls",
+   "name": "Market stalls",
+   "category": "shops",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 104,
+   "core": 104,
+   "steps": 17,
+   "footprint": [
+    22,
+    8
+   ],
+   "layers": 9,
+   "modules": [
+    "main:market"
+   ],
+   "stats": {
+    "bricks": 104,
+    "steps": 17,
+    "oneStudGrips": 0,
+    "maxOverhang": 2,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "22x8x9:19ltu4x:688",
+   "nearest": null,
+   "ms": 474
+  },
+  {
+   "id": "b100-armchair",
+   "name": "Armchair",
+   "category": "furniture",
+   "size": "quick",
+   "errors": [],
+   "warnings": [],
+   "bricks": 22,
+   "core": 22,
+   "steps": 6,
+   "footprint": [
+    8,
+    6
+   ],
+   "layers": 6,
+   "modules": [
+    "main:chair"
+   ],
+   "stats": {
+    "bricks": 22,
+    "steps": 6,
+    "oneStudGrips": 0,
+    "maxOverhang": 0,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "6x8x6:vwvxmo:176",
+   "nearest": null,
+   "ms": 263
+  },
+  {
+   "id": "b100-bunk-bed",
+   "name": "Bunk bed",
+   "category": "furniture",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 73,
+   "core": 73,
+   "steps": 13,
+   "footprint": [
+    12,
+    6
+   ],
+   "layers": 10,
+   "modules": [
+    "main:lower",
+    "liftoff:upper"
+   ],
+   "stats": {
+    "bricks": 73,
+    "steps": 13,
+    "oneStudGrips": 1,
+    "maxOverhang": 2,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "12x6x10:ch2cfq:424",
+   "nearest": {
+    "id": "b100-panda",
+    "similarity": 0.2
+   },
    "ms": 394
+  },
+  {
+   "id": "b100-piano",
+   "name": "Upright piano and stool",
+   "category": "furniture",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 66,
+   "core": 66,
+   "steps": 16,
+   "footprint": [
+    10,
+    10
+   ],
+   "layers": 11,
+   "modules": [
+    "main:piano",
+    "separate:stool"
+   ],
+   "stats": {
+    "bricks": 66,
+    "steps": 16,
+    "oneStudGrips": 0,
+    "maxOverhang": 1,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "10x10x11:piloqs:420",
+   "nearest": {
+    "id": "gallery:fountain",
+    "similarity": 0.15
+   },
+   "ms": 324
+  },
+  {
+   "id": "b100-kitchen",
+   "name": "Kitchen with fridge",
+   "category": "furniture",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 91,
+   "core": 91,
+   "steps": 16,
+   "footprint": [
+    16,
+    4
+   ],
+   "layers": 12,
+   "modules": [
+    "main:kitchen"
+   ],
+   "stats": {
+    "bricks": 91,
+    "steps": 16,
+    "oneStudGrips": 0,
+    "maxOverhang": 0,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "16x4x12:1o3773z:538",
+   "nearest": null,
+   "ms": 394
+  },
+  {
+   "id": "b100-fireplace",
+   "name": "Stone fireplace",
+   "category": "furniture",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 101,
+   "core": 101,
+   "steps": 19,
+   "footprint": [
+    12,
+    4
+   ],
+   "layers": 17,
+   "modules": [
+    "main:fireplace"
+   ],
+   "stats": {
+    "bricks": 101,
+    "steps": 19,
+    "oneStudGrips": 0,
+    "maxOverhang": 1,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "12x4x17:iq7w9j:712",
+   "nearest": null,
+   "ms": 458
+  },
+  {
+   "id": "b100-bookcase",
+   "name": "Tall bookcase",
+   "category": "furniture",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 92,
+   "core": 92,
+   "steps": 17,
+   "footprint": [
+    12,
+    4
+   ],
+   "layers": 13,
+   "modules": [
+    "main:bookcase"
+   ],
+   "stats": {
+    "bricks": 92,
+    "steps": 17,
+    "oneStudGrips": 0,
+    "maxOverhang": 0,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "12x4x13:115xnlh:592",
+   "nearest": null,
+   "ms": 459
+  },
+  {
+   "id": "b100-basketball-court",
+   "name": "Basketball court",
+   "category": "sports",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 74,
+   "core": 74,
+   "steps": 23,
+   "footprint": [
+    16,
+    12
+   ],
+   "layers": 15,
+   "modules": [
+    "main:court",
+    "separate:ball"
+   ],
+   "stats": {
+    "bricks": 74,
+    "steps": 23,
+    "oneStudGrips": 0,
+    "maxOverhang": 2,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "12x16x15:1afnxom:488",
+   "nearest": {
+    "id": "b100-toy-shop",
+    "similarity": 0.18
+   },
+   "ms": 456
+  },
+  {
+   "id": "b100-skate-ramp",
+   "name": "Skate half-pipe",
+   "category": "sports",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 61,
+   "core": 61,
+   "steps": 12,
+   "footprint": [
+    16,
+    8
+   ],
+   "layers": 7,
+   "modules": [
+    "main:ramp"
+   ],
+   "stats": {
+    "bricks": 61,
+    "steps": 12,
+    "oneStudGrips": 0,
+    "maxOverhang": 2,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "16x8x7:1c11ya8:512",
+   "nearest": null,
+   "ms": 588
+  },
+  {
+   "id": "b100-boxing-ring",
+   "name": "Boxing ring",
+   "category": "sports",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 62,
+   "core": 62,
+   "steps": 13,
+   "footprint": [
+    12,
+    12
+   ],
+   "layers": 8,
+   "modules": [
+    "main:ring",
+    "separate:stool1",
+    "separate:stool2"
+   ],
+   "stats": {
+    "bricks": 62,
+    "steps": 13,
+    "oneStudGrips": 0,
+    "maxOverhang": 0,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "12x12x8:upjv5c:416",
+   "nearest": null,
+   "ms": 365
+  },
+  {
+   "id": "b100-podium",
+   "name": "Winners' podium",
+   "category": "sports",
+   "size": "quick",
+   "errors": [],
+   "warnings": [],
+   "bricks": 29,
+   "core": 29,
+   "steps": 10,
+   "footprint": [
+    12,
+    4
+   ],
+   "layers": 8,
+   "modules": [
+    "main:podium"
+   ],
+   "stats": {
+    "bricks": 29,
+    "steps": 10,
+    "oneStudGrips": 0,
+    "maxOverhang": 1,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "12x4x8:1xyiy5t:176",
+   "nearest": null,
+   "ms": 263
+  },
+  {
+   "id": "b100-football-stadium",
+   "name": "Football stadium",
+   "category": "sports",
+   "size": "big",
+   "errors": [],
+   "warnings": [],
+   "bricks": 279,
+   "core": 279,
+   "steps": 49,
+   "footprint": [
+    20,
+    18
+   ],
+   "layers": 16,
+   "modules": [
+    "main:stadium",
+    "liftoff:roof",
+    "separate:goal1",
+    "separate:goal2"
+   ],
+   "stats": {
+    "bricks": 279,
+    "steps": 49,
+    "oneStudGrips": 0,
+    "maxOverhang": 0,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "18x20x16:1e1wi50:1992",
+   "nearest": null,
+   "ms": 1149
+  },
+  {
+   "id": "b100-treasure-chest",
+   "name": "Treasure chest",
+   "category": "adventure",
+   "size": "quick",
+   "errors": [],
+   "warnings": [],
+   "bricks": 49,
+   "core": 49,
+   "steps": 14,
+   "footprint": [
+    8,
+    6
+   ],
+   "layers": 5,
+   "modules": [
+    "main:chest",
+    "liftoff:lid",
+    "separate:gold",
+    "separate:gems"
+   ],
+   "stats": {
+    "bricks": 49,
+    "steps": 14,
+    "oneStudGrips": 0,
+    "maxOverhang": 0,
+    "features": 1,
+    "maxLoose": 1
+   },
+   "key": "6x8x5:1b21t2l:228",
+   "nearest": null,
+   "ms": 391
+  },
+  {
+   "id": "b100-gold-mine",
+   "name": "Gold mine with cart",
+   "category": "adventure",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 88,
+   "core": 88,
+   "steps": 16,
+   "footprint": [
+    18,
+    8
+   ],
+   "layers": 9,
+   "modules": [
+    "main:mine",
+    "separate:cart"
+   ],
+   "stats": {
+    "bricks": 88,
+    "steps": 16,
+    "oneStudGrips": 0,
+    "maxOverhang": 2,
+    "features": 2,
+    "maxLoose": 1
+   },
+   "key": "18x8x9:1ecyq5c:404",
+   "nearest": null,
+   "ms": 478
+  },
+  {
+   "id": "b100-campsite",
+   "name": "Campsite",
+   "category": "adventure",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 98,
+   "core": 98,
+   "steps": 17,
+   "footprint": [
+    16,
+    12
+   ],
+   "layers": 10,
+   "modules": [
+    "main:camp"
+   ],
+   "stats": {
+    "bricks": 98,
+    "steps": 17,
+    "oneStudGrips": 4,
+    "maxOverhang": 1,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "12x16x10:1uxouah:564",
+   "nearest": null,
+   "ms": 642
+  },
+  {
+   "id": "b100-canyon-bridge",
+   "name": "Canyon bridge",
+   "category": "adventure",
+   "size": "medium",
+   "errors": [],
+   "warnings": [],
+   "bricks": 121,
+   "core": 121,
+   "steps": 21,
+   "footprint": [
+    18,
+    8
+   ],
+   "layers": 10,
+   "modules": [
+    "main:cliffs",
+    "separate:river"
+   ],
+   "stats": {
+    "bricks": 121,
+    "steps": 21,
+    "oneStudGrips": 0,
+    "maxOverhang": 0,
+    "features": 0,
+    "maxLoose": 1
+   },
+   "key": "18x8x10:vlcyw6:960",
+   "nearest": null,
+   "ms": 541
+  },
+  {
+   "id": "b100-jungle-temple",
+   "name": "Jungle temple",
+   "category": "adventure",
+   "size": "big",
+   "errors": [],
+   "warnings": [],
+   "bricks": 190,
+   "core": 190,
+   "steps": 34,
+   "footprint": [
+    18,
+    18
+   ],
+   "layers": 16,
+   "modules": [
+    "main:temple",
+    "separate:idol",
+    "liftoff:roof"
+   ],
+   "stats": {
+    "bricks": 190,
+    "steps": 34,
+    "oneStudGrips": 0,
+    "maxOverhang": 2,
+    "features": 2,
+    "maxLoose": 1
+   },
+   "key": "18x18x16:1phwoof:1248",
+   "nearest": null,
+   "ms": 1452
+  },
+  {
+   "id": "b100-haunted-house",
+   "name": "Haunted house",
+   "category": "adventure",
+   "size": "big",
+   "errors": [],
+   "warnings": [],
+   "bricks": 195,
+   "core": 189,
+   "steps": 44,
+   "footprint": [
+    22,
+    16
+   ],
+   "layers": 18,
+   "modules": [
+    "main:house",
+    "liftoff:roof",
+    "separate:ghost",
+    "addon:grave1",
+    "addon:grave2",
+    "addon:grave3"
+   ],
+   "stats": {
+    "bricks": 195,
+    "steps": 44,
+    "oneStudGrips": 0,
+    "maxOverhang": 2,
+    "features": 7,
+    "maxLoose": 1
+   },
+   "key": "16x22x18:15pl7ek:1392",
+   "nearest": null,
+   "ms": 821
+  },
+  {
+   "id": "b100-lighthouse",
+   "name": "Lighthouse island",
+   "category": "adventure",
+   "size": "big",
+   "errors": [],
+   "warnings": [],
+   "bricks": 226,
+   "core": 226,
+   "steps": 43,
+   "footprint": [
+    18,
+    14
+   ],
+   "layers": 27,
+   "modules": [
+    "main:island",
+    "liftoff:roof"
+   ],
+   "stats": {
+    "bricks": 226,
+    "steps": 43,
+    "oneStudGrips": 1,
+    "maxOverhang": 1,
+    "features": 5,
+    "maxLoose": 1
+   },
+   "key": "14x18x27:ghfrv:1584",
+   "nearest": null,
+   "ms": 855
   }
  ]
 }

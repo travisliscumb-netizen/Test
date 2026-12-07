@@ -202,5 +202,54 @@ export const VEHICLES = [
     p.box(4, -1, 1, 2, 1, 1, 'Grey');
     c.fits('plane-out', 'plane', 'hangar-door', '-y');
   }),
+  model({
+    id: 'b100-steam-train', name: 'Steam train', category: 'vehicles', size: 'medium', difficulty: 'medium', who: 'solo',
+    blurb: 'A green steam engine with a black chimney, a yellow dome and a cab, pulling a red coach and a blue coach with yellow windows along a grey track on black sleepers.',
+    play: ['All aboard!', 'Uncouple the coaches and shunt them'], fixed: ['The trains slide on the rails: there are no wheels.'],
+  }, (c) => {
+    const m = c.module('track', 'Track', 'main');
+    for (let x = 0; x < 40; x += 4) m.box(x, 1, 0, 2, 4, 1, 'Black');
+    m.box(0, 1, 1, 40, 1, 1, 'Grey').box(0, 4, 1, 40, 1, 1, 'Grey');
+    const loco = c.module('engine', 'Steam engine', 'separate', [1, 0, 2]);
+    loco.box(0, 0, 0, 12, 6, 1, 'Black');
+    loco.box(0, 1, 1, 8, 4, 3, 'Green');
+    loco.box(1, 2, 4, 2, 2, 3, 'Black').box(1, 2, 7, 2, 2, 1, 'Red');
+    loco.box(4, 2, 4, 2, 2, 1, 'Yellow');
+    loco.box(8, 0, 1, 4, 6, 4, 'Green');
+    loco.paint(9, 0, 3, 2, 1, 1, 'Black').paint(9, 5, 3, 2, 1, 1, 'Black');
+    loco.box(7, 0, 5, 6, 6, 1, 'Black');
+    for (const [k, x, f] of [[1, 14, 'Red'], [2, 27, 'Blue']]) {
+      const coach = c.module(`coach${k}`, `${f} coach`, 'separate', [x, 0, 2]);
+      coach.box(0, 0, 0, 11, 6, 1, 'Black');
+      coach.box(0, 0, 1, 11, 6, 3, f);
+      for (const wx of [1, 4, 7]) coach.paint(wx, 0, 2, 2, 1, 1, 'Yellow').paint(wx, 5, 2, 2, 1, 1, 'Yellow');
+      coach.box(0, 0, 4, 11, 6, 1, 'Grey');
+    }
+  }),
+
+  model({
+    id: 'b100-car-transporter', name: 'Car transporter lorry', category: 'vehicles', size: 'medium', difficulty: 'medium', who: 'together',
+    blurb: 'A long red-cabbed car transporter with a lower deck and a grey upper deck on posts that lifts off, carrying four little cars.',
+    play: ['Deliver the cars to the showroom', 'Lift off the top deck to load the bottom'], fixed: ['The wheels are black bricks and do not turn.'],
+  }, (c) => {
+    const m = c.module('lorry', 'Lorry and lower deck', 'main');
+    fixedWheels(m, 0, 0, 30, 6, 'Black', [2, 8, 14, 20, 26], 'Grey');
+    m.box(0, 0, 1, 30, 6, 1, 'Grey');
+    m.box(24, 0, 2, 6, 6, 4, 'Red');
+    m.paint(29, 1, 4, 1, 4, 1, 'Clear');
+    m.box(24, 0, 6, 6, 6, 1, 'White');
+    for (const x of [0, 20]) for (const y of [0, 4]) m.box(x, y, 2, 2, 2, 4, 'Grey');
+    const deck = c.module('deck', 'Upper deck', 'liftoff', [0, 0, 6]);
+    deck.box(0, 0, 0, 22, 6, 2, 'Grey');
+    const car = (id, name, kind, at, f) => {
+      const k = c.module(id, name, kind, at);
+      k.box(0, 0, 0, 2, 4, 1, 'Black').box(4, 0, 0, 2, 4, 1, 'Black');
+      k.box(0, 0, 1, 6, 4, 1, f).box(1, 0, 2, 4, 4, 1, f);
+    };
+    car('car1', 'Yellow car', 'separate', [3, 1, 2], 'Yellow');
+    car('car2', 'Blue car', 'separate', [12, 1, 2], 'Blue');
+    car('car3', 'Green car', 'separate', [3, 1, 8], 'Green');
+    car('car4', 'White car', 'separate', [12, 1, 8], 'White');
+  }),
 ];
 

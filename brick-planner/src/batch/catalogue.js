@@ -11,6 +11,9 @@ import { CASTLES } from './models/castles.js';
 import { ROBOTS } from './models/robots.js';
 import { SPACE } from './models/space.js';
 import { SHOPS } from './models/shops.js';
+import { FURNITURE } from './models/furniture.js';
+import { SPORTS } from './models/sports.js';
+import { ADVENTURE } from './models/adventure.js';
 
 export const CATEGORIES = Object.freeze({
   boats: 'Boats',
@@ -34,5 +37,5 @@ export const SIZES = Object.freeze({
   big: { label: 'Big build', min: 181, max: 1200 },
 });
 
-export const BATCH = Object.freeze([...BOATS, ...VEHICLES, ...DINOSAURS, ...ANIMALS, ...HOUSES, ...CASTLES, ...ROBOTS, ...SPACE, ...SHOPS]);
+export const BATCH = Object.freeze([...BOATS, ...VEHICLES, ...DINOSAURS, ...ANIMALS, ...HOUSES, ...CASTLES, ...ROBOTS, ...SPACE, ...SHOPS, ...FURNITURE, ...SPORTS, ...ADVENTURE]);
 export const BATCH_BY_ID = Object.freeze(Object.fromEntries(BATCH.map((m) => [m.id, m])));

@@ -124,4 +124,33 @@ export const ROBOTS = [
     m.box(4, 0, 4, 2, 2, 1, 'Clear').box(4, 8, 4, 2, 2, 1, 'Clear');
     m.box(4, 4, 3, 2, 2, 1, 'Grey');
   }),
+  model({
+    id: 'b100-robot-factory', name: 'Robot factory', category: 'robots', size: 'big', difficulty: 'hard', who: 'together',
+    blurb: 'A blue factory with a wide loading door and windows, a conveyor belt and a yellow robot arm inside, two finished robots ready to go, and a grey roof with three ridges of see-through skylights that lifts off.',
+    play: ['Build robots on the line', 'Drive them out of the loading door'], fixed: ['The door is an opening.', 'The arm and belt do not move.'],
+  }, (c) => {
+    const W = 20, D = 12;
+    const m = c.module('factory', 'Factory', 'main');
+    m.walls(0, 0, 0, W, D, 6, 2, 'Blue');
+    m.door('loading-door', 4, 0, 0, 6, 4, 'x', 2, { label: 'Loading door' });
+    m.window('w1', 14, 0, 2, 2, 2, 'x', 2).window('w2', 0, 5, 2, 2, 2, 'y', 2).window('w3', W - 2, 5, 2, 2, 2, 'y', 2);
+    m.room('floor', 2, 2, 0, W - 4, D - 4, 5, 'loading-door', 'Factory floor');
+    const belt = c.module('belt', 'Conveyor belt', 'separate', [3, 8, 0]);
+    for (const x of [0, 5, 10]) belt.box(x, 0, 0, 2, 2, 2, 'Grey');
+    belt.box(0, 0, 2, 12, 2, 1, 'Black');
+    belt.box(2, 0, 3, 2, 2, 1, 'White').box(7, 0, 3, 2, 2, 1, 'Red');
+    const arm = c.module('arm', 'Robot arm', 'separate', [15, 6, 0]);
+    arm.box(0, 0, 0, 2, 2, 4, 'Yellow').box(-2, 0, 4, 4, 2, 1, 'Yellow').box(-2, 0, 5, 1, 2, 1, 'Black');
+    for (const [k, x, f] of [[1, 4, 'White'], [2, 9, 'Red']]) {
+      const r = c.module(`robot${k}`, `Finished robot ${k}`, 'separate', [x, 3, 0]);
+      r.box(0, 0, 0, 2, 2, 2, f).box(0, 0, 2, 2, 2, 1, 'Grey');
+      r.paint(0, 0, 2, 2, 1, 1, 'Black');
+    }
+    const roof = c.module('roof', 'Skylight roof', 'liftoff', [0, 0, 6]);
+    roof.box(0, 0, 0, W, D, 2, 'Grey');
+    for (const y of [1, 5, 9]) {
+      roof.box(2, y, 2, 16, 2, 1, 'Grey');
+      for (let x = 2; x < 18; x += 4) roof.box(x, y, 3, 2, 2, 1, 'Clear').box(x + 2, y, 3, 2, 2, 1, 'Grey');
+    }
+  }),
 ];
