@@ -12,33 +12,45 @@ import { BRICK_BY_ID } from '../bricks.js';
 
 const exists = (a, b) => !!BRICK_BY_ID[`${Math.min(a, b)}x${Math.max(a, b)}`];
 
+// A Shape only holds cells at x, y >= 0, so a module's shape is drawn
+// OFF studs in from its own origin: designs may use negative local
+// coordinates (an awning or keyboard sticking out in front), and the plan
+// takes OFF back off when it places the module.
+export const OFF = 16;
+
 export class Mod {
   constructor(ctx, id, name, kind, at, W, D) {
     Object.assign(this, { ctx, id, name, kind, at });
-    this.shape = new Shape(W, D);
+    this.off = OFF;
+    this.shape = new Shape(W + 2 * OFF, D + 2 * OFF);
     this.pins = [];
     this.note = '';
   }
-  cell(x, y, z, f) { this.shape.add(x, y, z, f); return this; }
+  #in(x, y) {
+    if (x < -OFF || y < -OFF || x >= this.shape.width - OFF || y >= this.shape.depth - OFF) throw new Error(`${this.ctx.id}/${this.id}: cell (${x},${y}) is outside the module's drawing area`);
+  }
+  cell(x, y, z, f) { this.#in(x, y); this.shape.add(x + OFF, y + OFF, z, f); return this; }
   box(x, y, z, w, d, h, f) {
-    for (let k = 0; k < h; k++) this.shape.rect(x, y, w, d, z + k, f);
+    this.#in(x, y); this.#in(x + w - 1, y + d - 1);
+    for (let k = 0; k < h; k++) this.shape.rect(x + OFF, y + OFF, w, d, z + k, f);
     return this;
   }
   /** Hollow walls t studs thick, h bricks tall. */
   walls(x, y, z, w, d, h, t, f) {
-    for (let k = 0; k < h; k++) this.shape.ring(x, y, w, d, t, z + k, f);
+    this.#in(x, y); this.#in(x + w - 1, y + d - 1);
+    for (let k = 0; k < h; k++) this.shape.ring(x + OFF, y + OFF, w, d, t, z + k, f);
     return this;
   }
   clear(x, y, z, w, d, h) {
-    for (let k = 0; k < h; k++) for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) this.shape.remove(x + i, y + j, z + k);
+    for (let k = 0; k < h; k++) for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) this.shape.remove(x + i + OFF, y + j + OFF, z + k);
     return this;
   }
   /** Recolour cells that are filled. */
   paint(x, y, z, w, d, h, f) {
-    for (let k = 0; k < h; k++) for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) this.shape.paint(x + i, y + j, z + k, f);
+    for (let k = 0; k < h; k++) for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) this.shape.paint(x + i + OFF, y + j + OFF, z + k, f);
     return this;
   }
-  has(x, y, z) { return this.shape.has(x, y, z); }
+  has(x, y, z) { return this.shape.has(x + OFF, y + OFF, z); }
 
   /**
    * An opening in a wall, w studs wide and h bricks high from layer z, through
@@ -56,9 +68,10 @@ export class Mod {
       const [cx, cy, cw, cd] = cells;
       for (let j = 0; j < cd; j++) for (let i = 0; i < cw; i++) {
         if (!this.has(cx + i, cy + j, zl)) throw new Error(`${this.ctx.id}/${id}: no wall over the opening at (${cx + i},${cy + j},${zl})`);
-        if (lf) this.shape.paint(cx + i, cy + j, zl, lf);
+        if (lf) this.paint(cx + i, cy + j, zl, 1, 1, 1, lf);
       }
-      const add = (p) => {
+      const add = (p0) => {
+        const p = { ...p0, x: p0.x + OFF, y: p0.y + OFF };
         for (const q of this.pins) {
           if (q.z === p.z && p.x < q.x + q.dx && q.x < p.x + p.dx && p.y < q.y + q.dy && q.y < p.y + p.dy) {
             throw new Error(`${this.ctx.id}/${id}: its span crosses another opening's span at layer ${zl}`);
@@ -154,7 +167,7 @@ export function model(meta, draw) {
       const ctx = new Ctx(meta.id);
       draw(ctx);
       return {
-        modules: ctx.modules.map((m) => ({ id: m.id, name: m.name, kind: m.kind, at: m.at, shape: m.shape.trim(), pins: m.pins, note: m.note })),
+        modules: ctx.modules.map((m) => ({ id: m.id, name: m.name, kind: m.kind, at: m.at, off: m.off, shape: m.shape.trim(), pins: m.pins, note: m.note })),
         features: ctx.features,
       };
     },

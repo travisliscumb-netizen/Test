@@ -89,11 +89,12 @@ export function planModel(model, pools, { maxStep } = {}) {
     const pieces = components(shape, res.bricks);
     if (pieces !== 1) return { ok: false, module: m.id, reason: `Module ${m.id} comes apart into ${pieces} pieces` };
     for (const [k, n] of Object.entries(res.used)) remaining[k] -= n;
-    const [ox, oy, oz] = m.at || [0, 0, 0];
+    const [ax, ay, oz] = m.at || [0, 0, 0];
+    const ox = ax - (m.off || 0), oy = ay - (m.off || 0);
     for (const b of res.bricks) {
       world.push({ ...b, x: b.x + ox, y: b.y + oy, z: b.z + oz, lz: b.z, module: mi, color: familyHex(b.role) });
     }
-    modules.push({ id: m.id, name: m.name, kind: m.kind, at: [ox, oy, oz], note: m.note || '', bricks: res.bricks.length, used: res.used });
+    modules.push({ id: m.id, name: m.name, kind: m.kind, at: [ax, ay, oz], note: m.note || '', bricks: res.bricks.length, used: res.used });
   }
   // Normalise to the origin (designs may leave a margin).
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, maxZ = 0;

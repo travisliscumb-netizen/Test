@@ -76,8 +76,8 @@ export const FURNITURE = [
     play: ['Hang the stockings'], fixed: ['The fire is built from coloured bricks.'],
   }, (c) => {
     const m = c.module('fireplace', 'Fireplace', 'main');
-    m.box(2, -2, 0, 8, 2, 1, 'Black');
     m.box(0, 0, 0, 12, 4, 10, 'Grey');
+    m.box(2, -2, 0, 8, 4, 1, 'Black');
     m.clear(4, 0, 1, 4, 1, 3);
     m.paint(4, 1, 1, 4, 1, 1, 'Orange').paint(5, 1, 2, 2, 1, 1, 'Red').paint(5, 1, 3, 2, 1, 1, 'Orange');
     m.box(0, -1, 10, 12, 5, 1, 'Brown');

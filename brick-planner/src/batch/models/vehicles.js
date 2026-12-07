@@ -197,9 +197,8 @@ export const VEHICLES = [
     p.box(4, 0, 0, 2, 2, 1, 'Black').box(4, 8, 0, 2, 2, 1, 'Black');
     p.box(4, 0, 1, 2, 10, 2, 'White');
     p.box(0, 3, 2, 10, 2, 1, 'Red');
-    p.box(4, 0, 3, 2, 2, 1, 'Clear').box(4, 2, 3, 2, 2, 1, 'White');
+    p.box(4, 0, 3, 2, 1, 1, 'Grey').box(4, 1, 3, 2, 2, 1, 'Clear').box(4, 3, 3, 2, 2, 1, 'White');
     p.box(2, 8, 3, 6, 2, 1, 'Red').box(4, 9, 4, 2, 1, 1, 'White');
-    p.box(4, -1, 1, 2, 1, 1, 'Grey');
     c.fits('plane-out', 'plane', 'hangar-door', '-y');
   }),
   model({

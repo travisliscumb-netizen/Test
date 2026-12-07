@@ -35,7 +35,7 @@ export const SPORTS = [
 
   model({
     id: 'b100-boxing-ring', name: 'Boxing ring', category: 'sports', size: 'medium', difficulty: 'medium', who: 'solo',
-    blurb: 'A raised blue ring with a red corner, a blue corner and two white corners, two rows of ropes, grey steps up and a stool for each boxer.',
+    blurb: 'A raised blue ring with a red corner, a blue corner and two white corners, two rows of ropes, a step up at the front and a stool for each boxer.',
     play: ['Ding ding: round one!'], fixed: [],
   }, (c) => {
     const m = c.module('ring', 'Ring', 'main');
@@ -45,7 +45,7 @@ export const SPORTS = [
     m.box(0, 0, 6, 12, 1, 1, 'Grey').box(0, 11, 6, 12, 1, 1, 'Grey');
     for (const [x, y, f] of posts) m.box(x, y === 0 ? 1 : 10, 6, 2, 1, 1, f);
     m.box(0, 0, 7, 1, 12, 1, 'White').box(11, 0, 7, 1, 12, 1, 'White');
-    m.box(4, -2, 0, 4, 2, 1, 'Grey');
+    m.box(4, -2, 0, 4, 4, 1, 'Blue');
     for (const [k, x, y, f] of [[1, 2, 2, 'Red'], [2, 8, 8, 'Blue']]) {
       const s = c.module(`stool${k}`, `Corner stool ${k}`, 'separate', [x, y, 2]);
       s.box(0, 0, 0, 2, 2, 1, f);

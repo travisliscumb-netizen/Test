@@ -54,7 +54,8 @@ export function similarity(a, b) {
 export function modelCells(built) {
   const out = [];
   for (const m of built.modules) {
-    const [ox, oy, oz] = m.at || [0, 0, 0];
+    const [ax, ay, oz] = m.at || [0, 0, 0];
+    const ox = ax - (m.off || 0), oy = ay - (m.off || 0);
     m.shape.layers.forEach((layer, z) => {
       for (const k of layer.keys()) out.push([(k % 4096) + ox, Math.floor(k / 4096) + oy, z + oz]);
     });

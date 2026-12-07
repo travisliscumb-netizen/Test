@@ -83,7 +83,7 @@ export const SPACE = [
   }),
 
   model({
-    id: 'b100-star-fighter', name: 'Delta-wing star fighter', category: 'space', size: 'quick', difficulty: 'medium', who: 'solo',
+    id: 'b100-star-fighter', name: 'Delta-wing star fighter', category: 'space', size: 'medium', difficulty: 'medium', who: 'solo',
     blurb: 'A white star fighter with wide grey delta wings, red wing tips, a see-through cockpit and two red engines at the back, on landing skids.',
     play: ['Race through the asteroid field'], fixed: [],
   }, (c) => {
