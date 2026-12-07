@@ -139,7 +139,7 @@ button, input, select { font: inherit; color: inherit; }
 /* Tabs: a floating rounded bar on phones, a pill tray on wide screens */
 .tabs {
   position: fixed; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 30;
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px;
   padding: 6px; border-radius: 26px;
   background: color-mix(in srgb, var(--surface) 88%, transparent);
   -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
@@ -149,7 +149,7 @@ button, input, select { font: inherit; color: inherit; }
 .tabs a {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   min-height: 56px; padding: 4px; border-radius: 20px;
-  color: var(--dim); text-decoration: none; font-weight: 750; font-size: 12.5px; text-align: center;
+  color: var(--dim); text-decoration: none; font-weight: 750; font-size: 12px; text-align: center;
   transition: background-color .15s, color .15s, transform .08s;
 }
 .tabs a svg { width: 22px; height: 22px; }
@@ -163,7 +163,7 @@ button, input, select { font: inherit; color: inherit; }
   body { padding-bottom: 0; }
   .tabs {
     position: sticky; top: 10px; left: auto; right: auto; bottom: auto;
-    width: max-content; margin: 20px auto 0; grid-template-columns: repeat(4, max-content);
+    width: max-content; margin: 20px auto 0; grid-template-columns: repeat(5, max-content);
   }
   .tabs a { flex-direction: row; gap: 8px; min-height: 46px; padding: 0 20px; font-size: 15px; }
   .tabs a svg { width: 19px; height: 19px; }
@@ -303,6 +303,12 @@ h3.sub { margin: 30px 0 0; font-size: 19px; }
 
 /* Gallery */
 .gallery-tools { display: grid; gap: 12px; margin-bottom: 6px; }
+.feed-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.feed-more { display: grid; justify-items: center; gap: 8px; margin: 22px 0 8px; }
+.feed-more[hidden] { display: none; }
+#feed-sentinel { width: 100%; height: 1px; }
+.idea .details { color: var(--ink); font-size: 13px; margin: 0 4px; }
+.badge.share { background: var(--surface2); color: var(--ink); }
 .search {
   height: 50px; width: 100%; max-width: 440px; border-radius: 999px; border: 1.5px solid var(--line);
   background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a93a3' stroke-width='2.5' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.5 15.5 21 21'/%3E%3C/svg%3E") 16px 50% / 20px no-repeat;

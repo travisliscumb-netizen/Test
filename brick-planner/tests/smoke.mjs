@@ -132,9 +132,46 @@ try {
     const check = await page.locator('#color-check').innerText();
     assert.match(check, /in a stand-in colour|in the colour the design asks for|mixed-shade pile/);
     assert.match(await page.locator('#color-parts').innerText(), /\(mixed shades\)/);
+  });
+
+  await check('ideas feed: buildable ideas from the collection, more on scroll and on the button, shuffle, open', async () => {
+    await page.click('.tabs a[data-tab="ideas"]');
+    await page.waitForSelector('#feed .idea', { timeout: 30000 });
+    await page.waitForFunction(() => document.querySelectorAll('#feed .idea').length >= 12, null, { timeout: 30000 });
+    const first = await page.locator('#feed .idea').count();
+    assert.equal(await page.locator('#feed .idea .badge.ready').count(), first, 'every idea is ready to build');
+    assert.equal(await page.locator('#feed .badge.short').count(), 0);
+    assert.ok(await page.locator('#feed svg.iso polygon').count() > 0, 'pictures drawn');
+    const titles = await page.locator('#feed .idea h3').allInnerTexts();
+    assert.ok(titles.every((x) => x.trim().length > 0));
+    await page.screenshot({ path: `${ROOT}.shots/0-ideas.png`, fullPage: false });
+    // Scrolling to the end loads another batch.
+    await page.locator('#feed-sentinel').scrollIntoViewIfNeeded();
+    await page.waitForFunction((n) => document.querySelectorAll('#feed .idea').length > n, first, { timeout: 30000 });
+    // So does the button.
+    await page.waitForFunction(() => !document.querySelector('#feed-more').disabled, null, { timeout: 30000 });
+    const before = await page.locator('#feed .idea').count();
+    await page.click('#feed-more');
+    await page.waitForFunction((n) => document.querySelectorAll('#feed .idea').length > n, before, { timeout: 30000 });
+    assert.match(await page.locator('#feed-status').innerText(), /ideas so far, every one buildable/);
+    // Shuffle starts a fresh feed.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.click('#feed-shuffle');
+    await page.waitForFunction(() => { const n = document.querySelectorAll('#feed .idea').length; return n >= 12 && n < 40; }, null, { timeout: 30000 });
+    // Opening an idea shows its plan, ready to build.
+    const title = (await page.locator('#feed .idea h3').first().innerText()).trim();
+    await page.locator('#feed .idea .actions [data-feed]').first().click();
+    await page.waitForSelector('#result:not([hidden])');
+    assert.ok(!(await page.locator('#view-build').isHidden()));
+    assert.match(await page.locator('#build-status').innerText(), /You have every brick/);
+    assert.ok((await page.locator('#result').innerText()).includes(title) || (await page.locator('#build-status').innerText()).includes(title), `plan names "${title}"`);
+  });
+
+  await check('back to the example pile', async () => {
     await page.goto(BASE);
     await page.click('[data-preset="example"]');
     await page.click('#confirm-ok');
+    assert.equal(await page.locator('#feed .idea').count(), 0, 'a fresh page has no feed cards');
   });
   await page.screenshot({ path: `${ROOT}.shots/1-bricks.png` });
 

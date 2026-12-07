@@ -3,7 +3,8 @@
 import { BRICKS, BRICK_BY_ID, BASEPLATES, WHEEL_SET, INVENTORY_PRESETS, TYPE_COLORS, REFERENCE, SYSTEM, brickDimensions, spanMM, mmToIn } from './bricks.js';
 import { BUILDS, BUILD_BY_ID, defaultParams, sanitizeParams } from './shapes.js';
 import { SIGN_MAX } from './builds/fun.js';
-import { inventoryCount, inventoryStuds, planBuild, fitLargest, buildGallery, GROUPS } from './planner.js';
+import { inventoryCount, inventoryStuds, GROUPS } from './planner.js';
+import { runPlannerJob } from './jobs.js';
 import { brickIcon, layerPlan, isoThumb } from './svg.js';
 import { ROLE_COLORS, ROLE_LABELS, SWATCHES, COLOR_MODE_LABELS, BASEPLATE_COLOR, colorFor, colorLabel, legoColor, isTrans } from './colors.js';
 import { SOLID_COLORS, TRANS_COLORS, COLOR_BY_ID } from './palette.js';
@@ -56,10 +57,7 @@ try {
 function runInline(job) {
   setTimeout(() => {
     try {
-      const a = job.args;
-      const result = job.kind === 'plan' ? planBuild(a.buildId, a.params, a.inventory, a.stock)
-        : job.kind === 'fit' ? fitLargest(a.buildId, a.params, a.inventory, { stock: a.stock })
-          : buildGallery(a.inventory, { onProgress: job.onProgress, stock: a.stock });
+      const result = runPlannerJob(job.kind, job.args, job.onProgress);
       job.resolve(latest[job.kind] === job.id ? { result } : { stale: true });
     } catch (err) { job.reject(err); }
   }, 0);
@@ -137,6 +135,7 @@ function applyColors() {
   renderLayer();
   // 79 pictures: only redraw them when the gallery is on screen (route() redraws it on the way in).
   if (!$('#view-gallery').hidden) renderGallery();
+  if (!$('#view-ideas').hidden) renderFeed();
   if (debugUi) debugUi.refresh();
 }
 
@@ -576,6 +575,124 @@ function bindGallery() {
   });
 }
 
+// ------------------------------------------------------------------ ideas feed
+// Batches of random, buildable variations from the worker (see ideas.js).
+// The feed starts again when your bricks change or you shuffle.
+
+const feed = { for: null, seed: 1, batch: 0, seen: [], ideas: [], loading: false, exhausted: false, error: '' };
+
+const newSeed = () => (crypto.getRandomValues ? crypto.getRandomValues(new Uint32Array(1))[0] : Date.now()) >>> 0;
+
+function resetFeed() {
+  Object.assign(feed, { for: invSignature(), seed: newSeed(), batch: 0, seen: [], ideas: [], loading: false, exhausted: false, error: '' });
+  $('#feed').innerHTML = '';
+}
+
+function refreshFeed() {
+  if (feed.for !== invSignature()) resetFeed();
+  renderFeed();
+  if (!feed.ideas.length) loadFeed();
+}
+
+function feedCard(idea, i) {
+  const [w, d] = idea.footprintStuds;
+  const pct = Math.max(1, Math.round(idea.share * 100));
+  const extras = [];
+  if (idea.trees) extras.push(plural(idea.trees, 'tree'));
+  if (idea.wheels) extras.push(plural(idea.wheels.need, 'wheel set'));
+  return `<article class="idea">
+      <button type="button" class="pic" data-feed="${i}" aria-label="Open ${esc(idea.title)}">${isoThumb(idea, { ...colorOpts(), size: 260 })}</button>
+      <h3>${esc(idea.title)}</h3>
+      <div><span class="badge ready">Ready to build</span> <span class="badge share">Uses ${pct}% of your bricks</span></div>
+      ${idea.details.length ? `<div class="details">${esc(idea.details.join(' · '))}</div>` : ''}
+      <div class="meta">${w} × ${d} studs · ${idea.layers} tall · ${plural(idea.usedCount, 'brick')}${extras.length ? ` · ${extras.join(' · ')}` : ''}</div>
+      <div class="actions"><button type="button" class="btn primary" data-feed="${i}">Open build plan</button></div>
+    </article>`;
+}
+
+function feedStatus() {
+  const status = $('#feed-status');
+  if (feed.error) { status.className = 'status bad'; status.textContent = `Could not find ideas: ${feed.error}`; return; }
+  if (!hasAnything()) {
+    status.className = 'status';
+    status.textContent = 'Add your bricks on the My bricks tab, and ideas built from them will appear here.';
+    return;
+  }
+  if (feed.loading && !feed.ideas.length) {
+    status.className = 'status';
+    status.textContent = 'Finding things you can build…';
+    return;
+  }
+  status.className = `status${feed.ideas.length ? ' good' : ''}`;
+  status.textContent = feed.ideas.length
+    ? `${plural(feed.ideas.length, 'idea')} so far, every one buildable from your ${plural(inventoryCount(state.inventory), 'brick')}.${feed.exhausted ? ' That’s every new idea I can find in this mix: shuffle for another.' : ''}`
+    : feed.exhausted ? 'Nothing fits your bricks yet. Add more on the My bricks tab.' : '';
+}
+
+/** Draw every card again (on the way in, and when the colour mode changes). */
+function renderFeed() {
+  $('#feed').innerHTML = feed.ideas.map(feedCard).join('');
+  feedFooter();
+  feedStatus();
+}
+
+function feedFooter() {
+  const more = $('#feed-more');
+  $('.feed-more').hidden = !hasAnything() || feed.exhausted || !!feed.error;
+  more.disabled = feed.loading;
+  more.textContent = feed.loading ? 'Finding more ideas…' : 'More ideas';
+}
+
+async function loadFeed() {
+  if (feed.loading || feed.exhausted || !hasAnything()) { feedFooter(); feedStatus(); return; }
+  feed.loading = true;
+  feed.error = '';
+  feedFooter(); feedStatus();
+  const sig = feed.for, seed = feed.seed;
+  try {
+    const out = await runJob('feed', { ...pileArgs(), seed, batch: feed.batch, seen: feed.seen });
+    if (out.stale || feed.for !== sig || feed.seed !== seed) return; // reset or shuffled meanwhile
+    const { ideas, exhausted } = out.result;
+    const start = feed.ideas.length;
+    feed.ideas.push(...ideas);
+    feed.seen.push(...ideas.map((x) => x.key));
+    feed.batch++;
+    feed.exhausted = exhausted;
+    $('#feed').insertAdjacentHTML('beforeend', ideas.map((x, k) => feedCard(x, start + k)).join(''));
+  } catch (err) {
+    feed.error = err.message;
+  } finally {
+    if (feed.for === sig && feed.seed === seed) feed.loading = false;
+  }
+  feedFooter(); feedStatus();
+  // Still near the bottom (a tall screen, or a short batch): keep going.
+  if (!$('#view-ideas').hidden && nearFeedEnd()) loadFeed();
+}
+
+const nearFeedEnd = () => $('#feed-sentinel').getBoundingClientRect().top < window.innerHeight + 600;
+
+function bindFeed() {
+  $('#feed-more').addEventListener('click', loadFeed);
+  $('#feed-shuffle').addEventListener('click', () => { resetFeed(); renderFeed(); loadFeed(); });
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting) && !$('#view-ideas').hidden) loadFeed();
+    }, { rootMargin: '600px 0px' }).observe($('#feed-sentinel'));
+  }
+  $('#feed').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-feed]');
+    if (!btn) return;
+    const plan = feed.ideas[Number(btn.dataset.feed)];
+    state.lastBuild = plan.buildId;
+    state.params[plan.buildId] = plan.params;
+    persist();
+    location.hash = '#build';
+    renderBuildForm();
+    planMeta = { source: 'ideas' };
+    showPlan(plan, `${plan.title}: `);
+  });
+}
+
 // ------------------------------------------------------------------ build form
 
 const currentBuild = () => BUILD_BY_ID[state.lastBuild] || BUILDS[0];
@@ -1012,15 +1129,15 @@ function bindDebug() {
 
 // ------------------------------------------------------------------ routing
 
-const VIEWS = ['bricks', 'gallery', 'build', 'reference'];
+const VIEWS = ['bricks', 'ideas', 'gallery', 'build', 'reference'];
 
 function route() {
   let name = location.hash.slice(1);
-  if (name === 'ideas') name = 'gallery'; // old links
   if (!VIEWS.includes(name)) name = 'bricks';
   for (const v of VIEWS) $(`#view-${v}`).hidden = v !== name;
   $$('.tabs a').forEach((a) => (a.dataset.tab === name ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   if (name === 'gallery') refreshGallery();
+  if (name === 'ideas') refreshFeed();
   if (name === 'build' && view3d) view3d.resize();
   window.scrollTo(0, 0);
 }
@@ -1031,6 +1148,7 @@ renderInventory();
 renderPile();
 bindInventory();
 bindGallery();
+bindFeed();
 renderBuildForm();
 bindBuild();
 renderColorBars();

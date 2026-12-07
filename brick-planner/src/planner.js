@@ -189,6 +189,21 @@ export function fitLargest(buildId, rawParams, inventoryIn, { maxAttempts = 14, 
   return best >= 0 ? { ok: true, buildable: true, ...attempt(best) } : null;
 }
 
+/**
+ * The plan for exactly these options if your bricks make it without buying
+ * anything (baseplate and wheel sets included), else null. For the ideas feed.
+ */
+export function planIfBuildable(buildId, rawParams, inventoryIn, stockIn) {
+  const build = BUILD_BY_ID[buildId];
+  const { inv: inventory, stock } = pileOf(inventoryIn, stockIn);
+  const params = resolveParams(build, sanitizeParams(build, rawParams), inventory);
+  const plan = tryStrict(build, params, inventory, stock);
+  return plan ? { ok: true, buildable: true, ...plan } : null;
+}
+
+/** Your bricks as counts per size, from the counts and the colour stock. */
+export const pileCounts = (inventory, stock) => pileOf(inventory, stock).inv;
+
 // ------------------------------------------------------------------ gallery
 
 export const GROUPS = Object.freeze([

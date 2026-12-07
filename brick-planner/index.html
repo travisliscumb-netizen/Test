@@ -26,6 +26,7 @@
 
 <nav class="tabs" aria-label="Sections">
   <a href="#bricks" data-tab="bricks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="9" width="19" height="11" rx="2"/><path d="M6 9V6h4v3M14 9V6h4v3"/></svg><span>My bricks</span></a>
+  <a href="#ideas" data-tab="ideas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21.5h4"/><path d="M12 2.5a6.5 6.5 0 0 0-3.9 11.7c.6.5.9 1.2.9 1.9V16h6v-.9c0-.7.3-1.4.9-1.9A6.5 6.5 0 0 0 12 2.5z"/></svg><span>Ideas</span></a>
   <a href="#gallery" data-tab="gallery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg><span>Gallery</span></a>
   <a href="#build" data-tab="build"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5 21 7.5v9L12 21.5 3 16.5v-9z"/><path d="M3 7.5 12 12.5l9-5M12 12.5v9"/></svg><span>Build</span></a>
   <a href="#reference" data-tab="reference"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="7" width="19" height="10" rx="1.5"/><path d="M6.5 7v4M10.5 7v3M14.5 7v4M18.5 7v3"/></svg><span>Reference</span></a>
@@ -67,6 +68,23 @@
     <ul class="inventory" id="plates"></ul>
     <div class="cta-row">
       <a class="btn primary" href="#gallery">Show me what I can build</a>
+    </div>
+  </section>
+
+  <section id="view-ideas" class="view" aria-labelledby="h-ideas" hidden>
+    <div class="view-head">
+      <h2 id="h-ideas">Ideas</h2>
+      <p class="hint">Endless new things to build, every one made from bricks you own with nothing to buy: every design, in all its sizes, styles and options. Each batch shows the biggest builds first. Keep scrolling for more, or shuffle for a fresh mix. Tap a picture to open its plan.</p>
+    </div>
+    <div class="gallery-tools">
+      <div class="feed-actions"><button type="button" class="btn" id="feed-shuffle">Shuffle</button></div>
+      <div class="colorbar" data-colorbar></div>
+    </div>
+    <div id="feed-status" class="status" aria-live="polite"></div>
+    <div id="feed" class="ideas"></div>
+    <div class="feed-more">
+      <button type="button" class="btn primary" id="feed-more">More ideas</button>
+      <div id="feed-sentinel" aria-hidden="true"></div>
     </div>
   </section>
 

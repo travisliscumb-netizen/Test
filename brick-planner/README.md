@@ -19,7 +19,18 @@ brick counts are stored in this browser only.
   Inventory files (`brick-vault-inventory-v1` JSON) can be imported and
   exported; *Load my collection* loads the collection counted on
   6 December 2026 (`src/collection.js`). Quick-fill piles help you try it.
-- **Gallery**: 79 designs in six groups, each with a picture, checked
+- **Ideas**: an endless feed of things to build, every one made from
+  bricks you own with nothing to buy. It draws random variations of every
+  design (sizes, styles, colours, extras; sizes drawn together so the
+  proportions stay sensible), checks each against your pile, shrinks a
+  draw that doesn't fit to the biggest size that does, and never shows the
+  same model twice. Each batch puts the builds that use most of your pile
+  first and says how much of it each one uses. Scroll for more, press
+  *More ideas*, or *Shuffle* for a fresh mix; tap an idea to open its plan.
+  For example, with the collection in `src/collection.js`, 15 batches of
+  one shuffle gave 180 different ideas across 53 kinds of design, at about
+  half a second a batch.
+- **Gallery**: 124 designs in nine groups, each with a picture, checked
   against your pile: "Ready to build", or exactly what it still needs
   (bricks, a baseplate, wheel sets). When the full size is out of reach,
   another size that fits your bricks is offered. Search by name, filter by
@@ -37,8 +48,20 @@ brick counts are stored in this browser only.
     a tractor, a steam train, planes, boats and rockets.
   - *Gardens & nature*: trees (round, big, pine, palm, bush), gardens, a
     park with a pond, a forest, an orchard, Christmas trees.
+    Also a container ship, a cruise liner and a yellow submarine.
+  - *Gardens & nature*, also: an igloo, toadstools, a potted cactus and a
+    volcano with lava streams.
   - *Fun & more*: pyramids, an arch bridge, stairs, a snowman, a wishing
-    well, a name sign with your own text, and mosaics.
+    well, a name sign with your own text, mosaics, a heart sculpture, giant
+    chess pieces, a trophy, vases and a tent.
+  - *Town & landmarks*: a windmill, a corner shop with flats above, a
+    fountain, street lamps, a market stall, a block of flats, a village
+    church and an amphitheatre.
+  - *Space & robots*: robots (small or big), a flying saucer, a radio
+    telescope, a moon base and a six-wheeled moon rover.
+  - *Animals*: a dog, cat, horse, cow, pig, sheep, elephant, giraffe and a
+    long-necked dinosaur, and a penguin, duck, owl and chicken, each small
+    or big.
 - **Real LEGO colours**: every colour on screen is from the current LEGO
   palette (53 colours, `src/palette.js`), with LEGO's own colour number and
   name and the common BrickLink name, e.g. "Medium Stone Grey (194) · Light
@@ -80,9 +103,25 @@ Each build is a parametric voxel shape (layers of 1-stud cells). The tiler
    same-colour joints sit directly on a joint below, and the test suite
    enforces that.
 4. **Colour**: a brick covers cells of one colour role only.
-5. **One piece**: builds without a baseplate must hold together. If a
-   tiling splits into separate pieces, the tiler re-cuts pairs of bricks
-   across the split (a 1×4 + 1×4 becomes a 1×2 + 1×6) until it joins.
+5. **One piece**: builds without a baseplate must hold together. Bricks
+   are joined only by the bricks laid across them, so a ground brick that
+   nothing sits on is a loose piece: ground bricks prefer to reach the
+   layer above, and a tiling that still comes apart is tried again with
+   that made a rule. If it still splits, the tiler re-cuts pairs of bricks
+   across the split (a 1×4 + 1×4 becomes a 1×2 + 1×6), merges them (a
+   1×1 + 1×3 becomes a 1×4), or lays two neighbouring bricks' cells again
+   from scratch, until it joins.
+
+Some shapes cannot be laid under these rules, and the designs avoid them.
+A round course one stud wider all round than the round course below it is
+one: at each diagonal step, two overhanging studs and the corner between
+them all need the same two held studs. A square that grows works (its
+corner is one 2×2 on the held diagonal stud), so `lathe()` lays a course
+that grows, and the course under it, square. The same holds upside down
+for the ground: a round ground course with a smaller one on it has rim
+studs nothing can hold, so such designs lay their ground course twice.
+Painted details (spots, lights, patches) only go on studs with a stud
+under them.
 
 Search is depth-first over the first uncovered cell. That cell must be the
 top-left corner of whichever brick covers it, so the branching stays small.
@@ -159,9 +198,10 @@ on. Every plan then gets a debug panel under the 3D view:
 
 ```bash
 node tests/run.mjs            # logic: dimensions, tiler, every build option, planner, wheels, svg, storage,
-                              # colour stock and matching, inventory files, plan analysis, offline shell,
-                              # colour contrast
-node tests/smoke.mjs          # headless Chromium end-to-end, debug panel, accessibility; screenshots in .shots/
+                              # colour stock and matching, inventory files, new designs built from the
+                              # real collection, the ideas feed, plan analysis, offline shell, colour contrast
+node tests/smoke.mjs          # headless Chromium end-to-end: ideas feed, gallery, plans, debug panel,
+                              # accessibility; screenshots in .shots/
 ```
 
 ## Deploy
@@ -201,11 +241,13 @@ npm install && node tools/vendor.mjs
 | `src/bricks.js` | Catalog, system dimensions, area and height maths, research notes |
 | `src/shapes.js` | Registry of every build, parameter sanitising |
 | `src/geometry.js` | Voxel shape and primitives: rings, discs, cones, roofs, battlements |
-| `src/builds/*.js` | Build generators: houses, castles, towers, vehicles, nature, fun |
+| `src/builds/*.js` | Build generators: houses, castles, towers, vehicles, nature, fun, town, space, animals and more |
+| `src/ideas.js` | The endless ideas feed: random buildable variations, ranked by share of your pile |
+| `src/jobs.js` | The planning jobs by name, for the worker and the no-worker fallback |
 | `src/palette.js` | The LEGO colour palette (generated by `tools/palette.mjs` from LDraw and Rebrickable) |
 | `src/colors.js` | Colour modes; the LEGO colour of every part of every build |
 | `src/tiler.js` | Exact-cover layer tiler and validator |
-| `src/planner.js` | Plan with a shopping list, biggest-that-fits, ranked ideas |
+| `src/planner.js` | Plan with a shopping list, biggest-that-fits (a halving search along the size ladder), the gallery |
 | `src/stock.js` | Bricks by size and colour: colour keys, mixed piles, colour matching |
 | `src/importer.js` | Read and write inventory files (`brick-vault-inventory-v1`) |
 | `src/collection.js` | The collection counted on 6 December 2026 |

@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { BRICKS, BRICK_BY_ID, INVENTORY_PRESETS, WHEEL_SET, SYSTEM, TUBE_OUTER_DIAMETER, brickDimensions, spanMM, areaFromStuds, interiorArea, stackHeightMM } from '../src/bricks.js';
 import { BUILDS, BUILD_BY_ID, Shape, defaultParams, sanitizeParams, houseLot } from '../src/shapes.js';
 import { lathe, disc } from '../src/geometry.js';
+import { ideaBatch, ideaTitle, shapeKey, seededRandom, randomParams } from '../src/ideas.js';
+import { runPlannerJob } from '../src/jobs.js';
 import { tile, validate, key, components } from '../src/tiler.js';
 import { planBuild, fitLargest, buildIdeas, buildGallery, GALLERY, GROUPS, inventoryStuds, inventoryCount } from '../src/planner.js';
 import { colorFor, ROLE_COLORS, ROLE_LABELS, ROLE_LEGO, SWATCHES, WHITE, BASEPLATE_COLOR, DEFAULT_SOLID, isTrans, colorLabel, nearestSolid } from '../src/colors.js';
@@ -733,6 +735,61 @@ test('every new design can be built from my collection in some size, in one piec
     assert.equal(plan.boughtCount, 0, item.label);
     assert.equal(plan.pieces, 1, `${item.label} comes apart`);
   }
+});
+
+group('ideas feed');
+test('feed: every idea is buildable from my bricks with nothing to buy, in one piece, ranked by share', () => {
+  const { ideas, exhausted } = ideaBatch(MINE, { stock: COLL.stock, seed: 7, batch: 0, timeBudgetMs: Infinity });
+  assert.equal(exhausted, false);
+  assert.equal(ideas.length, 12);
+  for (const x of ideas) {
+    assert.ok(x.buildable && x.boughtCount === 0, x.title);
+    assert.equal(x.pieces, 1, `${x.title} comes apart`);
+    const again = planBuild(x.buildId, x.params, MINE, COLL.stock);
+    assert.ok(again.buildable, `${x.title} replans as buildable`);
+    assert.ok(x.share > 0 && x.share <= 1);
+  }
+  for (let i = 1; i < ideas.length; i++) assert.ok(ideas[i - 1].share >= ideas[i].share, 'biggest share first');
+  assert.ok(new Set(ideas.map((x) => x.buildId)).size >= 6, 'a batch mixes kinds of design');
+});
+test('feed: the same seed and batch give the same ideas; batches never repeat a model', () => {
+  const opts = { stock: COLL.stock, seed: 99, timeBudgetMs: Infinity };
+  const a = ideaBatch(MINE, { ...opts, batch: 0 }).ideas.map((x) => x.key);
+  assert.deepEqual(ideaBatch(MINE, { ...opts, batch: 0 }).ideas.map((x) => x.key), a);
+  const seen = [];
+  for (let b = 0; b < 8; b++) seen.push(...ideaBatch(MINE, { ...opts, batch: b, seen: [...seen] }).ideas.map((x) => x.key));
+  assert.equal(new Set(seen).size, seen.length, 'no repeats');
+  assert.ok(seen.length >= 90, `${seen.length} ideas in 8 batches`);
+});
+test('feed: no bricks, no ideas; a tiny pile runs out without failing', () => {
+  assert.deepEqual(ideaBatch({}, {}), { ideas: [], tried: 0, exhausted: true });
+  const tiny = { '1x2': 3 };
+  const seen = [];
+  let r;
+  for (let b = 0; b < 6; b++) {
+    r = ideaBatch(tiny, { seed: 3, batch: b, seen: [...seen], timeBudgetMs: Infinity });
+    for (const x of r.ideas) { assert.ok(x.buildable); assert.ok(x.usedCount <= 3); seen.push(x.key); }
+    if (r.exhausted) break;
+  }
+  assert.equal(r.exhausted, true);
+});
+test('feed: a model is known by its shape, and titles come from the options', () => {
+  assert.equal(shapeKey('animal', { species: 'dog', scale: 1 }), shapeKey('animal', { species: 'dog', scale: 1 }));
+  assert.notEqual(shapeKey('animal', { species: 'dog', scale: 1 }), shapeKey('animal', { species: 'cat', scale: 1 }));
+  assert.deepEqual(ideaTitle('animal', { species: 'giraffe', scale: 2 }), { title: 'Giraffe', details: ['Size: Big'] });
+  assert.equal(ideaTitle('chess', { piece: 'queen', color: 'chess-b' }).title, 'Giant queen');
+  assert.equal(ideaTitle('vase', { shape: 'amphora', color: 'body' }).title, 'Amphora vase');
+  assert.deepEqual(ideaTitle('tent', { length: 10, width: 8 }).details, ['Width: 8 studs'], 'units are not repeated');
+  assert.equal(ideaTitle('sign', { text: 'HI' }).title, 'Name sign: “HI”');
+  const r = seededRandom(5), r2 = seededRandom(5);
+  for (let i = 0; i < 5; i++) { const v = r(); assert.equal(v, r2()); assert.ok(v >= 0 && v < 1); }
+  for (const b of BUILDS) { const p = randomParams(b, seededRandom(1)); assert.deepEqual(sanitizeParams(b, p), p, b.id); }
+});
+test('jobs: one dispatcher for the worker and the no-worker fallback', () => {
+  const r = runPlannerJob('feed', { inventory: MINE, stock: COLL.stock, seed: 1, batch: 0, seen: [] });
+  assert.ok(r.ideas.length > 0);
+  assert.ok(runPlannerJob('plan', { buildId: 'tent', params: {}, inventory: UNLIMITED }).ok);
+  assert.throws(() => runPlannerJob('nope', {}), /Unknown job/);
 });
 
 group('plan analysis (debug checks)');

@@ -27,6 +27,8 @@ const SHELL = [
   './src/builds/space.js',
   './src/builds/animals.js',
   './src/builds/more.js',
+  './src/ideas.js',
+  './src/jobs.js',
   './src/planner.js',
   './src/shapes.js',
   './src/stock.js',
