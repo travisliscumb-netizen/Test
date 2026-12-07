@@ -123,4 +123,25 @@ export const CASTLES = [
       t.box(0, 0, 0, 5, 4, 1, f).box(0, 0, 1, 5, 4, 1, 'White').box(1, 0, 2, 3, 4, 1, f).box(2, 0, 3, 1, 4, 1, 'White');
     }
   }),
+  model({
+    id: 'b100-gatehouse', name: 'Castle gatehouse', category: 'castles', size: 'big', difficulty: 'hard', who: 'together',
+    blurb: 'Two tall square grey towers with red banners, joined by a gate passage with an archway at the front and back, a guard chamber with an arrow slit above the gate, battlements on top, and stubs of wall on both sides.',
+    play: ['Guard the gate', 'Lower knights into the guard chamber'], fixed: ['The gateway is open: there is no portcullis.'],
+  }, (c) => {
+    const m = c.module('gatehouse', 'Gatehouse', 'main');
+    for (const x of [6, 16]) {
+      m.walls(x, 0, 0, 6, 6, 15, 2, 'Grey');
+      m.crenel(x, 0, 15, 6, 6, 'Grey');
+      m.paint(x + 2, 0, 8, 2, 1, 4, 'Red');
+    }
+    m.box(12, 0, 0, 4, 2, 11, 'Grey').box(12, 4, 0, 4, 2, 11, 'Grey');
+    m.door('gate-front', 12, 0, 0, 4, 5, 'x', 2, { label: 'Front arch' });
+    m.door('gate-back', 12, 4, 0, 4, 5, 'x', 2, { label: 'Back arch' });
+    m.box(12, 0, 6, 4, 6, 1, 'Grey');
+    m.window('slit', 13, 0, 7, 2, 2, 'x', 2, { label: 'Arrow slit' });
+    m.room('chamber', 12, 2, 7, 4, 2, 4, null, 'Guard chamber');
+    m.box(12, 0, 11, 4, 6, 1, 'Grey');
+    m.crenel(12, 0, 12, 4, 6, 'Grey');
+    m.box(0, 2, 0, 7, 2, 6, 'Grey').box(21, 2, 0, 7, 2, 6, 'Grey');
+  }),
 ];

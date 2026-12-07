@@ -153,4 +153,34 @@ export const SHOPS = [
       for (let i = 0; i < 3; i++) m.box(x + 2 * i, 3, 8, 2, 4, 1, i % 2 ? 'White' : awning);
     }
   }),
+  model({
+    id: 'b100-supermarket', name: 'Supermarket', category: 'shops', size: 'big', difficulty: 'hard', who: 'together',
+    blurb: 'A wide green supermarket on a grey base with two big shop windows, double doors, two aisles of shelves, a checkout and two trolleys, under a flat grey roof with a red-and-yellow sign that lifts off.',
+    play: ['Do the weekly shop', 'Scan the shopping at the checkout'], fixed: ['The doors are an opening: they do not slide.'],
+  }, (c) => {
+    const W = 24, D = 12;
+    const m = c.module('shop', 'Supermarket', 'main');
+    m.walls(0, 0, 0, W, D, 2, 2, 'Grey');
+    m.walls(0, 0, 2, W, D, 4, 2, 'Green');
+    m.door('doors', 10, 0, 0, 4, 4, 'x', 2, { label: 'Double doors' });
+    m.window('w-left', 2, 0, 1, 6, 3, 'x', 2, { lf: 'Red', label: 'Shop window' });
+    m.window('w-right', 16, 0, 1, 6, 3, 'x', 2, { lf: 'Red', label: 'Shop window' });
+    m.window('w-side-l', 0, 5, 2, 2, 2, 'y', 2).window('w-side-r', W - 2, 5, 2, 2, 2, 'y', 2);
+    m.room('shop-floor', 2, 2, 0, W - 4, D - 4, 5, 'doors', 'Shop floor');
+    for (const [k, x, goods] of [[1, 4, ['Red', 'Yellow', 'Orange']], [2, 13, ['Blue', 'Green', 'Pink']]]) {
+      const s = c.module(`aisle${k}`, `Aisle ${k}`, 'separate', [x, 6, 0]);
+      s.box(0, 0, 0, 6, 2, 3, 'White');
+      goods.forEach((f, i) => s.box(2 * i, 0, 3, 2, 2, 1, f));
+    }
+    const till = c.module('checkout', 'Checkout', 'separate', [16, 3, 0]);
+    till.box(0, 0, 0, 4, 2, 2, 'Grey').box(0, 0, 2, 4, 1, 1, 'Black').box(0, 1, 2, 2, 1, 1, 'Grey');
+    for (const [k, x] of [[1, 1], [2, 4]]) {
+      const t = c.module(`trolley${k}`, `Trolley ${k}`, 'addon', [x, D + 1, 0]);
+      t.box(0, 0, 0, 2, 2, 1, 'Black').box(0, 0, 1, 2, 2, 1, 'Grey');
+    }
+    const roof = c.module('roof', 'Roof and sign', 'liftoff', [0, 0, 6]);
+    roof.box(0, 0, 0, W, D, 2, 'Grey');
+    roof.box(8, 0, 2, 8, 2, 2, 'Red');
+    roof.paint(9, 0, 3, 6, 1, 1, 'Yellow');
+  }),
 ];

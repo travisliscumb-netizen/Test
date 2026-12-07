@@ -88,4 +88,53 @@ export const HOUSES = [
     car.paint(0, 1, 3, 4, 1, 1, 'Clear');
     c.fits('car-fits', 'car', 'garage-door', '-y');
   }),
+  model({
+    id: 'b100-school', name: 'Two-storey school', category: 'houses', size: 'big', difficulty: 'hard', who: 'together',
+    blurb: 'A red-brick school with a front entrance and wide classroom windows, a white upper floor that lifts off to show the classroom upstairs, and a blue roof with a little bell tower on the ridge.',
+    play: ['Ring the bell for the start of school', 'Lift off the top floor to teach upstairs'],
+    fixed: ['The bell does not swing.', 'The stairs are not modelled.'],
+  }, (c) => {
+    const W = 20, D = 12;
+    const g = c.module('ground', 'Ground floor', 'main');
+    g.walls(0, 0, 0, W, D, 6, 2, 'Red');
+    g.door('entrance', 9, 0, 0, 2, 4, 'x', 2, { label: 'Entrance' });
+    g.window('g1', 2, 0, 2, 4, 2, 'x', 2).window('g2', 14, 0, 2, 4, 2, 'x', 2);
+    g.window('g3', 0, 5, 2, 2, 2, 'y', 2).window('g4', W - 2, 5, 2, 2, 2, 'y', 2);
+    g.room('hall', 2, 2, 0, W - 4, D - 4, 5, 'entrance', 'Hall and classroom');
+    const up = c.module('upper', 'Upper floor', 'liftoff', [0, 0, 6]);
+    up.box(0, 0, 0, W, D, 2, 'Grey');
+    up.walls(0, 0, 2, W, D, 5, 2, 'White');
+    up.window('u1', 2, 0, 3, 4, 2, 'x', 2).window('u2', 14, 0, 3, 4, 2, 'x', 2);
+    up.window('u3', 8, D - 2, 3, 2, 2, 'x', 2);
+    up.room('classroom', 2, 2, 2, W - 4, D - 4, 4, null, 'Upstairs classroom');
+    const roof = c.module('roof', 'Roof and bell tower', 'liftoff', [0, 0, 13]);
+    roof.gable(0, 0, 0, W, D, 'Blue', 'x', 'Blue');
+    roof.box(9, 5, 6, 2, 2, 2, 'White').box(9, 5, 8, 2, 2, 1, 'Yellow').box(8, 4, 9, 4, 4, 1, 'Red').box(9, 5, 10, 2, 2, 1, 'Red');
+    for (const [k, x] of [[1, 4], [2, 12]]) {
+      const d = c.module(`desk${k}`, `Desk ${k}`, 'addon', [x, 5, 0]);
+      d.box(0, 0, 0, 2, 2, 1, 'Brown').box(0, 0, 1, 4, 2, 1, 'Tan');
+    }
+  }),
+
+  model({
+    id: 'b100-barn', name: 'Barn with hay loft and silo', category: 'houses', size: 'big', difficulty: 'hard', who: 'together',
+    blurb: 'A red barn with big open doors, a hay loft with yellow hay bales and its own window that lifts off, a red roof that lifts off above that, and a white grain silo with a grey cap standing beside it.',
+    play: ['Bring the animals in for the night', 'Stack the hay in the loft'], fixed: ['The barn doors are an opening.'],
+  }, (c) => {
+    const W = 16, D = 12;
+    const m = c.module('barn', 'Barn', 'main');
+    m.walls(0, 0, 0, W, D, 6, 2, 'Red');
+    m.door('barn-doors', 5, 0, 0, 6, 5, 'x', 2, { lf: 'White', label: 'Barn doors' });
+    m.window('w-left', 0, 5, 2, 2, 2, 'y', 2).window('w-right', W - 2, 5, 2, 2, 2, 'y', 2);
+    m.room('stalls', 2, 2, 0, W - 4, D - 4, 5, 'barn-doors', 'Animal stalls');
+    const loft = c.module('loft', 'Hay loft', 'liftoff', [0, 0, 6]);
+    loft.box(0, 0, 0, W, D, 2, 'Grey');
+    loft.walls(0, 0, 2, W, D, 3, 2, 'Red');
+    loft.window('loft-window', 7, 0, 2, 2, 2, 'x', 2, { lf: 'White' });
+    for (const [x, y] of [[3, 3], [7, 3], [3, 6], [9, 7]]) loft.box(x, y, 2, 4, 2, 1, 'Yellow');
+    const roof = c.module('roof', 'Roof', 'liftoff', [0, 0, 11]);
+    roof.gable(0, 0, 0, W, D, 'Black', 'x');
+    const silo = c.module('silo', 'Grain silo', 'separate', [W + 1, 4, 0]);
+    silo.box(0, 0, 0, 4, 4, 12, 'White').box(0, 0, 12, 4, 4, 1, 'Grey').box(1, 1, 13, 2, 2, 1, 'Grey');
+  }),
 ];

@@ -143,4 +143,21 @@ export const SPACE = [
     rover.box(0, 0, 0, 2, 4, 1, 'Black').box(4, 0, 0, 2, 4, 1, 'Black');
     rover.box(0, 0, 1, 6, 4, 1, 'Yellow').box(4, 1, 2, 2, 2, 1, 'Blue');
   }),
+  model({
+    id: 'b100-observatory', name: 'Observatory', category: 'space', size: 'big', difficulty: 'hard', who: 'together',
+    blurb: 'A square white observatory with a grey footing on a grey plinth, with a door, a grey stepped dome with a slot that lifts off, and a blue telescope on a black mount pointing up through the slot.',
+    play: ['Look for planets at night', 'Lift the dome off to adjust the telescope'], fixed: ['The dome does not turn and the slot is always open.'],
+  }, (c) => {
+    const m = c.module('building', 'Observatory', 'main');
+    m.box(0, 0, 0, 16, 16, 2, 'Grey');
+    m.walls(2, 2, 2, 12, 12, 2, 2, 'Grey').walls(2, 2, 4, 12, 12, 6, 2, 'White');
+    m.door('door', 7, 2, 2, 2, 4, 'x', 2, { label: 'Door' });
+    m.room('telescope-room', 4, 4, 2, 8, 8, 6, 'door', 'Telescope room');
+    const dome = c.module('dome', 'Dome', 'liftoff', [2, 2, 10]);
+    [[0, 12], [1, 10], [2, 8], [3, 6], [4, 4]].forEach(([k, s], z) => dome.box(k, k, z, s, s, 1, 'Grey'));
+    for (let z = 0; z < 5; z++) dome.clear(6, 0, z, 2, 6, 1);
+    const t = c.module('telescope', 'Telescope', 'separate', [8, 8, 2]);
+    t.box(0, 0, 0, 2, 2, 3, 'Black');
+    [[-1, 3], [-2, 4], [-2, 5], [-3, 6], [-3, 7], [-4, 8], [-4, 9], [-5, 10]].forEach(([dy, z]) => t.box(0, 2 + dy, z, 2, 2, 1, 'Blue'));
+  }),
 ];

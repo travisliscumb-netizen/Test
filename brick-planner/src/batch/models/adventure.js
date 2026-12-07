@@ -1,6 +1,6 @@
 // Adventure scenes: treasure, mines, camps, cliffs, temples and towers.
 
-import { model } from '../kit.js';
+import { model, beast } from '../kit.js';
 
 export const ADVENTURE = [
   model({
@@ -138,5 +138,44 @@ export const ADVENTURE = [
     m.room('cottage', 12, 4, 2, 4, 4, 4, 'cottage-door', 'Keeper\'s cottage');
     const roof = c.module('roof', 'Cottage roof', 'liftoff', [10, 2, 7]);
     roof.gable(0, 0, 0, 8, 8, 'Blue', 'x', 'Blue');
+  }),
+  model({
+    id: 'b100-dragon-lair', name: 'Dragon\'s lair', category: 'adventure', size: 'big', difficulty: 'hard', who: 'together',
+    blurb: 'A grey rock mountain with a wide cave mouth, a mossy stepped top that lifts off, a hoard of gold inside, and a red dragon with orange wings and yellow eyes guarding the entrance.',
+    play: ['Sneak past the dragon', 'Lift the mountain top to find the gold'], fixed: ['The wings are fixed open.', 'The cave mouth is an opening.'],
+  }, (c) => {
+    const m = c.module('mountain', 'Mountain', 'main');
+    m.walls(0, 8, 0, 16, 12, 8, 2, 'Grey');
+    m.door('cave', 5, 8, 0, 6, 5, 'x', 2, { label: 'Cave mouth' });
+    m.room('lair', 2, 10, 0, 12, 8, 7, 'cave', 'Lair');
+    const top = c.module('top', 'Mountain top', 'liftoff', [0, 8, 8]);
+    top.box(0, 0, 0, 16, 12, 1, 'Grey').box(1, 1, 1, 14, 10, 1, 'Grey').box(2, 2, 2, 12, 8, 1, 'Grey').box(3, 3, 3, 10, 6, 1, 'Green');
+    const gold = c.module('gold', 'Gold hoard', 'separate', [10, 15, 0]);
+    gold.box(0, 0, 0, 2, 2, 1, 'Yellow').box(0, 0, 1, 2, 2, 1, 'TYellow');
+    const d = c.module('dragon', 'Dragon', 'separate', [1, 0, 0]);
+    const t = beast(d, { x: 2, y: 2, len: 10, wid: 4, legXs: [3, 9], legH: 2, f: 'Red', bodyH: 2 });
+    d.box(0, 3, t - 1, 4, 2, 1, 'Red');
+    d.box(3, 0, t, 6, 8, 1, 'Orange');
+    d.box(9, 2, t, 4, 4, 2, 'Red');
+    d.paint(12, 2, t + 1, 1, 1, 1, 'Yellow').paint(12, 5, t + 1, 1, 1, 1, 'Yellow');
+  }),
+
+  model({
+    id: 'b100-treehouse', name: 'Treehouse', category: 'adventure', size: 'medium', difficulty: 'medium', who: 'together',
+    blurb: 'A brown tree trunk with yellow climbing rungs on a patch of grass, spreading out into a tan platform with a blue hut on top, a door and a green leafy roof that lifts off.',
+    play: ['Climb up to the secret den', 'Lift the roof off to play inside'], fixed: ['The door is an opening.'],
+  }, (c) => {
+    const m = c.module('tree', 'Tree and hut', 'main');
+    m.box(0, 0, 0, 12, 12, 2, 'Green');
+    m.box(4, 4, 2, 4, 4, 7, 'Brown');
+    for (const z of [3, 5, 7]) m.box(5, 3, z, 1, 2, 1, 'Yellow');
+    m.box(3, 3, 9, 6, 6, 1, 'Brown');
+    m.box(2, 2, 10, 8, 8, 1, 'Tan');
+    m.box(1, 1, 11, 10, 10, 1, 'Tan');
+    m.walls(2, 3, 12, 8, 6, 5, 2, 'Blue');
+    m.door('den-door', 5, 3, 12, 2, 4, 'x', 2, { label: 'Den door' });
+    m.room('den', 4, 5, 12, 4, 2, 4, 'den-door', 'Den');
+    const roof = c.module('roof', 'Leafy roof', 'liftoff', [2, 3, 17]);
+    roof.gable(0, 0, 0, 8, 6, 'Green', 'x');
   }),
 ];

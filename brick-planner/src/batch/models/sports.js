@@ -83,4 +83,29 @@ export const SPORTS = [
       g.box(0, 0, 0, 2, 1, 3, 'White').box(0, 3, 0, 2, 1, 3, 'White').box(0, 0, 3, 2, 4, 1, 'White');
     }
   }),
+  model({
+    id: 'b100-swimming-pool', name: 'Swimming pool', category: 'sports', size: 'big', difficulty: 'hard', who: 'together',
+    blurb: 'A blue pool sunk into a white surround, with red lane lines, a grey diving tower and red board over the water, a stepped yellow slide with a red top, a blue changing hut with an orange roof that lifts off, and two sunbeds.',
+    play: ['Dive off the board', 'Race down the lanes'], fixed: ['The slide is stepped, not smooth.', 'The hut door is an opening.'],
+  }, (c) => {
+    const m = c.module('pool', 'Pool', 'main');
+    m.box(0, 0, 0, 24, 16, 1, 'Blue');
+    m.box(0, 0, 1, 24, 16, 2, 'White');
+    m.clear(2, 2, 1, 16, 8, 2);
+    m.box(2, 2, 1, 16, 8, 1, 'Blue');
+    m.paint(2, 4, 1, 16, 1, 1, 'Red').paint(2, 7, 1, 16, 1, 1, 'Red');
+    m.box(20, 4, 3, 2, 2, 6, 'Grey');
+    m.box(16, 4, 9, 6, 2, 1, 'Red');
+    [[12, 1], [14, 2], [16, 3], [18, 4]].forEach(([x, h]) => m.box(x, 10, 3, 2, 2, h, 'Yellow'));
+    m.box(20, 10, 3, 2, 2, 5, 'Red');
+    m.walls(0, 10, 3, 8, 6, 5, 2, 'Blue');
+    m.door('hut-door', 3, 10, 3, 2, 4, 'x', 2, { label: 'Hut door' });
+    m.room('changing', 2, 12, 3, 4, 2, 4, 'hut-door', 'Changing room');
+    const roof = c.module('roof', 'Hut roof', 'liftoff', [0, 10, 8]);
+    roof.box(0, 0, 0, 8, 6, 2, 'Orange');
+    for (const [k, x] of [[1, 9], [2, 22]]) {
+      const bed = c.module(`sunbed${k}`, `Sunbed ${k}`, 'addon', [x, 12, 3]);
+      bed.box(0, 0, 0, 2, 4, 1, 'Orange').box(0, 3, 1, 2, 1, 1, 'Orange');
+    }
+  }),
 ];

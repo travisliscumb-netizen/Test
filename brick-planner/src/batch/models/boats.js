@@ -139,5 +139,47 @@ export const BOATS = [
       m.box(x, 3, 16, 2, 2, 1, 'Black');
     }
   }),
+  model({
+    id: 'b100-harbour', name: 'Harbour', category: 'boats', size: 'big', difficulty: 'hard', who: 'together',
+    blurb: 'A grey stone quay with a brown wooden pier running out over the water, a blue boathouse with a red roof that lifts off, a yellow crane with a long arm, black bollards, cargo crates, and a little red rowing boat and blue motor boat to moor up.',
+    play: ['Unload the cargo with the crane', 'Moor the boats along the pier'], fixed: ['The crane does not turn.', 'The boathouse door is an opening.'],
+  }, (c) => {
+    const m = c.module('quay', 'Quay, pier and boathouse', 'main');
+    m.box(0, 8, 0, 28, 8, 3, 'Grey');
+    for (const y of [0, 4]) m.box(14, y, 0, 4, 2, 2, 'Grey');
+    m.box(14, 0, 2, 4, 10, 1, 'Brown');
+    m.walls(1, 9, 3, 12, 7, 6, 2, 'Blue');
+    m.door('boathouse-door', 6, 9, 3, 2, 4, 'x', 2, { label: 'Boathouse door' });
+    m.window('bh-window', 1, 12, 4, 2, 2, 'y', 2);
+    m.room('boathouse', 3, 11, 3, 8, 3, 4, 'boathouse-door', 'Boathouse');
+    m.box(24, 12, 3, 2, 2, 10, 'Yellow');
+    m.box(17, 12, 13, 10, 2, 1, 'Red');
+    m.box(24, 12, 14, 2, 2, 1, 'Grey');
+    for (const x of [20, 23, 26]) m.cell(x, 8, 3, 'Black');
+    const roof = c.module('roof', 'Boathouse roof', 'liftoff', [1, 9, 9]);
+    roof.box(0, 0, 0, 12, 7, 1, 'Red').box(1, 1, 1, 10, 5, 1, 'Red').box(2, 2, 2, 8, 3, 1, 'Red');
+    for (const [k, x, f] of [[1, 19, 'Brown'], [2, 21, 'Red']]) {
+      const cr = c.module(`crate${k}`, `Cargo crate ${k}`, 'separate', [x, 10, 3]);
+      cr.box(0, 0, 0, 2, 2, 2, f);
+    }
+    const row = c.module('rowing-boat', 'Rowing boat', 'separate', [8, 1, 0]);
+    row.box(0, 0, 0, 6, 4, 1, 'Red').walls(0, 0, 1, 6, 4, 1, 1, 'Red').box(2, 1, 1, 2, 2, 1, 'Brown');
+    const mot = c.module('motor-boat', 'Motor boat', 'separate', [19, 1, 0]);
+    mot.box(0, 0, 0, 8, 4, 1, 'Blue').box(0, 0, 1, 8, 4, 1, 'White').box(3, 0, 2, 2, 4, 1, 'Clear').box(0, 1, 2, 2, 2, 1, 'Black');
+  }),
+
+  model({
+    id: 'b100-hovercraft', name: 'Hovercraft', category: 'boats', size: 'medium', difficulty: 'medium', who: 'solo',
+    blurb: 'A yellow hovercraft on a black skirt, with a red cabin and windscreen at the front and two big grey fan ducts with black fans at the back.',
+    play: ['Skim across the water and up the beach'], fixed: ['The fans do not turn.'],
+  }, (c) => {
+    const m = c.module('hover', 'Hovercraft', 'main');
+    m.walls(0, 0, 0, 12, 8, 2, 2, 'Black');
+    m.box(0, 0, 2, 12, 8, 1, 'Yellow');
+    m.box(5, 1, 3, 6, 6, 3, 'Red');
+    m.paint(10, 2, 5, 1, 4, 1, 'Clear');
+    m.box(5, 1, 6, 6, 6, 1, 'White');
+    for (const y of [0, 4]) { m.box(1, y, 3, 2, 4, 4, 'Grey'); m.box(1, y + 1, 7, 2, 2, 1, 'Black'); }
+  }),
 ];
 

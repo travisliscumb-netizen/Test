@@ -153,4 +153,34 @@ export const ANIMALS = [
     m.paint(4, 2, 3, 1, 1, 1, 'White').paint(7, 2, 3, 1, 1, 1, 'White');
     m.paint(4, 2, 2, 1, 1, 1, 'Black').paint(7, 2, 2, 1, 1, 1, 'Black');
   }),
+  model({
+    id: 'b100-zoo', name: 'Little zoo', category: 'animals', size: 'big', difficulty: 'hard', who: 'together',
+    blurb: 'A zoo with grey paths and three grassy pens behind white fences: a giraffe, an elephant and a penguin pool with two penguins, plus a red ticket booth, a green-and-yellow entrance arch and a water trough for the elephant.',
+    play: ['Feed the animals', 'Sell tickets at the booth'], fixed: [],
+  }, (c) => {
+    const m = c.module('zoo', 'Paths, pens and booth', 'main');
+    m.box(0, 0, 0, 24, 16, 1, 'Grey');
+    m.box(0, 0, 1, 24, 16, 1, 'Grey');
+    const pens = [[1, 8, 10, 7], [13, 8, 10, 7], [13, 1, 10, 5]];
+    for (const [x, y, w, d] of pens) {
+      m.paint(x, y, 1, w, d, 1, 'Green');
+      m.walls(x, y, 2, w, d, 1, 1, 'White');
+      m.clear(x + 4, y, 2, 2, 1, 1);
+    }
+    m.box(17, 2, 2, 4, 3, 1, 'Blue');
+    m.walls(2, 1, 2, 6, 4, 4, 1, 'Red');
+    m.clear(4, 1, 2, 2, 1, 1);
+    m.box(2, 1, 6, 6, 4, 1, 'Yellow');
+    m.box(8, 0, 2, 2, 2, 5, 'Grey').box(12, 0, 2, 2, 2, 5, 'Grey').box(8, 0, 7, 6, 2, 1, 'Green').box(9, 0, 8, 4, 2, 1, 'Yellow');
+    m.box(19, 9, 2, 2, 2, 1, 'Blue');
+    const giraffe = c.module('giraffe', 'Giraffe', 'separate', [4, 11, 2]);
+    giraffe.box(0, 0, 0, 1, 2, 2, 'Yellow').box(3, 0, 0, 1, 2, 2, 'Yellow').box(0, 0, 2, 4, 2, 1, 'Yellow').box(2, 0, 3, 2, 2, 3, 'Yellow').box(2, 0, 6, 3, 2, 1, 'Yellow');
+    giraffe.paint(2, 0, 3, 1, 1, 1, 'Brown').paint(3, 1, 5, 1, 1, 1, 'Brown');
+    const elephant = c.module('elephant', 'Elephant', 'separate', [16, 11, 2]);
+    elephant.box(0, 0, 0, 1, 2, 1, 'Grey').box(3, 0, 0, 1, 2, 1, 'Grey').box(0, 0, 1, 4, 2, 2, 'Grey').box(3, 0, 3, 3, 2, 1, 'Grey');
+    for (const [k, x] of [[1, 14], [2, 21]]) {
+      const p = c.module(`penguin${k}`, `Penguin ${k}`, 'separate', [x, 2, 2]);
+      p.box(0, 0, 0, 1, 2, 2, 'Black').box(0, 0, 2, 1, 2, 1, 'White').paint(0, 0, 1, 1, 1, 1, 'White');
+    }
+  }),
 ];
