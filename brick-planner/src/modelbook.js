@@ -148,7 +148,15 @@ function observeThumbs() {
   thumbObserver = new IntersectionObserver((entries) => {
     for (const e of entries) if (e.isIntersecting) { draw(e.target); thumbObserver.unobserve(e.target); }
   }, { rootMargin: '400px 0px' });
-  document.querySelectorAll('#models-grid [data-thumb]').forEach((el) => thumbObserver.observe(el));
+  // The first screen is drawn at once (the view opens scrolled to the top),
+  // so it never waits on the observer's first report; the rest as they near.
+  // A list rendered while its tab is hidden has no layout: all of it waits.
+  const first = innerHeight + 400;
+  document.querySelectorAll('#models-grid [data-thumb]').forEach((el) => {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.top + scrollY < first) draw(el);
+    else thumbObserver.observe(el);
+  });
 }
 
 function renderList() {
