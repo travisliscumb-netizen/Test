@@ -15,6 +15,11 @@
 //   grip        no brick of 6 or more studs hangs on a single stud
 //   overhang    no brick sticks out 3 or more studs past what holds it
 //               unless 4 or more studs grip it (a wing, a crane boom)
+//   bond        running bond: at most BOND_LIMIT (10%) of the joints between
+//               two bricks of one colour, over two cells of one colour in the
+//               same section, sit straight on a joint in the course below;
+//               over BOND_GOAL (5%, the planner's own bar) is a warning
+//               (see bondOf)
 //   features    doors and windows (open, with a lintel resting on both
 //               sides; doors 2+ studs wide and 4+ bricks high), rooms,
 //               walkways, and models that must fit through a door
@@ -105,6 +110,46 @@ function checkOpening(plan, idx, f, o) {
     if (!(lo && hi)) errs.push(`${f.id}: the ${BRICK_BY_ID[b.type].w}×${BRICK_BY_ID[b.type].l} over the opening rests on ${lo || hi ? 'one side only' : 'neither side'}`);
   }
   return errs;
+}
+
+/**
+ * Stacked joints: over BOND_GOAL (the bar the planner's own walls are tested
+ * against) is a warning; over BOND_LIMIT fails the model.
+ */
+export const BOND_GOAL = 0.05;
+export const BOND_LIMIT = 0.1;
+
+/**
+ * Running bond of a plan, by the planner's rule (tiler.stackedJoints), per
+ * section: a joint is a boundary between two bricks of one layer, one colour
+ * and one section, where the two cells under it are of one colour and that
+ * section too. It is stacked when those two cells are two different bricks:
+ * a straight seam two courses tall. Where colours meet a joint is forced in
+ * every course, so those are not counted.
+ * @returns {{joints: number, stacked: number}}
+ */
+export function bondOf(plan) {
+  const at = new Map();
+  plan.bricks.forEach((b, i) => { for (const [x, y, z] of cellsOf(b)) at.set(K(x, y, z), i); });
+  let joints = 0, stacked = 0;
+  plan.bricks.forEach((A, id) => {
+    if (A.z === 0) return;
+    for (const [x, y, z] of cellsOf(A)) {
+      for (const [nx, ny] of [[x + 1, y], [x, y + 1]]) {
+        const o = at.get(K(nx, ny, z));
+        if (o === undefined || o === id) continue;
+        const B = plan.bricks[o];
+        if (A.role !== B.role || A.module !== B.module) continue;
+        const a = at.get(K(x, y, z - 1)), b = at.get(K(nx, ny, z - 1));
+        if (a === undefined || b === undefined) continue;
+        const pa = plan.bricks[a], pb = plan.bricks[b];
+        if (pa.role !== pb.role || pa.module !== A.module || pb.module !== A.module) continue;
+        joints++;
+        if (a !== b) stacked++;
+      }
+    }
+  });
+  return { joints, stacked };
 }
 
 /**
@@ -254,10 +299,15 @@ export function checkPlan(plan, pools) {
     } else warnings.push(`${f.id}: unknown feature type ${f.type}`);
   }
 
+  const bond = bondOf(plan);
+  const share = bond.joints ? bond.stacked / bond.joints : 0;
+  if (share > BOND_LIMIT) errors.push(`bond: ${bond.stacked} of ${bond.joints} joints (${(share * 100).toFixed(1)}%) sit straight on a joint below; the limit is ${BOND_LIMIT * 100}%`);
+  else if (share > BOND_GOAL) warnings.push(`bond: ${bond.stacked} of ${bond.joints} joints (${(share * 100).toFixed(1)}%) sit straight on a joint below, over the planner's ${BOND_GOAL * 100}% goal`);
+
   return {
     pass: errors.length === 0,
     errors,
     warnings,
-    stats: { bricks: plan.usedCount, steps: plan.steps.length, oneStudGrips: oneStud, maxOverhang: maxOver, features: featureCount, maxLoose },
+    stats: { bricks: plan.usedCount, steps: plan.steps.length, oneStudGrips: oneStud, maxOverhang: maxOver, features: featureCount, maxLoose, joints: bond.joints, stackedJoints: bond.stacked },
   };
 }

@@ -5,7 +5,7 @@ import { model, beast } from '../kit.js';
 
 export const ROBOTS = [
   model({
-    id: 'b100-robot-dog', name: 'Robot dog', category: 'robots', size: 'medium', difficulty: 'medium', who: 'solo',
+    id: 'b100-robot-dog', name: 'Robot dog', category: 'robots', size: 'quick', difficulty: 'medium', who: 'solo',
     blurb: 'A grey robot dog on four black legs, with a square head, a black visor, pointy ears and a red power light on its back.',
     play: ['Teach it to sit and fetch'], fixed: [],
   }, (c) => {

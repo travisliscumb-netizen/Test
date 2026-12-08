@@ -7,7 +7,7 @@ import { BUILDS, BUILD_BY_ID, Shape, defaultParams, sanitizeParams, houseLot } f
 import { lathe, disc } from '../src/geometry.js';
 import { ideaBatch, ideaTitle, shapeKey, seededRandom, randomParams } from '../src/ideas.js';
 import { runPlannerJob } from '../src/jobs.js';
-import { tile, validate, key, components } from '../src/tiler.js';
+import { tile, validate, key, components, stackedJoints, improveBond, isConnected } from '../src/tiler.js';
 import { planBuild, fitLargest, buildIdeas, buildGallery, GALLERY, GROUPS, inventoryStuds, inventoryCount } from '../src/planner.js';
 import { colorFor, ROLE_COLORS, ROLE_LABELS, ROLE_LEGO, SWATCHES, WHITE, BASEPLATE_COLOR, DEFAULT_SOLID, isTrans, colorLabel, nearestSolid } from '../src/colors.js';
 import { LEGO_COLORS, COLOR_BY_ID, SOLID_COLORS } from '../src/palette.js';
@@ -176,6 +176,45 @@ test('walls are laid in running bond: under 5% of same-colour joints sit on join
     assert.ok(joints > 0);
     assert.ok(stacked / joints < 0.05, `${JSON.stringify(p)}: ${stacked}/${joints} joints stacked`);
   }
+});
+test('stackedJoints: a straight stack counts, a running bond does not, colour boundaries are left out', () => {
+  const s = new Shape(4, 1); for (let z = 0; z < 2; z++) s.rect(0, 0, 4, 1, z, 'wall');
+  const b = (x, z, dx) => ({ type: `1x${dx}`, x, y: 0, z, rot: 0, dx, dy: 1, role: 'wall' });
+  assert.deepEqual(stackedJoints(s, [b(0, 0, 2), b(2, 0, 2), b(0, 1, 2), b(2, 1, 2)]), { joints: 1, stacked: 1 });
+  assert.deepEqual(stackedJoints(s, [b(0, 0, 2), b(2, 0, 2), b(0, 1, 1), b(1, 1, 2), b(3, 1, 1)]), { joints: 2, stacked: 0 });
+  const two = new Shape(4, 1); for (let z = 0; z < 2; z++) { two.rect(0, 0, 2, 1, z, 'wall'); two.rect(2, 0, 2, 1, z, 'roof'); }
+  assert.deepEqual(stackedJoints(two, [b(0, 0, 2), { ...b(2, 0, 2), role: 'roof' }, b(0, 1, 2), { ...b(2, 1, 2), role: 'roof' }]), { joints: 0, stacked: 0 });
+});
+test('improveBond: re-lays a straight-stacked wall in running bond from the same pile, cells and connection kept', () => {
+  const s = new Shape(12, 1); for (let z = 0; z < 4; z++) s.rect(0, 0, 12, 1, z, 'Red');
+  const inv = { 'Red|1x4': 12, 'Red|1x2': 4 };
+  const bricks = [];
+  for (let z = 0; z < 4; z++) for (let x = 0; x < 12; x += 4) bricks.push({ type: '1x4', x, y: 0, z, rot: 0, dx: 4, dy: 1, role: 'Red' });
+  const start = { ok: true, bricks, used: { 'Red|1x4': 12 }, bought: {} };
+  const opts = { byColor: true, connected: true };
+  assert.deepEqual(validate(s, start, inv, { byColor: true }), []);
+  assert.equal(stackedJoints(s, bricks).stacked, 6);
+  const r = improveBond(s, start, inv, opts);
+  assert.deepEqual(validate(s, r, inv, { byColor: true }), []);
+  assert.equal(stackedJoints(s, r.bricks).stacked, 0);
+  assert.ok(isConnected(s, r.bricks));
+  // Nothing to improve: the result is the same arrangement.
+  assert.deepEqual(improveBond(s, r, inv, opts).bricks, r.bricks);
+  // Out of half bricks: it can only do what the pile allows, and stays exact.
+  const tight = improveBond(s, start, { 'Red|1x4': 12 }, opts);
+  assert.deepEqual(validate(s, tight, { 'Red|1x4': 12 }, { byColor: true }), []);
+});
+test('bestBond: never more stacked joints than the plain tiling, exact and in one piece; the plain path is unchanged', () => {
+  const p = { ...defaultParams(BUILD_BY_ID.house), width: 16, depth: 12, wallHeight: 8, thick: 2, roof: 'none', door: 'single', windows: true, floor: false };
+  const shape = BUILD_BY_ID.house.build(p);
+  const plainA = tile(shape, TUB, { connected: true });
+  const plainB = tile(shape, TUB, { connected: true, bestBond: false });
+  assert.deepEqual(plainA.bricks, plainB.bricks);
+  const best = tile(shape, TUB, { connected: true, bestBond: true });
+  assert.ok(best.ok);
+  assert.deepEqual(validate(shape, best, TUB), []);
+  assert.ok(isConnected(shape, best.bricks));
+  assert.ok(stackedJoints(shape, best.bricks).stacked <= stackedJoints(shape, plainA.bricks).stacked);
 });
 test('deterministic: same input, same plan', () => {
   const a = planBuild('castle', {}, TUB), b = planBuild('castle', {}, TUB);
@@ -960,6 +999,40 @@ test('pack: at every step every brick above the table sits on a brick placed bef
   }
 });
 
+test('pack: running bond: no model over 10% stacked joints, under 2% across the batch, and the figures match its QA stats', () => {
+  // Worked out here from the frozen bricks alone: a joint between two bricks
+  // of one colour and section, over two cells of one colour in that section,
+  // is stacked when those two cells are two different bricks.
+  let J = 0, S = 0;
+  for (const m of PACK.models) {
+    const at = new Map();
+    m.bricks.forEach(([x, y, z, dx, dy], i) => { for (let j = 0; j < dy; j++) for (let k = 0; k < dx; k++) at.set(`${x + k},${y + j},${z}`, i); });
+    let joints = 0, stacked = 0;
+    for (const [c, i] of at) {
+      const [x, y, z] = c.split(',').map(Number);
+      if (z === 0) continue;
+      const [, , , , , role, mod] = m.bricks[i];
+      for (const [nx, ny] of [[x + 1, y], [x, y + 1]]) {
+        const o = at.get(`${nx},${ny},${z}`);
+        if (o === undefined || o === i || m.bricks[o][5] !== role || m.bricks[o][6] !== mod) continue;
+        const a = at.get(`${x},${y},${z - 1}`), b = at.get(`${nx},${ny},${z - 1}`);
+        if (a === undefined || b === undefined) continue;
+        const A = m.bricks[a], B = m.bricks[b];
+        if (A[5] !== B[5] || A[6] !== mod || B[6] !== mod) continue;
+        joints++;
+        if (a !== b) stacked++;
+      }
+    }
+    assert.equal(joints, m.qa.stats.joints, `${m.id}: joints`);
+    assert.equal(stacked, m.qa.stats.stackedJoints, `${m.id}: stacked joints`);
+    assert.ok(!joints || stacked / joints <= 0.1, `${m.id}: ${stacked} of ${joints} joints stacked`);
+    assert.equal(m.qa.warnings.some((w) => w.startsWith('bond:')), joints > 0 && stacked / joints > 0.05, `${m.id}: bond warning`);
+    J += joints; S += stacked;
+  }
+  assert.ok(S / J < 0.02, `${S} of ${J} joints stacked across the batch`);
+  assert.equal(PACK.checks.bond.joints, J);
+  assert.equal(PACK.checks.bond.stacked, S);
+});
 test('pack: a picture is drawn from every model, turned to its entrance', () => {
   for (const m of PACK.models) {
     const svg = isoThumb(turnPlan(planFromPack(m), m.facing), { colorMode: 'role', size: 120 });

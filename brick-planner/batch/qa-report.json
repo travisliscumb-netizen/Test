@@ -44,13 +44,13 @@
   "source": "Brick Planner gallery (src/planner.js GALLERY)",
   "designs": 124
  },
- "checkedAt": "2026-12-07",
+ "checkedAt": "2026-12-08",
  "summary": {
   "checked": 102,
   "passed": 102,
   "bySize": {
-   "quick": 31,
-   "medium": 41,
+   "quick": 32,
+   "medium": 40,
    "big": 30
   },
   "byCategory": {
@@ -66,6 +66,64 @@
    "furniture": 6,
    "sports": 6,
    "adventure": 9
+  },
+  "bond": {
+   "joints": 20143,
+   "stacked": 295,
+   "limit": 0.1,
+   "over5": 6,
+   "worst": [
+    {
+     "id": "b100-ufo",
+     "stacked": 9,
+     "joints": 102
+    },
+    {
+     "id": "b100-gatehouse",
+     "stacked": 35,
+     "joints": 433
+    },
+    {
+     "id": "b100-fire-station",
+     "stacked": 43,
+     "joints": 532
+    },
+    {
+     "id": "b100-trawler",
+     "stacked": 6,
+     "joints": 85
+    },
+    {
+     "id": "b100-monster-truck",
+     "stacked": 11,
+     "joints": 183
+    },
+    {
+     "id": "b100-paddle-steamer",
+     "stacked": 20,
+     "joints": 382
+    },
+    {
+     "id": "b100-brachiosaurus",
+     "stacked": 5,
+     "joints": 102
+    },
+    {
+     "id": "b100-jungle-temple",
+     "stacked": 21,
+     "joints": 457
+    },
+    {
+     "id": "b100-snail",
+     "stacked": 2,
+     "joints": 44
+    },
+    {
+     "id": "b100-siege-tower",
+     "stacked": 3,
+     "joints": 66
+    }
+   ]
   }
  },
  "models": [
@@ -93,11 +151,13 @@
     "oneStudGrips": 0,
     "maxOverhang": 0,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 6,
+    "stackedJoints": 0
    },
    "key": "10x4x2:jp5ato:62",
    "nearest": null,
-   "ms": 147
+   "ms": 162
   },
   {
    "id": "b100-speedboat",
@@ -106,8 +166,8 @@
    "size": "quick",
    "errors": [],
    "warnings": [],
-   "bricks": 16,
-   "core": 16,
+   "bricks": 14,
+   "core": 14,
    "steps": 4,
    "footprint": [
     13,
@@ -118,16 +178,18 @@
     "main:boat"
    ],
    "stats": {
-    "bricks": 16,
+    "bricks": 14,
     "steps": 4,
     "oneStudGrips": 0,
     "maxOverhang": 1,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 8,
+    "stackedJoints": 0
    },
    "key": "13x4x3:1d5ndab:88",
    "nearest": null,
-   "ms": 169
+   "ms": 156
   },
   {
    "id": "b100-tugboat",
@@ -136,9 +198,9 @@
    "size": "quick",
    "errors": [],
    "warnings": [],
-   "bricks": 48,
-   "core": 48,
-   "steps": 13,
+   "bricks": 44,
+   "core": 44,
+   "steps": 12,
    "footprint": [
     14,
     6
@@ -148,16 +210,18 @@
     "main:tug"
    ],
    "stats": {
-    "bricks": 48,
-    "steps": 13,
+    "bricks": 44,
+    "steps": 12,
     "oneStudGrips": 0,
     "maxOverhang": 2,
     "features": 2,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 58,
+    "stackedJoints": 1
    },
    "key": "14x6x10:kfs5ou:260",
    "nearest": null,
-   "ms": 200
+   "ms": 657
   },
   {
    "id": "b100-houseboat",
@@ -166,9 +230,9 @@
    "size": "medium",
    "errors": [],
    "warnings": [],
-   "bricks": 91,
-   "core": 91,
-   "steps": 16,
+   "bricks": 80,
+   "core": 80,
+   "steps": 14,
    "footprint": [
     22,
     6
@@ -179,16 +243,18 @@
     "liftoff:roof"
    ],
    "stats": {
-    "bricks": 91,
-    "steps": 16,
+    "bricks": 80,
+    "steps": 14,
     "oneStudGrips": 0,
     "maxOverhang": 0,
     "features": 7,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 150,
+    "stackedJoints": 0
    },
    "key": "22x6x9:mnzrtt:528",
    "nearest": null,
-   "ms": 225
+   "ms": 269
   },
   {
    "id": "b100-trawler",
@@ -196,9 +262,11 @@
    "category": "boats",
    "size": "medium",
    "errors": [],
-   "warnings": [],
-   "bricks": 67,
-   "core": 67,
+   "warnings": [
+    "bond: 6 of 85 joints (7.1%) sit straight on a joint below, over the planner's 5% goal"
+   ],
+   "bricks": 69,
+   "core": 69,
    "steps": 13,
    "footprint": [
     18,
@@ -209,16 +277,18 @@
     "main:boat"
    ],
    "stats": {
-    "bricks": 67,
+    "bricks": 69,
     "steps": 13,
     "oneStudGrips": 0,
     "maxOverhang": 2,
     "features": 1,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 85,
+    "stackedJoints": 6
    },
    "key": "18x6x9:piokn2:360",
    "nearest": null,
-   "ms": 237
+   "ms": 5906
   },
   {
    "id": "b100-paddle-steamer",
@@ -226,10 +296,12 @@
    "category": "boats",
    "size": "big",
    "errors": [],
-   "warnings": [],
-   "bricks": 204,
-   "core": 204,
-   "steps": 37,
+   "warnings": [
+    "bond: 20 of 382 joints (5.2%) sit straight on a joint below, over the planner's 5% goal"
+   ],
+   "bricks": 213,
+   "core": 213,
+   "steps": 36,
    "footprint": [
     28,
     12
@@ -240,16 +312,18 @@
     "liftoff:top"
    ],
    "stats": {
-    "bricks": 204,
-    "steps": 37,
+    "bricks": 213,
+    "steps": 36,
     "oneStudGrips": 0,
     "maxOverhang": 2,
     "features": 8,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 382,
+    "stackedJoints": 20
    },
    "key": "12x28x18:1h74m32:1292",
    "nearest": null,
-   "ms": 395
+   "ms": 3315
   },
   {
    "id": "b100-car-ferry",
@@ -258,9 +332,9 @@
    "size": "big",
    "errors": [],
    "warnings": [],
-   "bricks": 267,
-   "core": 267,
-   "steps": 42,
+   "bricks": 288,
+   "core": 288,
+   "steps": 46,
    "footprint": [
     30,
     10
@@ -272,16 +346,18 @@
     "separate:car"
    ],
    "stats": {
-    "bricks": 267,
-    "steps": 42,
+    "bricks": 288,
+    "steps": 46,
     "oneStudGrips": 0,
     "maxOverhang": 1,
     "features": 3,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 667,
+    "stackedJoints": 23
    },
    "key": "10x30x14:1qyy3jp:1864",
    "nearest": null,
-   "ms": 619
+   "ms": 2448
   },
   {
    "id": "b100-pirate-ship",
@@ -290,8 +366,8 @@
    "size": "big",
    "errors": [],
    "warnings": [],
-   "bricks": 194,
-   "core": 194,
+   "bricks": 191,
+   "core": 191,
    "steps": 33,
    "footprint": [
     30,
@@ -302,16 +378,18 @@
     "main:ship"
    ],
    "stats": {
-    "bricks": 194,
+    "bricks": 191,
     "steps": 33,
     "oneStudGrips": 0,
     "maxOverhang": 3,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 443,
+    "stackedJoints": 10
    },
    "key": "30x8x17:cddmnc:1230",
    "nearest": null,
-   "ms": 399
+   "ms": 3750
   },
   {
    "id": "b100-harbour",
@@ -320,9 +398,9 @@
    "size": "big",
    "errors": [],
    "warnings": [],
-   "bricks": 189,
-   "core": 189,
-   "steps": 41,
+   "bricks": 200,
+   "core": 200,
+   "steps": 43,
    "footprint": [
     28,
     16
@@ -337,16 +415,18 @@
     "separate:motor-boat"
    ],
    "stats": {
-    "bricks": 189,
-    "steps": 41,
+    "bricks": 200,
+    "steps": 43,
     "oneStudGrips": 0,
     "maxOverhang": 7,
     "features": 3,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 453,
+    "stackedJoints": 0
    },
    "key": "16x28x15:1x381qu:1433",
    "nearest": null,
-   "ms": 628
+   "ms": 14647
   },
   {
    "id": "b100-hovercraft",
@@ -355,8 +435,8 @@
    "size": "medium",
    "errors": [],
    "warnings": [],
-   "bricks": 61,
-   "core": 61,
+   "bricks": 57,
+   "core": 57,
    "steps": 11,
    "footprint": [
     12,
@@ -367,16 +447,18 @@
     "main:hover"
    ],
    "stats": {
-    "bricks": 61,
+    "bricks": 57,
     "steps": 11,
     "oneStudGrips": 0,
     "maxOverhang": 4,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 123,
+    "stackedJoints": 0
    },
    "key": "12x8x8:f6mj1h:440",
    "nearest": null,
-   "ms": 225
+   "ms": 257
   },
   {
    "id": "b100-go-kart",
@@ -402,11 +484,13 @@
     "oneStudGrips": 2,
     "maxOverhang": 1,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 3,
+    "stackedJoints": 0
    },
    "key": "6x7x4:177gdts:54",
    "nearest": null,
-   "ms": 152
+   "ms": 124
   },
   {
    "id": "b100-motorbike",
@@ -432,11 +516,13 @@
     "oneStudGrips": 0,
     "maxOverhang": 1,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 0,
+    "stackedJoints": 0
    },
    "key": "4x8x5:zmk2pu:46",
    "nearest": null,
-   "ms": 168
+   "ms": 148
   },
   {
    "id": "b100-forklift",
@@ -445,8 +531,8 @@
    "size": "quick",
    "errors": [],
    "warnings": [],
-   "bricks": 25,
-   "core": 25,
+   "bricks": 24,
+   "core": 24,
    "steps": 6,
    "footprint": [
     10,
@@ -457,19 +543,21 @@
     "main:lift"
    ],
    "stats": {
-    "bricks": 25,
+    "bricks": 24,
     "steps": 6,
     "oneStudGrips": 1,
     "maxOverhang": 1,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 5,
+    "stackedJoints": 0
    },
    "key": "10x4x5:r2j4e8:100",
    "nearest": {
     "id": "gallery:convertible",
     "similarity": 0.52
    },
-   "ms": 152
+   "ms": 136
   },
   {
    "id": "b100-excavator",
@@ -478,9 +566,9 @@
    "size": "medium",
    "errors": [],
    "warnings": [],
-   "bricks": 94,
-   "core": 94,
-   "steps": 14,
+   "bricks": 75,
+   "core": 75,
+   "steps": 13,
    "footprint": [
     15,
     8
@@ -490,16 +578,18 @@
     "main:digger"
    ],
    "stats": {
-    "bricks": 94,
-    "steps": 14,
+    "bricks": 75,
+    "steps": 13,
     "oneStudGrips": 0,
     "maxOverhang": 1,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 149,
+    "stackedJoints": 0
    },
    "key": "15x8x7:svihs:405",
    "nearest": null,
-   "ms": 240
+   "ms": 303
   },
   {
    "id": "b100-cement-mixer",
@@ -508,9 +598,9 @@
    "size": "medium",
    "errors": [],
    "warnings": [],
-   "bricks": 78,
-   "core": 78,
-   "steps": 12,
+   "bricks": 73,
+   "core": 73,
+   "steps": 11,
    "footprint": [
     14,
     6
@@ -520,16 +610,18 @@
     "main:truck"
    ],
    "stats": {
-    "bricks": 78,
-    "steps": 12,
+    "bricks": 73,
+    "steps": 11,
     "oneStudGrips": 1,
     "maxOverhang": 2,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 58,
+    "stackedJoints": 1
    },
    "key": "14x6x8:mynzx:432",
    "nearest": null,
-   "ms": 292
+   "ms": 424
   },
   {
    "id": "b100-steamroller",
@@ -555,11 +647,13 @@
     "oneStudGrips": 0,
     "maxOverhang": 1,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 62,
+    "stackedJoints": 0
    },
    "key": "13x6x8:10ahq8i:284",
    "nearest": null,
-   "ms": 263
+   "ms": 648
   },
   {
    "id": "b100-helicopter",
@@ -568,9 +662,9 @@
    "size": "quick",
    "errors": [],
    "warnings": [],
-   "bricks": 29,
-   "core": 29,
-   "steps": 9,
+   "bricks": 27,
+   "core": 27,
+   "steps": 8,
    "footprint": [
     15,
     4
@@ -580,16 +674,18 @@
     "main:heli"
    ],
    "stats": {
-    "bricks": 29,
-    "steps": 9,
+    "bricks": 27,
+    "steps": 8,
     "oneStudGrips": 0,
     "maxOverhang": 6,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 45,
+    "stackedJoints": 0
    },
    "key": "15x4x7:15xbakv:188",
    "nearest": null,
-   "ms": 205
+   "ms": 567
   },
   {
    "id": "b100-monster-truck",
@@ -597,10 +693,12 @@
    "category": "vehicles",
    "size": "medium",
    "errors": [],
-   "warnings": [],
-   "bricks": 81,
-   "core": 81,
-   "steps": 14,
+   "warnings": [
+    "bond: 11 of 183 joints (6.0%) sit straight on a joint below, over the planner's 5% goal"
+   ],
+   "bricks": 78,
+   "core": 78,
+   "steps": 12,
    "footprint": [
     12,
     8
@@ -610,19 +708,21 @@
     "main:truck"
    ],
    "stats": {
-    "bricks": 81,
-    "steps": 14,
+    "bricks": 78,
+    "steps": 12,
     "oneStudGrips": 0,
     "maxOverhang": 1,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 183,
+    "stackedJoints": 11
    },
    "key": "12x8x8:1i1apwi:458",
    "nearest": {
     "id": "b100-hovercraft",
     "similarity": 0.51
    },
-   "ms": 235
+   "ms": 872
   },
   {
    "id": "b100-garbage-truck",
@@ -631,9 +731,9 @@
    "size": "medium",
    "errors": [],
    "warnings": [],
-   "bricks": 87,
-   "core": 87,
-   "steps": 12,
+   "bricks": 71,
+   "core": 71,
+   "steps": 10,
    "footprint": [
     16,
     6
@@ -643,16 +743,18 @@
     "main:truck"
    ],
    "stats": {
-    "bricks": 87,
-    "steps": 12,
+    "bricks": 71,
+    "steps": 10,
     "oneStudGrips": 0,
     "maxOverhang": 2,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 136,
+    "stackedJoints": 0
    },
    "key": "16x6x6:jq0lnq:458",
    "nearest": null,
-   "ms": 242
+   "ms": 236
   },
   {
    "id": "b100-fire-station",
@@ -660,10 +762,12 @@
    "category": "vehicles",
    "size": "big",
    "errors": [],
-   "warnings": [],
-   "bricks": 235,
-   "core": 235,
-   "steps": 36,
+   "warnings": [
+    "bond: 43 of 532 joints (8.1%) sit straight on a joint below, over the planner's 5% goal"
+   ],
+   "bricks": 237,
+   "core": 237,
+   "steps": 37,
    "footprint": [
     20,
     12
@@ -675,16 +779,18 @@
     "separate:engine"
    ],
    "stats": {
-    "bricks": 235,
-    "steps": 36,
+    "bricks": 237,
+    "steps": 37,
     "oneStudGrips": 0,
-    "maxOverhang": 0,
+    "maxOverhang": 1,
     "features": 7,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 532,
+    "stackedJoints": 43
    },
    "key": "12x20x11:vdvkdd:1400",
    "nearest": null,
-   "ms": 496
+   "ms": 2457
   },
   {
    "id": "b100-hangar",
@@ -693,9 +799,9 @@
    "size": "big",
    "errors": [],
    "warnings": [],
-   "bricks": 208,
-   "core": 208,
-   "steps": 36,
+   "bricks": 215,
+   "core": 215,
+   "steps": 37,
    "footprint": [
     18,
     16
@@ -707,16 +813,18 @@
     "separate:plane"
    ],
    "stats": {
-    "bricks": 208,
-    "steps": 36,
-    "oneStudGrips": 0,
+    "bricks": 215,
+    "steps": 37,
+    "oneStudGrips": 1,
     "maxOverhang": 4,
     "features": 5,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 300,
+    "stackedJoints": 0
    },
    "key": "16x18x16:1ve157z:1432",
    "nearest": null,
-   "ms": 631
+   "ms": 788
   },
   {
    "id": "b100-steam-train",
@@ -725,9 +833,9 @@
    "size": "medium",
    "errors": [],
    "warnings": [],
-   "bricks": 175,
-   "core": 175,
-   "steps": 31,
+   "bricks": 176,
+   "core": 176,
+   "steps": 33,
    "footprint": [
     40,
     6
@@ -740,16 +848,18 @@
     "separate:coach2"
    ],
    "stats": {
-    "bricks": 175,
-    "steps": 31,
+    "bricks": 176,
+    "steps": 33,
     "oneStudGrips": 1,
     "maxOverhang": 2,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 383,
+    "stackedJoints": 5
    },
    "key": "40x6x10:zgusrt:1140",
    "nearest": null,
-   "ms": 471
+   "ms": 5377
   },
   {
    "id": "b100-car-transporter",
@@ -758,8 +868,8 @@
    "size": "medium",
    "errors": [],
    "warnings": [],
-   "bricks": 142,
-   "core": 142,
+   "bricks": 139,
+   "core": 139,
    "steps": 31,
    "footprint": [
     30,
@@ -775,16 +885,18 @@
     "separate:car4"
    ],
    "stats": {
-    "bricks": 142,
+    "bricks": 139,
     "steps": 31,
     "oneStudGrips": 2,
     "maxOverhang": 2,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 278,
+    "stackedJoints": 2
    },
    "key": "30x6x11:saaqdx:1012",
    "nearest": null,
-   "ms": 405
+   "ms": 1095
   },
   {
    "id": "b100-building-site",
@@ -793,8 +905,8 @@
    "size": "big",
    "errors": [],
    "warnings": [],
-   "bricks": 211,
-   "core": 211,
+   "bricks": 213,
+   "core": 213,
    "steps": 42,
    "footprint": [
     24,
@@ -806,16 +918,18 @@
     "separate:dumper"
    ],
    "stats": {
-    "bricks": 211,
+    "bricks": 213,
     "steps": 42,
     "oneStudGrips": 0,
     "maxOverhang": 6,
     "features": 2,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 403,
+    "stackedJoints": 4
    },
    "key": "14x24x21:c7to24:1272",
    "nearest": null,
-   "ms": 526
+   "ms": 2960
   },
   {
    "id": "b100-t-rex",
@@ -824,9 +938,9 @@
    "size": "medium",
    "errors": [],
    "warnings": [],
-   "bricks": 72,
-   "core": 72,
-   "steps": 15,
+   "bricks": 74,
+   "core": 74,
+   "steps": 16,
    "footprint": [
     20,
     6
@@ -836,16 +950,18 @@
     "main:rex"
    ],
    "stats": {
-    "bricks": 72,
-    "steps": 15,
+    "bricks": 74,
+    "steps": 16,
     "oneStudGrips": 2,
     "maxOverhang": 2,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 114,
+    "stackedJoints": 3
    },
    "key": "20x6x14:1nnqj9i:394",
    "nearest": null,
-   "ms": 264
+   "ms": 947
   },
   {
    "id": "b100-triceratops",
@@ -854,8 +970,8 @@
    "size": "medium",
    "errors": [],
    "warnings": [],
-   "bricks": 55,
-   "core": 55,
+   "bricks": 57,
+   "core": 57,
    "steps": 11,
    "footprint": [
     16,
@@ -866,16 +982,18 @@
     "main:tri"
    ],
    "stats": {
-    "bricks": 55,
+    "bricks": 57,
     "steps": 11,
     "oneStudGrips": 0,
     "maxOverhang": 2,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 95,
+    "stackedJoints": 1
    },
    "key": "16x6x8:zx2n1v:328",
    "nearest": null,
-   "ms": 224
+   "ms": 3240
   },
   {
    "id": "b100-stegosaurus",
@@ -884,9 +1002,9 @@
    "size": "medium",
    "errors": [],
    "warnings": [],
-   "bricks": 65,
-   "core": 65,
-   "steps": 13,
+   "bricks": 60,
+   "core": 60,
+   "steps": 12,
    "footprint": [
     17,
     6
@@ -896,16 +1014,18 @@
     "main:steg"
    ],
    "stats": {
-    "bricks": 65,
-    "steps": 13,
+    "bricks": 60,
+    "steps": 12,
     "oneStudGrips": 0,
     "maxOverhang": 2,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 76,
+    "stackedJoints": 0
    },
    "key": "17x6x10:15pjb1c:350",
    "nearest": null,
-   "ms": 325
+   "ms": 439
   },
   {
    "id": "b100-dino-egg",
@@ -932,11 +1052,13 @@
     "oneStudGrips": 1,
     "maxOverhang": 1,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 13,
+    "stackedJoints": 0
    },
    "key": "11x6x6:uqpjt8:108",
    "nearest": null,
-   "ms": 228
+   "ms": 159
   },
   {
    "id": "b100-ankylosaurus",
@@ -947,7 +1069,7 @@
    "warnings": [],
    "bricks": 62,
    "core": 62,
-   "steps": 10,
+   "steps": 11,
    "footprint": [
     18,
     6
@@ -958,15 +1080,17 @@
    ],
    "stats": {
     "bricks": 62,
-    "steps": 10,
+    "steps": 11,
     "oneStudGrips": 0,
     "maxOverhang": 4,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 107,
+    "stackedJoints": 3
    },
    "key": "18x6x6:1knu35n:360",
    "nearest": null,
-   "ms": 255
+   "ms": 8957
   },
   {
    "id": "b100-spinosaurus",
@@ -975,8 +1099,8 @@
    "size": "quick",
    "errors": [],
    "warnings": [],
-   "bricks": 39,
-   "core": 39,
+   "bricks": 36,
+   "core": 36,
    "steps": 13,
    "footprint": [
     21,
@@ -987,16 +1111,18 @@
     "main:spino"
    ],
    "stats": {
-    "bricks": 39,
+    "bricks": 36,
     "steps": 13,
     "oneStudGrips": 0,
     "maxOverhang": 4,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 36,
+    "stackedJoints": 0
    },
    "key": "21x6x12:1gn77vx:298",
    "nearest": null,
-   "ms": 325
+   "ms": 433
   },
   {
    "id": "b100-pterodactyl",
@@ -1005,9 +1131,9 @@
    "size": "quick",
    "errors": [],
    "warnings": [],
-   "bricks": 32,
-   "core": 32,
-   "steps": 9,
+   "bricks": 29,
+   "core": 29,
+   "steps": 8,
    "footprint": [
     12,
     10
@@ -1018,16 +1144,18 @@
     "separate:ptero"
    ],
    "stats": {
-    "bricks": 32,
-    "steps": 9,
-    "oneStudGrips": 1,
+    "bricks": 29,
+    "steps": 8,
+    "oneStudGrips": 0,
     "maxOverhang": 2,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 48,
+    "stackedJoints": 0
    },
    "key": "10x12x8:1c2utci:248",
    "nearest": null,
-   "ms": 300
+   "ms": 226
   },
   {
    "id": "b100-dino-park-gate",
@@ -1053,11 +1181,13 @@
     "oneStudGrips": 0,
     "maxOverhang": 2,
     "features": 2,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 372,
+    "stackedJoints": 6
    },
    "key": "36x6x18:1tl28bu:1208",
    "nearest": null,
-   "ms": 746
+   "ms": 976
   },
   {
    "id": "b100-brachiosaurus",
@@ -1066,8 +1196,8 @@
    "size": "medium",
    "errors": [],
    "warnings": [],
-   "bricks": 73,
-   "core": 73,
+   "bricks": 74,
+   "core": 74,
    "steps": 22,
    "footprint": [
     19,
@@ -1078,16 +1208,18 @@
     "main:brachio"
    ],
    "stats": {
-    "bricks": 73,
+    "bricks": 74,
     "steps": 22,
     "oneStudGrips": 0,
     "maxOverhang": 3,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 102,
+    "stackedJoints": 5
    },
    "key": "19x6x19:4ig7nq:356",
    "nearest": null,
-   "ms": 350
+   "ms": 2201
   },
   {
    "id": "b100-turtle",
@@ -1096,8 +1228,8 @@
    "size": "quick",
    "errors": [],
    "warnings": [],
-   "bricks": 21,
-   "core": 21,
+   "bricks": 20,
+   "core": 20,
    "steps": 6,
    "footprint": [
     10,
@@ -1108,16 +1240,18 @@
     "main:turtle"
    ],
    "stats": {
-    "bricks": 21,
+    "bricks": 20,
     "steps": 6,
     "oneStudGrips": 0,
     "maxOverhang": 2,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 22,
+    "stackedJoints": 0
    },
    "key": "10x6x5:1jph3o5:142",
    "nearest": null,
-   "ms": 183
+   "ms": 915
   },
   {
    "id": "b100-frog",
@@ -1126,9 +1260,9 @@
    "size": "quick",
    "errors": [],
    "warnings": [],
-   "bricks": 22,
-   "core": 22,
-   "steps": 6,
+   "bricks": 21,
+   "core": 21,
+   "steps": 5,
    "footprint": [
     6,
     6
@@ -1138,16 +1272,18 @@
     "main:frog"
    ],
    "stats": {
-    "bricks": 22,
-    "steps": 6,
+    "bricks": 21,
+    "steps": 5,
     "oneStudGrips": 0,
     "maxOverhang": 1,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 32,
+    "stackedJoints": 0
    },
    "key": "6x6x5:1ed70ab:120",
    "nearest": null,
-   "ms": 177
+   "ms": 216
   },
   {
    "id": "b100-snail",
@@ -1156,8 +1292,8 @@
    "size": "quick",
    "errors": [],
    "warnings": [],
-   "bricks": 32,
-   "core": 32,
+   "bricks": 30,
+   "core": 30,
    "steps": 8,
    "footprint": [
     10,
@@ -1168,16 +1304,18 @@
     "main:snail"
    ],
    "stats": {
-    "bricks": 32,
+    "bricks": 30,
     "steps": 8,
     "oneStudGrips": 0,
     "maxOverhang": 0,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 44,
+    "stackedJoints": 2
    },
    "key": "10x4x6:a5pn70:134",
    "nearest": null,
-   "ms": 178
+   "ms": 354
   },
   {
    "id": "b100-rabbit",
@@ -1203,14 +1341,16 @@
     "oneStudGrips": 0,
     "maxOverhang": 0,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 27,
+    "stackedJoints": 0
    },
    "key": "4x6x8:18xuif2:116",
    "nearest": {
     "id": "gallery:bird-penguin",
     "similarity": 0.62
    },
-   "ms": 172
+   "ms": 202
   },
   {
    "id": "b100-goldfish",
@@ -1236,11 +1376,13 @@
     "oneStudGrips": 0,
     "maxOverhang": 1,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 6,
+    "stackedJoints": 0
    },
    "key": "4x8x7:1jkafug:82",
    "nearest": null,
-   "ms": 166
+   "ms": 172
   },
   {
    "id": "b100-crocodile",
@@ -1266,11 +1408,13 @@
     "oneStudGrips": 0,
     "maxOverhang": 0,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 31,
+    "stackedJoints": 0
    },
    "key": "24x6x3:1vo8ugi:154",
    "nearest": null,
-   "ms": 184
+   "ms": 210
   },
   {
    "id": "b100-lion",
@@ -1279,9 +1423,9 @@
    "size": "medium",
    "errors": [],
    "warnings": [],
-   "bricks": 85,
-   "core": 85,
-   "steps": 16,
+   "bricks": 83,
+   "core": 83,
+   "steps": 15,
    "footprint": [
     16,
     8
@@ -1291,16 +1435,18 @@
     "main:lion"
    ],
    "stats": {
-    "bricks": 85,
-    "steps": 16,
-    "oneStudGrips": 2,
+    "bricks": 83,
+    "steps": 15,
+    "oneStudGrips": 1,
     "maxOverhang": 2,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 132,
+    "stackedJoints": 0
    },
    "key": "16x8x11:dmvwj:412",
    "nearest": null,
-   "ms": 249
+   "ms": 263
   },
   {
    "id": "b100-panda",
@@ -1326,11 +1472,13 @@
     "oneStudGrips": 1,
     "maxOverhang": 3,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 84,
+    "stackedJoints": 0
    },
    "key": "12x6x10:1s5nj9o:284",
    "nearest": null,
-   "ms": 218
+   "ms": 414
   },
   {
    "id": "b100-whale",
@@ -1339,9 +1487,9 @@
    "size": "medium",
    "errors": [],
    "warnings": [],
-   "bricks": 96,
-   "core": 96,
-   "steps": 17,
+   "bricks": 98,
+   "core": 98,
+   "steps": 16,
    "footprint": [
     27,
     6
@@ -1351,16 +1499,18 @@
     "main:whale"
    ],
    "stats": {
-    "bricks": 96,
-    "steps": 17,
+    "bricks": 98,
+    "steps": 16,
     "oneStudGrips": 0,
     "maxOverhang": 2,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 200,
+    "stackedJoints": 3
    },
    "key": "27x6x9:cictk4:712",
    "nearest": null,
-   "ms": 397
+   "ms": 1158
   },
   {
    "id": "b100-octopus",
@@ -1369,8 +1519,8 @@
    "size": "medium",
    "errors": [],
    "warnings": [],
-   "bricks": 54,
-   "core": 54,
+   "bricks": 53,
+   "core": 53,
    "steps": 9,
    "footprint": [
     12,
@@ -1381,19 +1531,21 @@
     "main:octo"
    ],
    "stats": {
-    "bricks": 54,
+    "bricks": 53,
     "steps": 9,
-    "oneStudGrips": 2,
+    "oneStudGrips": 1,
     "maxOverhang": 2,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 122,
+    "stackedJoints": 2
    },
    "key": "12x12x6:1steimv:322",
    "nearest": {
     "id": "gallery:pyramid",
     "similarity": 0.38
    },
-   "ms": 276
+   "ms": 2525
   },
   {
    "id": "b100-zoo",
@@ -1402,9 +1554,9 @@
    "size": "big",
    "errors": [],
    "warnings": [],
-   "bricks": 187,
-   "core": 187,
-   "steps": 41,
+   "bricks": 207,
+   "core": 207,
+   "steps": 44,
    "footprint": [
     24,
     16
@@ -1418,16 +1570,18 @@
     "separate:penguin2"
    ],
    "stats": {
-    "bricks": 187,
-    "steps": 41,
+    "bricks": 207,
+    "steps": 44,
     "oneStudGrips": 0,
     "maxOverhang": 2,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 282,
+    "stackedJoints": 0
    },
    "key": "16x24x9:xe19tf:1081",
    "nearest": null,
-   "ms": 544
+   "ms": 2355
   },
   {
    "id": "b100-family-house",
@@ -1454,14 +1608,16 @@
    "stats": {
     "bricks": 199,
     "steps": 37,
-    "oneStudGrips": 0,
-    "maxOverhang": 0,
+    "oneStudGrips": 1,
+    "maxOverhang": 1,
     "features": 8,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 292,
+    "stackedJoints": 1
    },
    "key": "14x20x14:1ad4397:1386",
    "nearest": null,
-   "ms": 648
+   "ms": 646
   },
   {
    "id": "b100-apartments",
@@ -1470,8 +1626,8 @@
    "size": "big",
    "errors": [],
    "warnings": [],
-   "bricks": 300,
-   "core": 297,
+   "bricks": 297,
+   "core": 294,
    "steps": 52,
    "footprint": [
     14,
@@ -1486,16 +1642,18 @@
     "liftoff:roof"
    ],
    "stats": {
-    "bricks": 300,
+    "bricks": 297,
     "steps": 52,
     "oneStudGrips": 0,
     "maxOverhang": 1,
     "features": 18,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 589,
+    "stackedJoints": 0
    },
    "key": "10x14x23:1njhp1d:2028",
    "nearest": null,
-   "ms": 854
+   "ms": 1949
   },
   {
    "id": "b100-bungalow-garage",
@@ -1504,8 +1662,8 @@
    "size": "big",
    "errors": [],
    "warnings": [],
-   "bricks": 211,
-   "core": 211,
+   "bricks": 209,
+   "core": 209,
    "steps": 34,
    "footprint": [
     28,
@@ -1518,16 +1676,18 @@
     "separate:car"
    ],
    "stats": {
-    "bricks": 211,
+    "bricks": 209,
     "steps": 34,
     "oneStudGrips": 0,
     "maxOverhang": 0,
     "features": 9,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 291,
+    "stackedJoints": 2
    },
    "key": "12x28x12:y8r44o:1600",
    "nearest": null,
-   "ms": 780
+   "ms": 1079
   },
   {
    "id": "b100-school",
@@ -1536,8 +1696,8 @@
    "size": "big",
    "errors": [],
    "warnings": [],
-   "bricks": 294,
-   "core": 287,
+   "bricks": 292,
+   "core": 288,
    "steps": 53,
    "footprint": [
     20,
@@ -1552,16 +1712,18 @@
     "addon:desk2"
    ],
    "stats": {
-    "bricks": 294,
+    "bricks": 292,
     "steps": 53,
-    "oneStudGrips": 2,
+    "oneStudGrips": 0,
     "maxOverhang": 2,
     "features": 10,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 553,
+    "stackedJoints": 0
    },
    "key": "12x20x24:1uy2o7n:2144",
    "nearest": null,
-   "ms": 981
+   "ms": 941
   },
   {
    "id": "b100-barn",
@@ -1570,9 +1732,9 @@
    "size": "big",
    "errors": [],
    "warnings": [],
-   "bricks": 244,
-   "core": 244,
-   "steps": 47,
+   "bricks": 238,
+   "core": 238,
+   "steps": 48,
    "footprint": [
     21,
     12
@@ -1585,16 +1747,18 @@
     "separate:silo"
    ],
    "stats": {
-    "bricks": 244,
-    "steps": 47,
-    "oneStudGrips": 2,
+    "bricks": 238,
+    "steps": 48,
+    "oneStudGrips": 3,
     "maxOverhang": 2,
     "features": 5,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 429,
+    "stackedJoints": 2
    },
    "key": "12x21x17:2jubb2:1760",
    "nearest": null,
-   "ms": 771
+   "ms": 1060
   },
   {
    "id": "b100-four-tower-castle",
@@ -1622,11 +1786,13 @@
     "oneStudGrips": 1,
     "maxOverhang": 1,
     "features": 6,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 474,
+    "stackedJoints": 0
    },
    "key": "20x20x14:fzyi7k:1448",
    "nearest": null,
-   "ms": 592
+   "ms": 2099
   },
   {
    "id": "b100-siege-tower",
@@ -1649,14 +1815,16 @@
    "stats": {
     "bricks": 71,
     "steps": 12,
-    "oneStudGrips": 3,
+    "oneStudGrips": 2,
     "maxOverhang": 2,
     "features": 2,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 66,
+    "stackedJoints": 3
    },
    "key": "6x6x12:10gluum:258",
    "nearest": null,
-   "ms": 240
+   "ms": 261
   },
   {
    "id": "b100-prison-tower",
@@ -1665,8 +1833,8 @@
    "size": "medium",
    "errors": [],
    "warnings": [],
-   "bricks": 99,
-   "core": 99,
+   "bricks": 102,
+   "core": 102,
    "steps": 21,
    "footprint": [
     8,
@@ -1678,19 +1846,21 @@
     "liftoff:roof"
    ],
    "stats": {
-    "bricks": 99,
+    "bricks": 102,
     "steps": 21,
     "oneStudGrips": 0,
     "maxOverhang": 0,
     "features": 3,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 182,
+    "stackedJoints": 5
    },
    "key": "8x8x14:32u78l:492",
    "nearest": {
     "id": "gallery:snowman",
     "similarity": 0.32
    },
-   "ms": 297
+   "ms": 499
   },
   {
    "id": "b100-catapult",
@@ -1716,11 +1886,13 @@
     "oneStudGrips": 0,
     "maxOverhang": 4,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 11,
+    "stackedJoints": 0
    },
    "key": "4x8x6:fipdha:84",
    "nearest": null,
-   "ms": 190
+   "ms": 200
   },
   {
    "id": "b100-throne",
@@ -1746,11 +1918,13 @@
     "oneStudGrips": 0,
     "maxOverhang": 0,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 14,
+    "stackedJoints": 0
    },
    "key": "6x8x8:7uuwxv:122",
    "nearest": null,
-   "ms": 200
+   "ms": 191
   },
   {
    "id": "b100-battering-ram",
@@ -1759,9 +1933,9 @@
    "size": "quick",
    "errors": [],
    "warnings": [],
-   "bricks": 33,
-   "core": 33,
-   "steps": 8,
+   "bricks": 30,
+   "core": 30,
+   "steps": 7,
    "footprint": [
     12,
     6
@@ -1771,19 +1945,21 @@
     "main:ram"
    ],
    "stats": {
-    "bricks": 33,
-    "steps": 8,
-    "oneStudGrips": 3,
+    "bricks": 30,
+    "steps": 7,
+    "oneStudGrips": 1,
     "maxOverhang": 2,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 45,
+    "stackedJoints": 2
    },
    "key": "12x6x5:xq6hjy:188",
    "nearest": {
     "id": "gallery:van",
     "similarity": 0.49
    },
-   "ms": 217
+   "ms": 484
   },
   {
    "id": "b100-joust-arena",
@@ -1792,9 +1968,9 @@
    "size": "medium",
    "errors": [],
    "warnings": [],
-   "bricks": 104,
-   "core": 104,
-   "steps": 23,
+   "bricks": 110,
+   "core": 110,
+   "steps": 24,
    "footprint": [
     28,
     12
@@ -1806,16 +1982,18 @@
     "separate:tent2"
    ],
    "stats": {
-    "bricks": 104,
-    "steps": 23,
+    "bricks": 110,
+    "steps": 24,
     "oneStudGrips": 0,
     "maxOverhang": 2,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 168,
+    "stackedJoints": 0
    },
    "key": "12x28x8:1yc9oeh:776",
    "nearest": null,
-   "ms": 427
+   "ms": 649
   },
   {
    "id": "b100-gatehouse",
@@ -1823,10 +2001,12 @@
    "category": "castles",
    "size": "big",
    "errors": [],
-   "warnings": [],
-   "bricks": 198,
-   "core": 198,
-   "steps": 33,
+   "warnings": [
+    "bond: 35 of 433 joints (8.1%) sit straight on a joint below, over the planner's 5% goal"
+   ],
+   "bricks": 211,
+   "core": 211,
+   "steps": 35,
    "footprint": [
     28,
     6
@@ -1836,26 +2016,28 @@
     "main:gatehouse"
    ],
    "stats": {
-    "bricks": 198,
-    "steps": 33,
+    "bricks": 211,
+    "steps": 35,
     "oneStudGrips": 0,
     "maxOverhang": 2,
     "features": 4,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 433,
+    "stackedJoints": 35
    },
    "key": "28x6x16:1mq7vuh:1258",
    "nearest": null,
-   "ms": 627
+   "ms": 5413
   },
   {
    "id": "b100-robot-dog",
    "name": "Robot dog",
    "category": "robots",
-   "size": "medium",
+   "size": "quick",
    "errors": [],
    "warnings": [],
-   "bricks": 56,
-   "core": 56,
+   "bricks": 45,
+   "core": 45,
    "steps": 13,
    "footprint": [
     12,
@@ -1866,19 +2048,21 @@
     "main:dog"
    ],
    "stats": {
-    "bricks": 56,
+    "bricks": 45,
     "steps": 13,
-    "oneStudGrips": 1,
+    "oneStudGrips": 0,
     "maxOverhang": 2,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 98,
+    "stackedJoints": 0
    },
    "key": "12x6x11:1urvp2y:326",
    "nearest": {
     "id": "gallery:animal-cow",
     "similarity": 0.56
    },
-   "ms": 276
+   "ms": 3638
   },
   {
    "id": "b100-tracked-robot",
@@ -1887,9 +2071,9 @@
    "size": "quick",
    "errors": [],
    "warnings": [],
-   "bricks": 36,
-   "core": 36,
-   "steps": 11,
+   "bricks": 34,
+   "core": 34,
+   "steps": 10,
    "footprint": [
     8,
     8
@@ -1899,19 +2083,21 @@
     "main:robot"
    ],
    "stats": {
-    "bricks": 36,
-    "steps": 11,
+    "bricks": 34,
+    "steps": 10,
     "oneStudGrips": 0,
     "maxOverhang": 2,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 39,
+    "stackedJoints": 0
    },
    "key": "8x8x10:1otwjdk:250",
    "nearest": {
     "id": "gallery:amphora",
     "similarity": 0.32
    },
-   "ms": 244
+   "ms": 228
   },
   {
    "id": "b100-robot-arm",
@@ -1938,11 +2124,13 @@
     "oneStudGrips": 0,
     "maxOverhang": 6,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 22,
+    "stackedJoints": 0
    },
    "key": "11x8x13:192o6n8:224",
    "nearest": null,
-   "ms": 325
+   "ms": 246
   },
   {
    "id": "b100-giant-robot",
@@ -1951,9 +2139,9 @@
    "size": "medium",
    "errors": [],
    "warnings": [],
-   "bricks": 109,
-   "core": 109,
-   "steps": 24,
+   "bricks": 106,
+   "core": 106,
+   "steps": 22,
    "footprint": [
     14,
     6
@@ -1963,16 +2151,18 @@
     "main:robot"
    ],
    "stats": {
-    "bricks": 109,
-    "steps": 24,
+    "bricks": 106,
+    "steps": 22,
     "oneStudGrips": 0,
     "maxOverhang": 2,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 270,
+    "stackedJoints": 0
    },
    "key": "14x6x19:cbjeeo:782",
    "nearest": null,
-   "ms": 792
+   "ms": 1058
   },
   {
    "id": "b100-bug-bot",
@@ -1981,8 +2171,8 @@
    "size": "medium",
    "errors": [],
    "warnings": [],
-   "bricks": 67,
-   "core": 67,
+   "bricks": 66,
+   "core": 66,
    "steps": 11,
    "footprint": [
     12,
@@ -1993,16 +2183,18 @@
     "main:bug"
    ],
    "stats": {
-    "bricks": 67,
+    "bricks": 66,
     "steps": 11,
     "oneStudGrips": 0,
     "maxOverhang": 2,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 87,
+    "stackedJoints": 0
    },
    "key": "12x9x6:153wke2:356",
    "nearest": null,
-   "ms": 633
+   "ms": 275
   },
   {
    "id": "b100-tiny-bot",
@@ -2011,9 +2203,9 @@
    "size": "quick",
    "errors": [],
    "warnings": [],
-   "bricks": 39,
-   "core": 39,
-   "steps": 10,
+   "bricks": 23,
+   "core": 23,
+   "steps": 8,
    "footprint": [
     8,
     4
@@ -2023,16 +2215,18 @@
     "main:bot"
    ],
    "stats": {
-    "bricks": 39,
-    "steps": 10,
-    "oneStudGrips": 2,
+    "bricks": 23,
+    "steps": 8,
+    "oneStudGrips": 0,
     "maxOverhang": 1,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 27,
+    "stackedJoints": 0
    },
    "key": "4x8x8:zfjiuo:140",
    "nearest": null,
-   "ms": 435
+   "ms": 238
   },
   {
    "id": "b100-drone",
@@ -2058,11 +2252,13 @@
     "oneStudGrips": 0,
     "maxOverhang": 4,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 0,
+    "stackedJoints": 0
    },
    "key": "10x10x5:1u7tfjt:80",
    "nearest": null,
-   "ms": 292
+   "ms": 243
   },
   {
    "id": "b100-robot-factory",
@@ -2093,11 +2289,13 @@
     "oneStudGrips": 0,
     "maxOverhang": 2,
     "features": 5,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 353,
+    "stackedJoints": 1
    },
    "key": "12x20x10:1db37k3:1378",
    "nearest": null,
-   "ms": 757
+   "ms": 710
   },
   {
    "id": "b100-astronaut",
@@ -2106,9 +2304,9 @@
    "size": "quick",
    "errors": [],
    "warnings": [],
-   "bricks": 37,
-   "core": 37,
-   "steps": 17,
+   "bricks": 27,
+   "core": 27,
+   "steps": 15,
    "footprint": [
     8,
     4
@@ -2119,16 +2317,18 @@
     "separate:flag"
    ],
    "stats": {
-    "bricks": 37,
-    "steps": 17,
+    "bricks": 27,
+    "steps": 15,
     "oneStudGrips": 1,
     "maxOverhang": 1,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 23,
+    "stackedJoints": 0
    },
    "key": "4x8x9:ulxab:131",
    "nearest": null,
-   "ms": 250
+   "ms": 213
   },
   {
    "id": "b100-alien",
@@ -2154,11 +2354,13 @@
     "oneStudGrips": 0,
     "maxOverhang": 0,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 40,
+    "stackedJoints": 0
    },
    "key": "4x6x9:gfo4r9:168",
    "nearest": null,
-   "ms": 259
+   "ms": 224
   },
   {
    "id": "b100-ufo",
@@ -2166,10 +2368,12 @@
    "category": "space",
    "size": "quick",
    "errors": [],
-   "warnings": [],
-   "bricks": 42,
-   "core": 42,
-   "steps": 11,
+   "warnings": [
+    "bond: 9 of 102 joints (8.8%) sit straight on a joint below, over the planner's 5% goal"
+   ],
+   "bricks": 37,
+   "core": 37,
+   "steps": 10,
    "footprint": [
     10,
     10
@@ -2179,16 +2383,18 @@
     "main:ufo"
    ],
    "stats": {
-    "bricks": 42,
-    "steps": 11,
+    "bricks": 37,
+    "steps": 10,
     "oneStudGrips": 1,
     "maxOverhang": 1,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 102,
+    "stackedJoints": 9
    },
    "key": "10x10x8:1nxeik2:304",
    "nearest": null,
-   "ms": 338
+   "ms": 3544
   },
   {
    "id": "b100-satellite",
@@ -2214,14 +2420,16 @@
     "oneStudGrips": 0,
     "maxOverhang": 4,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 16,
+    "stackedJoints": 0
    },
    "key": "12x4x10:1dhv03y:132",
    "nearest": {
     "id": "gallery:heart3d",
     "similarity": 0.45
    },
-   "ms": 318
+   "ms": 220
   },
   {
    "id": "b100-lunar-lander",
@@ -2247,11 +2455,13 @@
     "oneStudGrips": 1,
     "maxOverhang": 4,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 161,
+    "stackedJoints": 3
    },
    "key": "8x8x13:kzk42z:418",
    "nearest": null,
-   "ms": 321
+   "ms": 910
   },
   {
    "id": "b100-star-fighter",
@@ -2277,11 +2487,13 @@
     "oneStudGrips": 2,
     "maxOverhang": 2,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 107,
+    "stackedJoints": 2
    },
    "key": "12x16x6:1ski9ve:360",
    "nearest": null,
-   "ms": 362
+   "ms": 2173
   },
   {
    "id": "b100-rocket-pad",
@@ -2290,9 +2502,9 @@
    "size": "big",
    "errors": [],
    "warnings": [],
-   "bricks": 198,
-   "core": 198,
-   "steps": 50,
+   "bricks": 194,
+   "core": 194,
+   "steps": 49,
    "footprint": [
     16,
     14
@@ -2303,16 +2515,18 @@
     "separate:rocket"
    ],
    "stats": {
-    "bricks": 198,
-    "steps": 50,
+    "bricks": 194,
+    "steps": 49,
     "oneStudGrips": 0,
     "maxOverhang": 2,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 353,
+    "stackedJoints": 0
    },
    "key": "14x16x21:84bqcv:1116",
    "nearest": null,
-   "ms": 653
+   "ms": 2056
   },
   {
    "id": "b100-moon-base",
@@ -2321,9 +2535,9 @@
    "size": "big",
    "errors": [],
    "warnings": [],
-   "bricks": 206,
-   "core": 206,
-   "steps": 39,
+   "bricks": 196,
+   "core": 196,
+   "steps": 38,
    "footprint": [
     24,
     16
@@ -2335,16 +2549,18 @@
     "separate:rover"
    ],
    "stats": {
-    "bricks": 206,
-    "steps": 39,
+    "bricks": 196,
+    "steps": 38,
     "oneStudGrips": 0,
     "maxOverhang": 1,
     "features": 3,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 457,
+    "stackedJoints": 8
    },
    "key": "16x24x13:uosapn:1372",
    "nearest": null,
-   "ms": 660
+   "ms": 2032
   },
   {
    "id": "b100-observatory",
@@ -2353,9 +2569,9 @@
    "size": "big",
    "errors": [],
    "warnings": [],
-   "bricks": 202,
-   "core": 202,
-   "steps": 43,
+   "bricks": 200,
+   "core": 200,
+   "steps": 41,
    "footprint": [
     16,
     16
@@ -2367,16 +2583,18 @@
     "separate:telescope"
    ],
    "stats": {
-    "bricks": 202,
-    "steps": 43,
+    "bricks": 200,
+    "steps": 41,
     "oneStudGrips": 0,
     "maxOverhang": 0,
     "features": 2,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 490,
+    "stackedJoints": 0
    },
    "key": "16x16x15:c8cf7e:1500",
    "nearest": null,
-   "ms": 889
+   "ms": 691
   },
   {
    "id": "b100-bakery",
@@ -2405,14 +2623,16 @@
     "oneStudGrips": 1,
     "maxOverhang": 2,
     "features": 7,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 306,
+    "stackedJoints": 1
    },
    "key": "14x20x14:oj92ln:1394",
    "nearest": {
     "id": "b100-family-house",
     "similarity": 0.49
    },
-   "ms": 735
+   "ms": 820
   },
   {
    "id": "b100-toy-shop",
@@ -2421,9 +2641,9 @@
    "size": "big",
    "errors": [],
    "warnings": [],
-   "bricks": 203,
-   "core": 203,
-   "steps": 38,
+   "bricks": 197,
+   "core": 197,
+   "steps": 37,
    "footprint": [
     16,
     12
@@ -2436,16 +2656,18 @@
     "liftoff:roof"
    ],
    "stats": {
-    "bricks": 203,
-    "steps": 38,
+    "bricks": 197,
+    "steps": 37,
     "oneStudGrips": 0,
     "maxOverhang": 0,
     "features": 6,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 337,
+    "stackedJoints": 0
    },
    "key": "12x16x15:lr91an:1218",
    "nearest": null,
-   "ms": 685
+   "ms": 578
   },
   {
    "id": "b100-petrol-station",
@@ -2454,9 +2676,9 @@
    "size": "big",
    "errors": [],
    "warnings": [],
-   "bricks": 242,
-   "core": 242,
-   "steps": 40,
+   "bricks": 244,
+   "core": 244,
+   "steps": 41,
    "footprint": [
     24,
     14
@@ -2469,16 +2691,18 @@
     "separate:car"
    ],
    "stats": {
-    "bricks": 242,
-    "steps": 40,
+    "bricks": 244,
+    "steps": 41,
     "oneStudGrips": 0,
     "maxOverhang": 2,
     "features": 3,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 538,
+    "stackedJoints": 3
    },
    "key": "14x24x12:ybz4k2:1732",
    "nearest": null,
-   "ms": 859
+   "ms": 3995
   },
   {
    "id": "b100-pizzeria",
@@ -2487,9 +2711,9 @@
    "size": "medium",
    "errors": [],
    "warnings": [],
-   "bricks": 130,
-   "core": 124,
-   "steps": 30,
+   "bricks": 124,
+   "core": 118,
+   "steps": 29,
    "footprint": [
     14,
     16
@@ -2503,16 +2727,18 @@
     "addon:table2"
    ],
    "stats": {
-    "bricks": 130,
-    "steps": 30,
+    "bricks": 124,
+    "steps": 29,
     "oneStudGrips": 0,
     "maxOverhang": 1,
     "features": 5,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 224,
+    "stackedJoints": 0
    },
    "key": "14x16x11:17cq6w4:792",
    "nearest": null,
-   "ms": 527
+   "ms": 462
   },
   {
    "id": "b100-ice-cream-kiosk",
@@ -2539,11 +2765,13 @@
     "oneStudGrips": 0,
     "maxOverhang": 1,
     "features": 3,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 93,
+    "stackedJoints": 2
    },
    "key": "6x8x13:j7rxm2:309",
    "nearest": null,
-   "ms": 394
+   "ms": 5353
   },
   {
    "id": "b100-market-stalls",
@@ -2569,11 +2797,13 @@
     "oneStudGrips": 0,
     "maxOverhang": 2,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 135,
+    "stackedJoints": 0
    },
    "key": "22x8x9:19ltu4x:688",
    "nearest": null,
-   "ms": 517
+   "ms": 967
   },
   {
    "id": "b100-supermarket",
@@ -2582,9 +2812,9 @@
    "size": "big",
    "errors": [],
    "warnings": [],
-   "bricks": 196,
-   "core": 192,
-   "steps": 41,
+   "bricks": 186,
+   "core": 182,
+   "steps": 43,
    "footprint": [
     24,
     15
@@ -2594,22 +2824,25 @@
     "main:shop",
     "separate:aisle1",
     "separate:aisle2",
+    "separate:freezer",
     "separate:checkout",
     "addon:trolley1",
     "addon:trolley2",
     "liftoff:roof"
    ],
    "stats": {
-    "bricks": 196,
-    "steps": 41,
+    "bricks": 186,
+    "steps": 43,
     "oneStudGrips": 0,
     "maxOverhang": 0,
     "features": 6,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 345,
+    "stackedJoints": 0
    },
-   "key": "15x24x10:upgp7q:1390",
+   "key": "15x24x10:ggva6q:1438",
    "nearest": null,
-   "ms": 786
+   "ms": 997
   },
   {
    "id": "b100-armchair",
@@ -2618,8 +2851,8 @@
    "size": "quick",
    "errors": [],
    "warnings": [],
-   "bricks": 22,
-   "core": 22,
+   "bricks": 21,
+   "core": 21,
    "steps": 6,
    "footprint": [
     8,
@@ -2630,16 +2863,18 @@
     "main:chair"
    ],
    "stats": {
-    "bricks": 22,
+    "bricks": 21,
     "steps": 6,
     "oneStudGrips": 0,
     "maxOverhang": 0,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 24,
+    "stackedJoints": 0
    },
    "key": "6x8x6:vwvxmo:176",
    "nearest": null,
-   "ms": 269
+   "ms": 279
   },
   {
    "id": "b100-bunk-bed",
@@ -2648,9 +2883,9 @@
    "size": "medium",
    "errors": [],
    "warnings": [],
-   "bricks": 70,
-   "core": 70,
-   "steps": 12,
+   "bricks": 54,
+   "core": 54,
+   "steps": 10,
    "footprint": [
     12,
     6
@@ -2661,19 +2896,21 @@
     "liftoff:upper"
    ],
    "stats": {
-    "bricks": 70,
-    "steps": 12,
+    "bricks": 54,
+    "steps": 10,
     "oneStudGrips": 0,
     "maxOverhang": 2,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 61,
+    "stackedJoints": 0
    },
    "key": "12x6x10:ch2cfq:424",
    "nearest": {
     "id": "b100-panda",
     "similarity": 0.2
    },
-   "ms": 422
+   "ms": 13001
   },
   {
    "id": "b100-piano",
@@ -2682,8 +2919,8 @@
    "size": "medium",
    "errors": [],
    "warnings": [],
-   "bricks": 71,
-   "core": 71,
+   "bricks": 73,
+   "core": 73,
    "steps": 16,
    "footprint": [
     10,
@@ -2695,19 +2932,21 @@
     "separate:stool"
    ],
    "stats": {
-    "bricks": 71,
+    "bricks": 73,
     "steps": 16,
     "oneStudGrips": 0,
     "maxOverhang": 4,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 175,
+    "stackedJoints": 5
    },
    "key": "10x10x11:6h43ws:466",
    "nearest": {
     "id": "gallery:fountain",
     "similarity": 0.17
    },
-   "ms": 389
+   "ms": 559
   },
   {
    "id": "b100-kitchen",
@@ -2716,9 +2955,9 @@
    "size": "medium",
    "errors": [],
    "warnings": [],
-   "bricks": 91,
-   "core": 91,
-   "steps": 16,
+   "bricks": 86,
+   "core": 86,
+   "steps": 14,
    "footprint": [
     16,
     4
@@ -2728,16 +2967,18 @@
     "main:kitchen"
    ],
    "stats": {
-    "bricks": 91,
-    "steps": 16,
+    "bricks": 86,
+    "steps": 14,
     "oneStudGrips": 0,
-    "maxOverhang": 0,
+    "maxOverhang": 4,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 190,
+    "stackedJoints": 3
    },
    "key": "16x4x12:1o3773z:538",
    "nearest": null,
-   "ms": 517
+   "ms": 835
   },
   {
    "id": "b100-fireplace",
@@ -2763,11 +3004,13 @@
     "oneStudGrips": 0,
     "maxOverhang": 1,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 314,
+    "stackedJoints": 0
    },
    "key": "12x6x17:82hz5y:746",
    "nearest": null,
-   "ms": 584
+   "ms": 860
   },
   {
    "id": "b100-bookcase",
@@ -2776,9 +3019,9 @@
    "size": "medium",
    "errors": [],
    "warnings": [],
-   "bricks": 92,
-   "core": 92,
-   "steps": 17,
+   "bricks": 81,
+   "core": 81,
+   "steps": 14,
    "footprint": [
     12,
     4
@@ -2788,16 +3031,18 @@
     "main:bookcase"
    ],
    "stats": {
-    "bricks": 92,
-    "steps": 17,
+    "bricks": 81,
+    "steps": 14,
     "oneStudGrips": 0,
-    "maxOverhang": 0,
+    "maxOverhang": 1,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 78,
+    "stackedJoints": 0
    },
    "key": "12x4x13:115xnlh:592",
    "nearest": null,
-   "ms": 568
+   "ms": 548
   },
   {
    "id": "b100-basketball-court",
@@ -2806,9 +3051,9 @@
    "size": "medium",
    "errors": [],
    "warnings": [],
-   "bricks": 74,
-   "core": 74,
-   "steps": 23,
+   "bricks": 75,
+   "core": 75,
+   "steps": 22,
    "footprint": [
     16,
     12
@@ -2819,19 +3064,21 @@
     "separate:ball"
    ],
    "stats": {
-    "bricks": 74,
-    "steps": 23,
+    "bricks": 75,
+    "steps": 22,
     "oneStudGrips": 0,
     "maxOverhang": 2,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 100,
+    "stackedJoints": 0
    },
    "key": "12x16x15:1afnxom:488",
    "nearest": {
     "id": "b100-toy-shop",
     "similarity": 0.18
    },
-   "ms": 382
+   "ms": 994
   },
   {
    "id": "b100-skate-ramp",
@@ -2840,8 +3087,8 @@
    "size": "medium",
    "errors": [],
    "warnings": [],
-   "bricks": 61,
-   "core": 61,
+   "bricks": 64,
+   "core": 64,
    "steps": 12,
    "footprint": [
     16,
@@ -2852,16 +3099,18 @@
     "main:ramp"
    ],
    "stats": {
-    "bricks": 61,
+    "bricks": 64,
     "steps": 12,
     "oneStudGrips": 0,
     "maxOverhang": 2,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 169,
+    "stackedJoints": 0
    },
    "key": "16x8x7:1c11ya8:512",
    "nearest": null,
-   "ms": 503
+   "ms": 996
   },
   {
    "id": "b100-boxing-ring",
@@ -2889,11 +3138,13 @@
     "oneStudGrips": 0,
     "maxOverhang": 0,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 103,
+    "stackedJoints": 0
    },
    "key": "12x14x8:1ik88ga:424",
    "nearest": null,
-   "ms": 427
+   "ms": 340
   },
   {
    "id": "b100-podium",
@@ -2902,9 +3153,9 @@
    "size": "quick",
    "errors": [],
    "warnings": [],
-   "bricks": 29,
-   "core": 29,
-   "steps": 10,
+   "bricks": 26,
+   "core": 26,
+   "steps": 9,
    "footprint": [
     12,
     4
@@ -2914,16 +3165,18 @@
     "main:podium"
    ],
    "stats": {
-    "bricks": 29,
-    "steps": 10,
+    "bricks": 26,
+    "steps": 9,
     "oneStudGrips": 0,
     "maxOverhang": 1,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 41,
+    "stackedJoints": 0
    },
    "key": "12x4x8:1xyiy5t:176",
    "nearest": null,
-   "ms": 315
+   "ms": 260
   },
   {
    "id": "b100-football-stadium",
@@ -2932,9 +3185,9 @@
    "size": "big",
    "errors": [],
    "warnings": [],
-   "bricks": 285,
-   "core": 285,
-   "steps": 49,
+   "bricks": 294,
+   "core": 294,
+   "steps": 48,
    "footprint": [
     20,
     18
@@ -2947,16 +3200,18 @@
     "separate:goal2"
    ],
    "stats": {
-    "bricks": 285,
-    "steps": 49,
+    "bricks": 294,
+    "steps": 48,
     "oneStudGrips": 0,
     "maxOverhang": 0,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 709,
+    "stackedJoints": 5
    },
    "key": "18x20x16:1e1wi50:1992",
    "nearest": null,
-   "ms": 1105
+   "ms": 7265
   },
   {
    "id": "b100-swimming-pool",
@@ -2965,9 +3220,9 @@
    "size": "big",
    "errors": [],
    "warnings": [],
-   "bricks": 201,
-   "core": 197,
-   "steps": 35,
+   "bricks": 216,
+   "core": 212,
+   "steps": 36,
    "footprint": [
     24,
     16
@@ -2980,16 +3235,18 @@
     "addon:sunbed2"
    ],
    "stats": {
-    "bricks": 201,
-    "steps": 35,
+    "bricks": 216,
+    "steps": 36,
     "oneStudGrips": 0,
     "maxOverhang": 4,
     "features": 2,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 442,
+    "stackedJoints": 4
    },
    "key": "16x24x10:17o77k3:1420",
    "nearest": null,
-   "ms": 800
+   "ms": 5086
   },
   {
    "id": "b100-treasure-chest",
@@ -3018,11 +3275,13 @@
     "oneStudGrips": 0,
     "maxOverhang": 0,
     "features": 1,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 59,
+    "stackedJoints": 0
    },
    "key": "6x8x5:1b21t2l:228",
    "nearest": null,
-   "ms": 312
+   "ms": 2621
   },
   {
    "id": "b100-gold-mine",
@@ -3031,9 +3290,9 @@
    "size": "medium",
    "errors": [],
    "warnings": [],
-   "bricks": 88,
-   "core": 88,
-   "steps": 16,
+   "bricks": 79,
+   "core": 79,
+   "steps": 14,
    "footprint": [
     18,
     8
@@ -3044,16 +3303,18 @@
     "separate:cart"
    ],
    "stats": {
-    "bricks": 88,
-    "steps": 16,
+    "bricks": 79,
+    "steps": 14,
     "oneStudGrips": 0,
     "maxOverhang": 2,
     "features": 2,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 97,
+    "stackedJoints": 0
    },
    "key": "18x8x9:1ecyq5c:404",
    "nearest": null,
-   "ms": 424
+   "ms": 638
   },
   {
    "id": "b100-campsite",
@@ -3062,8 +3323,8 @@
    "size": "medium",
    "errors": [],
    "warnings": [],
-   "bricks": 98,
-   "core": 98,
+   "bricks": 97,
+   "core": 97,
    "steps": 17,
    "footprint": [
     16,
@@ -3074,16 +3335,18 @@
     "main:camp"
    ],
    "stats": {
-    "bricks": 98,
+    "bricks": 97,
     "steps": 17,
     "oneStudGrips": 4,
     "maxOverhang": 1,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 181,
+    "stackedJoints": 4
    },
    "key": "12x16x10:1uxouah:564",
    "nearest": null,
-   "ms": 552
+   "ms": 480
   },
   {
    "id": "b100-canyon-bridge",
@@ -3092,8 +3355,8 @@
    "size": "medium",
    "errors": [],
    "warnings": [],
-   "bricks": 121,
-   "core": 121,
+   "bricks": 122,
+   "core": 122,
    "steps": 21,
    "footprint": [
     18,
@@ -3105,16 +3368,18 @@
     "separate:river"
    ],
    "stats": {
-    "bricks": 121,
+    "bricks": 122,
     "steps": 21,
     "oneStudGrips": 0,
     "maxOverhang": 0,
     "features": 0,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 401,
+    "stackedJoints": 0
    },
    "key": "18x8x10:vlcyw6:960",
    "nearest": null,
-   "ms": 668
+   "ms": 561
   },
   {
    "id": "b100-jungle-temple",
@@ -3123,9 +3388,9 @@
    "size": "big",
    "errors": [],
    "warnings": [],
-   "bricks": 190,
-   "core": 190,
-   "steps": 34,
+   "bricks": 217,
+   "core": 217,
+   "steps": 37,
    "footprint": [
     18,
     18
@@ -3137,16 +3402,18 @@
     "liftoff:roof"
    ],
    "stats": {
-    "bricks": 190,
-    "steps": 34,
+    "bricks": 217,
+    "steps": 37,
     "oneStudGrips": 0,
     "maxOverhang": 2,
     "features": 2,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 457,
+    "stackedJoints": 21
    },
    "key": "18x18x16:1phwoof:1248",
    "nearest": null,
-   "ms": 1942
+   "ms": 9590
   },
   {
    "id": "b100-haunted-house",
@@ -3177,11 +3444,13 @@
     "oneStudGrips": 0,
     "maxOverhang": 2,
     "features": 7,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 268,
+    "stackedJoints": 7
    },
    "key": "16x22x18:15pl7ek:1392",
    "nearest": null,
-   "ms": 806
+   "ms": 1064
   },
   {
    "id": "b100-lighthouse",
@@ -3190,9 +3459,9 @@
    "size": "big",
    "errors": [],
    "warnings": [],
-   "bricks": 226,
-   "core": 226,
-   "steps": 43,
+   "bricks": 220,
+   "core": 220,
+   "steps": 41,
    "footprint": [
     18,
     14
@@ -3203,16 +3472,18 @@
     "liftoff:roof"
    ],
    "stats": {
-    "bricks": 226,
-    "steps": 43,
+    "bricks": 220,
+    "steps": 41,
     "oneStudGrips": 1,
     "maxOverhang": 1,
     "features": 5,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 500,
+    "stackedJoints": 9
    },
    "key": "14x18x27:ghfrv:1584",
    "nearest": null,
-   "ms": 1058
+   "ms": 1326
   },
   {
    "id": "b100-dragon-lair",
@@ -3221,9 +3492,9 @@
    "size": "big",
    "errors": [],
    "warnings": [],
-   "bricks": 187,
-   "core": 187,
-   "steps": 34,
+   "bricks": 184,
+   "core": 184,
+   "steps": 32,
    "footprint": [
     16,
     20
@@ -3236,16 +3507,18 @@
     "separate:dragon"
    ],
    "stats": {
-    "bricks": 187,
-    "steps": 34,
+    "bricks": 184,
+    "steps": 32,
     "oneStudGrips": 0,
     "maxOverhang": 2,
     "features": 2,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 447,
+    "stackedJoints": 0
    },
    "key": "16x20x12:6fuuk0:1440",
    "nearest": null,
-   "ms": 879
+   "ms": 1275
   },
   {
    "id": "b100-treehouse",
@@ -3272,11 +3545,13 @@
     "oneStudGrips": 5,
     "maxOverhang": 1,
     "features": 2,
-    "maxLoose": 1
+    "maxLoose": 1,
+    "joints": 300,
+    "stackedJoints": 7
    },
    "key": "12x12x20:enj67b:867",
    "nearest": null,
-   "ms": 605
+   "ms": 950
   }
  ]
 }

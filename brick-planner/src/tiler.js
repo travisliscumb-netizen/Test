@@ -39,6 +39,14 @@ const STRATEGIES = [
   { name: 'compact', area: 8, bridge: 1, seam: 0, small: 4, plenty: 0 },
 ];
 
+// Tried only with `bestBond`: the strategies above, then two that weigh
+// running bond more heavily still.
+const BOND_STRATEGIES = [
+  ...STRATEGIES,
+  { name: 'bond', area: 3, bridge: 4, seam: 40, small: 2, plenty: 2 },
+  { name: 'bond-save-small', area: 6, bridge: 2, seam: 24, small: 8, plenty: 1 },
+];
+
 const NODE_BUDGET_PER_LAYER = 6000;
 const BUY_PENALTY = 40;
 const HELD_PENALTY = 60; // a ground brick nothing sits on (see `above`)
@@ -59,6 +67,7 @@ const TYPES = BRICKS.map((b) => ({ brick: b, orients: orientations(b) }));
  *   allowed: restrict to these brick ids (default: all).
  */
 export function tile(shape, inventory, opts = {}) {
+  if (opts.bestBond) return tileBestBond(shape, inventory, opts);
   let last = null;
   let firstOk = null;
   for (const strategy of STRATEGIES) {
@@ -87,6 +96,278 @@ export function tile(shape, inventory, opts = {}) {
     }
   }
   return firstOk || last;
+}
+
+/**
+ * `bestBond`: every strategy is tried, with and without held ground. Of the
+ * arrangements that are exact (and, with `connected`, hold together as one
+ * piece), the two with the fewest stacked joints are improved by
+ * `improveBond`, and the better of those wins (ties: fewer bricks, then the
+ * first tried). Much slower than `tile`, which returns the first arrangement
+ * that works: for designs planned once and frozen. Falls back to `tile`'s
+ * answer when no strategy gives an arrangement that qualifies.
+ */
+function tileBestBond(shape, inventory, opts) {
+  const plain = { ...opts, bestBond: false };
+  const found = [];
+  const seen = new Set();
+  const consider = (r) => {
+    if (!r.ok || (!opts.buy && Object.keys(r.bought).length) || (opts.connected && !isConnected(shape, r.bricks))) return;
+    const sig = r.bricks.map((b) => `${b.x},${b.y},${b.z},${b.dx},${b.dy}`).join(';');
+    if (seen.has(sig)) return;
+    seen.add(sig);
+    found.push({ r, stacked: stackedJoints(shape, r.bricks).stacked });
+  };
+  for (const strategy of BOND_STRATEGIES) {
+    const r = tileWith(shape, inventory, plain, strategy);
+    if (!r.ok) continue;
+    consider(r);
+    if (opts.connected && !isConnected(shape, r.bricks)) consider(repairConnectivity(shape, r, inventory, plain));
+  }
+  // Held ground (every ground brick reaches the layer above) is often what
+  // lets the better-bonded arrangements hold together, so try it too.
+  if (opts.connected && !shape.baseplate) {
+    for (const strategy of BOND_STRATEGIES) {
+      const r = tileWith(shape, inventory, plain, { ...strategy, heldGround: true });
+      if (!r.ok) continue;
+      consider(r);
+      if (!isConnected(shape, r.bricks)) consider(repairConnectivity(shape, r, inventory, plain));
+    }
+  }
+  if (!found.length) return tile(shape, inventory, plain);
+  // The local search is the slow part: run it on the two best starts.
+  const better = (a, b) => a.stacked - b.stacked || a.r.bricks.length - b.r.bricks.length;
+  found.sort(better);
+  const polished = found.slice(0, 2).map(({ r }) => {
+    const p = improveBond(shape, r, inventory, opts);
+    return { r: p, stacked: stackedJoints(shape, p.bricks).stacked };
+  });
+  return polished.sort(better)[0].r;
+}
+
+/**
+ * Local search for running bond on a finished arrangement. For each brick
+ * on a stacked joint, the cells of that brick and one or two same-colour
+ * neighbours in its layer are tiled again from the same pile (the bricks
+ * taken out go back in). A new arrangement is kept only if it leaves fewer
+ * stacked joints, every new brick rests on a stud below, it grips and
+ * overhangs no worse than the bricks it replaces (and never breaks the batch
+ * rules: 6+ studs on one stud, 3+ studs out on under 4), and the model still
+ * holds together. Each change lowers the count, so it ends. Pinned bricks
+ * stay put. Cells, colours and the shape are unchanged.
+ */
+export function improveBond(shape, result, inventory, opts = {}) {
+  const slot = slotFn(opts);
+  const owned = ownedSlots(shape, inventory, opts);
+  const used = { ...result.used };
+  const free = (sk) => (opts.buy ? Infinity : owned[sk] - (used[sk] || 0));
+  let bricks = result.bricks.map((b) => ({ ...b }));
+  const allowed = new Set(opts.allowed || BRICKS.map((b) => b.id));
+  const kinds = TYPES.filter((t) => allowed.has(t.brick.id))
+    .flatMap((t) => t.orients.map(([dx, dy, rot]) => ({ id: t.brick.id, dx, dy, rot })));
+  const L = shape.layers.length;
+  const at = shape.layers.map(() => new Map());
+  const cellsOf = (b) => { const out = []; for (let j = 0; j < b.dy; j++) for (let i = 0; i < b.dx; i++) out.push(key(b.x + i, b.y + j)); return out; };
+  bricks.forEach((b, i) => { for (const c of cellsOf(b)) at[b.z].set(c, i); });
+  const role = (z, c) => shape.layers[z].get(c);
+  const NB = [1, -1, KEY, -KEY];
+  const stackedEdge = (z, c, n) => {
+    if (z < 1 || z >= L) return false;
+    const a = at[z].get(c), b = at[z].get(n);
+    if (a === undefined || b === undefined || a === b) return false;
+    if (role(z, c) !== role(z, n) || role(z - 1, c) === undefined || role(z - 1, c) !== role(z - 1, n)) return false;
+    const p = at[z - 1].get(c), q = at[z - 1].get(n);
+    return p !== undefined && q !== undefined && p !== q;
+  };
+  // Stacked joints that can change when the bricks on `cells` (layer z)
+  // change: joints in layer z touching them, and joints in z + 1 over them.
+  const localStacked = (z, cells) => {
+    let n = 0;
+    const seen = new Set();
+    for (let zz = z; zz <= z + 1; zz++) for (const c of cells) for (let q = 0; q < 4; q++) {
+      const o = c + NB[q];
+      // An edge is its lower cell and its direction (x or y), in a layer.
+      const e = ((zz * 2 + (q >> 1)) * KEY * KEY) + Math.min(c, o);
+      if (seen.has(e)) continue;
+      seen.add(e);
+      if (stackedEdge(zz, c, o)) n++;
+    }
+    return n;
+  };
+  const onStacked = (b) => {
+    for (const c of cellsOf(b)) for (const d of NB) if (stackedEdge(b.z, c, c + d) || stackedEdge(b.z + 1, c, c + d)) return true;
+    return false;
+  };
+  // Grip and overhang of a brick at layer z, from the cells under it (as the
+  // tiler and the batch QA measure them).
+  const grip = (z, x, y, dx, dy) => {
+    if (z === 0) return { ok: true, risk: 0 };
+    let under = 0, lo = Infinity, hi = -1;
+    for (let j = 0; j < dy; j++) for (let i = 0; i < dx; i++) {
+      if (shape.layers[z - 1].has(key(x + i, y + j))) {
+        under++;
+        const a = dx >= dy ? i : j;
+        if (a < lo) lo = a; if (a > hi) hi = a;
+      }
+    }
+    if (!under) return { ok: false };
+    const studs = dx * dy, over = Math.max(lo, Math.max(dx, dy) - 1 - hi);
+    if (under === 1 && studs >= 6) return { ok: false };
+    if (over >= 3 && under < 4) return { ok: false };
+    const risk = (over >= 2 ? (over - 1) * (over - 1) : 0) + (under === 1 && studs >= 4 ? 4 : 0);
+    return { ok: true, risk };
+  };
+
+  // Every way to cover `cells` (one colour) exactly with at most `maxN`
+  // bricks the pile still has, given the bricks `freed` back to it.
+  const covers = (z, cells, r, freed, maxN, cap) => {
+    const want = new Set(cells);
+    const order = [...cells].sort((a, b) => a - b);
+    let w = 0, h = 0;
+    { const xs = order.map((c) => c % KEY), ys = order.map((c) => Math.floor(c / KEY));
+      w = Math.max(...xs) - Math.min(...xs) + 1; h = Math.max(...ys) - Math.min(...ys) + 1; }
+    // Only sizes that fit the window and that the pile (with the bricks
+    // taken out) still has.
+    const fit = kinds.filter((k) => k.dx <= w && k.dy <= h && k.dx * k.dy <= cells.length)
+      .map((k) => ({ ...k, sk: slot(k.id, r) }))
+      .filter((k) => free(k.sk) + (freed[k.sk] || 0) > 0);
+    const out = [], cur = [], taken = new Set(), spent = {};
+    let from = 0;
+    const go = () => {
+      if (out.length >= cap) return;
+      const saved = from;
+      while (from < order.length && taken.has(order[from])) from++;
+      if (from >= order.length) { out.push(cur.slice()); from = saved; return; }
+      if (cur.length >= maxN) { from = saved; return; }
+      const [x, y] = unkey(order[from]);
+      for (const k of fit) {
+        const sk = k.sk;
+        if ((spent[sk] || 0) + 1 > free(sk) + (freed[sk] || 0)) continue;
+        let fits = true;
+        for (let j = 0; j < k.dy && fits; j++) for (let i = 0; i < k.dx; i++) {
+          const c = key(x + i, y + j);
+          if (!want.has(c) || taken.has(c)) { fits = false; break; }
+        }
+        if (!fits) continue;
+        const g = grip(z, x, y, k.dx, k.dy);
+        if (!g.ok) continue;
+        const b = { type: k.id, x, y, z, rot: k.rot, dx: k.dx, dy: k.dy, role: r, risk: g.risk };
+        const bc = cellsOf(b);
+        for (const c of bc) taken.add(c);
+        spent[sk] = (spent[sk] || 0) + 1;
+        cur.push(b);
+        go();
+        cur.pop();
+        spent[sk]--;
+        for (const c of bc) taken.delete(c);
+      }
+      from = saved;
+    };
+    go();
+    return out;
+  };
+
+  const tryWindow = (ids, cap = 400) => {
+    const old = ids.map((i) => bricks[i]);
+    const z = old[0].z, r = old[0].role;
+    const cells = old.flatMap(cellsOf);
+    const freed = {};
+    let oldRisk = 0;
+    for (const b of old) { const sk = slot(b.type, r); freed[sk] = (freed[sk] || 0) + 1; oldRisk += grip(z, b.x, b.y, b.dx, b.dy).risk || 0; }
+    const before = localStacked(z, cells);
+    if (!before) return false;
+    const sig = (bs) => bs.map((b) => `${b.x},${b.y},${b.dx},${b.dy}`).sort().join('|');
+    const oldSig = sig(old);
+    let best = null;
+    for (const cand of covers(z, cells, r, freed, ids.length + 1, cap)) {
+      if (sig(cand) === oldSig) continue;
+      if (cand.reduce((s, b) => s + b.risk, 0) > oldRisk) continue;
+      // Lay the candidate in place, measure, put the old bricks back.
+      cand.forEach((b, k) => { for (const c of cellsOf(b)) at[z].set(c, -1 - k); });
+      const after = localStacked(z, cells);
+      old.forEach((b, k) => { for (const c of cellsOf(b)) at[z].set(c, ids[k]); });
+      if (after < before && (!best || after < best.after || (after === best.after && cand.length < best.cand.length))) best = { cand, after };
+    }
+    if (!best) return false;
+    // Apply, then make sure the model still holds together.
+    const next = bricks.slice();
+    ids.forEach((i) => { next[i] = null; });
+    const fresh = best.cand.map(({ risk, ...b }) => b);
+    const trial = next.filter(Boolean).concat(fresh);
+    if (opts.connected && !isConnected(shape, trial)) return false;
+    for (const b of old) used[slot(b.type, r)]--;
+    for (const b of fresh) used[slot(b.type, r)] = (used[slot(b.type, r)] || 0) + 1;
+    // Keep indices: new bricks take the old slots first, extras go on the end.
+    const slots = ids.slice();
+    fresh.forEach((b) => {
+      const i = slots.length ? slots.shift() : bricks.length;
+      bricks[i] = b;
+      for (const c of cellsOf(b)) at[z].set(c, i);
+    });
+    for (const i of slots) bricks[i] = null;
+    return true;
+  };
+
+  let quads = cellCount(shape) <= 400 ? 150 : 0;
+  for (let round = 0; round < 40; round++) {
+    let changed = false;
+    for (let i = 0; i < bricks.length; i++) {
+      const b = bricks[i];
+      if (!b || b.pinned || !onStacked(b)) continue;
+      const near = (set) => {
+        const out = new Set();
+        for (const id of set) for (const c of cellsOf(bricks[id])) for (const d of NB) {
+          const o = at[b.z].get(c + d);
+          if (o !== undefined && o >= 0 && !set.includes(o) && bricks[o] && !bricks[o].pinned && bricks[o].role === b.role) out.add(o);
+        }
+        return [...out];
+      };
+      let done = false;
+      for (const j of near([i])) { if (tryWindow([i, j])) { done = true; break; } }
+      if (!done) {
+        outer: for (const j of near([i])) for (const k of near([i, j])) { if (tryWindow([i, j, k])) { done = true; break outer; } }
+      }
+      // Four-brick windows find more, at many times the cost: only for small
+      // shapes, and on a fixed budget.
+      if (!done && quads > 0) {
+        outer4: for (const j of near([i])) for (const k of near([i, j])) for (const l of near([i, j, k])) {
+          if (--quads < 0) break outer4;
+          if (tryWindow([i, j, k, l], 60)) { done = true; break outer4; }
+        }
+      }
+      if (done) changed = true;
+    }
+    if (!changed) break;
+  }
+  bricks = bricks.filter(Boolean).sort((a, b) => a.z - b.z);
+  return { ...result, bricks, used };
+}
+
+/**
+ * Running bond, measured: a joint is a boundary between two bricks of one
+ * layer where both cells have one role (colour), and both cells under it
+ * have one role too (where colours meet, a joint is forced in every course,
+ * so those are left out). It is stacked when the two cells under it belong
+ * to two different bricks: a straight seam two courses tall.
+ * @returns {{joints: number, stacked: number}}
+ */
+export function stackedJoints(shape, bricks) {
+  const at = shape.layers.map(() => new Map());
+  bricks.forEach((b, i) => { for (let j = 0; j < b.dy; j++) for (let k = 0; k < b.dx; k++) at[b.z].set(key(b.x + k, b.y + j), i); });
+  const role = (z, c) => shape.layers[z].get(c);
+  let joints = 0, stacked = 0;
+  for (let z = 1; z < shape.layers.length; z++) {
+    for (const [c, id] of at[z]) {
+      for (const n of [c + 1, c + KEY]) {
+        if (!at[z].has(n) || at[z].get(n) === id) continue;
+        if (role(z, c) !== role(z, n) || role(z - 1, c) === undefined || role(z - 1, c) !== role(z - 1, n)) continue;
+        joints++;
+        const a = at[z - 1].get(c), b = at[z - 1].get(n);
+        if (a !== undefined && b !== undefined && a !== b) stacked++;
+      }
+    }
+  }
+  return { joints, stacked };
 }
 
 /**

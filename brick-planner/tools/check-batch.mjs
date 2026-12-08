@@ -13,7 +13,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { poolTotal } from '../src/batch/families.js';
 import { planningPile } from './pile.mjs';
 import { planModel } from '../src/batch/plan.js';
-import { checkPlan } from '../src/batch/qa.js';
+import { checkPlan, BOND_LIMIT } from '../src/batch/qa.js';
 import { BATCH, CATEGORIES, SIZES } from '../src/batch/catalogue.js';
 import { canonicalKey, similarity, modelCells, shapeCells } from '../src/batch/dupes.js';
 import { GALLERY } from '../src/planner.js';
@@ -87,12 +87,18 @@ for (const m of models) {
 const pass = results.filter((r) => !r.errors.length);
 const tally = (k) => pass.reduce((o, r) => ((o[r[k]] = (o[r[k]] || 0) + 1), o), {});
 console.log(`\n${pass.length} of ${results.length} pass. By size: ${JSON.stringify(tally('size'))}. Categories: ${Object.keys(tally('category')).length} ${JSON.stringify(tally('category'))}`);
+// Running bond over the whole batch, and the models with the most stacked joints.
+const bonded = results.filter((r) => r.stats);
+const J = bonded.reduce((s, r) => s + r.stats.joints, 0), S = bonded.reduce((s, r) => s + r.stats.stackedJoints, 0);
+const share = (r) => (r.stats.joints ? r.stats.stackedJoints / r.stats.joints : 0);
+const bond = { joints: J, stacked: S, limit: BOND_LIMIT, over5: bonded.filter((r) => share(r) > 0.05).length, worst: [...bonded].sort((a, b) => share(b) - share(a)).slice(0, 10).map((r) => ({ id: r.id, stacked: r.stats.stackedJoints, joints: r.stats.joints })) };
+console.log(`running bond: ${S} of ${J} joints stacked (${J ? (S / J * 100).toFixed(1) : 0}%); ${bond.over5} models over 5%, limit ${BOND_LIMIT * 100}% per model. Most: ${bond.worst.slice(0, 5).map((w) => `${w.id} ${(w.stacked / w.joints * 100).toFixed(1)}%`).join(', ')}`);
 if (!only.size) {
   writeFileSync('batch/qa-report.json', `${JSON.stringify({
     inventory: pile.summary,
     baseline: { source: 'Brick Planner gallery (src/planner.js GALLERY)', designs: GALLERY.length },
     checkedAt: new Date().toISOString().slice(0, 10),
-    summary: { checked: results.length, passed: pass.length, bySize: tally('size'), byCategory: tally('category') },
+    summary: { checked: results.length, passed: pass.length, bySize: tally('size'), byCategory: tally('category'), bond },
     models: results.map(({ cells, ...r }) => r),
   }, null, 1)}\n`);
   writeFileSync('batch/geometry.json', `${JSON.stringify({ format: 'brick-planner-batch-geometry-v1', models: results.filter((r) => r.cells).map((r) => ({ id: r.id, name: r.name, cells: r.cells })) })}\n`);

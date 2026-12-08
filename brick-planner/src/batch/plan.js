@@ -70,25 +70,59 @@ export function bomRows(bom) {
  * Plan a model from a pile ({ "Red|2x4": 40, ... }).
  * @returns {{ok: true, ...} | {ok: false, reason: string, module?: string}}
  */
+/**
+ * Tile every module in turn from what the ones before it left. Modules
+ * before `plainBefore` take the first arrangement that works (plain `tile`);
+ * the rest take the best-bonded one (`bestBond`).
+ */
+function tileModules(mods, pools, plainBefore, order = mods.map((_, i) => i)) {
+  const remaining = { ...pools };
+  const tiled = [];
+  for (const mi of order) {
+    const m = mods[mi];
+    if (!MODULE_KINDS[m.kind]) return { ok: false, at: mi, reason: `Module ${m.id}: unknown kind ${m.kind}` };
+    const shape = m.shape;
+    if (!shape.cellCount()) return { ok: false, at: mi, reason: `Module ${m.id} is empty` };
+    const res = tile(shape, remaining, { connected: true, byColor: true, overhang: 30, bestBond: mi >= plainBefore, pins: m.pins || [] });
+    const fail = (reason) => ({ ok: false, at: mi, module: m.id, reason: `Module ${m.id}: ${reason}` });
+    if (!res.ok) return fail(`no arrangement from the pile at layer ${res.layer + 1}${res.pin ? ' (pinned span)' : ''}`);
+    const errs = validate(shape, res, remaining, { byColor: true });
+    if (errs.length) return fail(errs[0]);
+    if (Object.keys(res.bought).length) return fail(`short of ${Object.keys(res.bought).join(', ')}`);
+    const pieces = components(shape, res.bricks);
+    if (pieces !== 1) return { ok: false, at: mi, module: m.id, reason: `Module ${m.id} comes apart into ${pieces} pieces` };
+    for (const [k, n] of Object.entries(res.used)) remaining[k] -= n;
+    tiled[mi] = res;
+  }
+  return { ok: true, tiled, remaining };
+}
+
 export function planModel(model, pools, { maxStep } = {}) {
   const built = model.build();
   const mods = built.modules;
-  const remaining = { ...pools };
+  // Best bond everywhere first. A well-bonded module can use up bricks a
+  // later one needs: then the modules are tiled last to first (the small
+  // ones, usually, claim their bricks first); failing that, the modules
+  // before the one that failed take their first working arrangement, and as
+  // a last resort every module does. Positions never change, only which
+  // module gets which of the pile's bricks.
+  let t = tileModules(mods, pools, 0);
+  if (!t.ok && mods.length > 1) {
+    const back = tileModules(mods, pools, 0, mods.map((_, i) => mods.length - 1 - i));
+    if (back.ok) t = back;
+  }
+  if (!t.ok && t.at > 0) t = tileModules(mods, pools, t.at);
+  if (!t.ok) t = tileModules(mods, pools, mods.length);
+  if (!t.ok) {
+    const { at, ...failure } = t;
+    return failure;
+  }
+  const { remaining } = t;
   const world = [];
   const modules = [];
   for (let mi = 0; mi < mods.length; mi++) {
     const m = mods[mi];
-    if (!MODULE_KINDS[m.kind]) return { ok: false, reason: `Module ${m.id}: unknown kind ${m.kind}` };
-    const shape = m.shape;
-    if (!shape.cellCount()) return { ok: false, reason: `Module ${m.id} is empty` };
-    const res = tile(shape, remaining, { connected: true, byColor: true, overhang: 30, pins: m.pins || [] });
-    if (!res.ok) return { ok: false, module: m.id, reason: `Module ${m.id}: no arrangement from the pile at layer ${res.layer + 1}${res.pin ? ' (pinned span)' : ''}` };
-    const errs = validate(shape, res, remaining, { byColor: true });
-    if (errs.length) return { ok: false, module: m.id, reason: `Module ${m.id}: ${errs[0]}` };
-    if (Object.keys(res.bought).length) return { ok: false, module: m.id, reason: `Module ${m.id}: short of ${Object.keys(res.bought).join(', ')}` };
-    const pieces = components(shape, res.bricks);
-    if (pieces !== 1) return { ok: false, module: m.id, reason: `Module ${m.id} comes apart into ${pieces} pieces` };
-    for (const [k, n] of Object.entries(res.used)) remaining[k] -= n;
+    const res = t.tiled[mi];
     const [ax, ay, oz] = m.at || [0, 0, 0];
     const ox = ax - (m.off || 0), oy = ay - (m.off || 0);
     for (const b of res.bricks) {
