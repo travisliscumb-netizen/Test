@@ -123,7 +123,7 @@ export const BOATS = [
 
   model({
     id: 'b100-pirate-ship', name: 'Pirate ship', category: 'boats', size: 'big', difficulty: 'hard', who: 'together',
-    blurb: 'A black pirate ship with a red deck, a brown captain\'s cabin at the stern with yellow lit windows, and three black masts each carrying a white sail between blue and grey spars, with a black flag on top.',
+    blurb: 'A black pirate ship with a red deck, a brown captain\'s cabin at the stern with yellow lit windows, and three black masts each carrying a white sail between blue and grey spars, with a black flag on top, and a brown crow\'s nest on the middle mast.',
     play: ['Hunt for treasure', 'Fight off the navy'], fixed: ['The sails are fixed bricks.'],
   }, (c) => {
     const m = c.module('ship', 'Pirate ship', 'main');
@@ -135,8 +135,17 @@ export const BOATS = [
       m.box(x, 0, 7, 2, 8, 1, 'Blue');
       m.box(x, 0, 8, 2, 8, 5, 'White');
       m.box(x, 0, 13, 2, 8, 1, 'Grey');
-      m.box(x, 3, 14, 2, 2, 2, 'Black');
-      m.box(x, 3, 16, 2, 2, 1, 'Black');
+      if (x === 16) {
+        // Crow's nest: a solid platform on the spar, a two-high rail round
+        // the mast, and the mast and flag rising out of it.
+        m.box(x - 1, 2, 14, 4, 4, 1, 'Brown');
+        m.walls(x - 1, 2, 15, 4, 4, 2, 1, 'Brown');
+        m.box(x, 3, 15, 2, 2, 3, 'Black');
+        m.box(x, 3, 18, 2, 2, 1, 'Black');
+      } else {
+        m.box(x, 3, 14, 2, 2, 2, 'Black');
+        m.box(x, 3, 16, 2, 2, 1, 'Black');
+      }
     }
   }),
   model({
@@ -170,16 +179,21 @@ export const BOATS = [
 
   model({
     id: 'b100-hovercraft', name: 'Hovercraft', category: 'boats', size: 'medium', difficulty: 'medium', who: 'solo',
-    blurb: 'A yellow hovercraft on a black skirt, with a red cabin and windscreen at the front and two big grey fan ducts with black fans at the back.',
-    play: ['Skim across the water and up the beach'], fixed: ['The fans do not turn.'],
+    blurb: 'A yellow hovercraft on a black skirt, with a red cabin and windscreen at the front and two big grey fan ducts with black fans at the back, each with a red rudder behind it.',
+    play: ['Skim across the water and up the beach'], fixed: ['The fans do not turn.', 'The rudders do not turn.'],
   }, (c) => {
     const m = c.module('hover', 'Hovercraft', 'main');
     m.walls(0, 0, 0, 12, 8, 2, 2, 'Black');
+    // A keel down the middle of the hollow skirt, so the deck is held across
+    // its width and no deck brick hangs out over the hollow.
+    m.box(2, 3, 0, 8, 2, 2, 'Black');
     m.box(0, 0, 2, 12, 8, 1, 'Yellow');
     m.box(5, 1, 3, 6, 6, 3, 'Red');
     m.paint(10, 2, 5, 1, 4, 1, 'Clear');
     m.box(5, 1, 6, 6, 6, 1, 'White');
     for (const y of [0, 4]) { m.box(1, y, 3, 2, 4, 4, 'Grey'); m.box(1, y + 1, 7, 2, 2, 1, 'Black'); }
+    // A rudder behind each fan, standing on the deck at the stern.
+    for (const y of [1, 5]) m.box(0, y, 3, 1, 2, 3, 'Red');
   }),
 ];
 

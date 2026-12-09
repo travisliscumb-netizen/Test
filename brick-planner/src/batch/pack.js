@@ -13,7 +13,7 @@
 
 import { BRICK_BY_ID } from '../bricks.js';
 import { MIXED_GROUPS, ANY } from '../stock.js';
-import { FAMILIES, familyHex } from './families.js';
+import { FAMILIES, EXACT_FAMILIES, familyHex } from './families.js';
 
 export const PACK_FORMAT = 'brick-planner-model-pack-v1';
 export const SIDES = Object.freeze(['front', 'right', 'back', 'left']);
@@ -105,10 +105,13 @@ export function turnPlan(plan, side = 'front') {
 
 // ---------------------------------------------------------------- your pile, by family
 
-// Exact LEGO colours that belong to one family only. 191 (Bright Light
-// Orange) is in both the yellow and the orange groups, so it counts for neither.
+// Exact LEGO colours that belong to one family only: those named in
+// EXACT_FAMILIES (their own family, even if a mixed group also holds them),
+// then any colour that sits in just one mixed group. 191 (Bright Light
+// Orange) is in both the yellow and the orange groups, so only its own
+// family counts it.
 const EXACT_FAMILY = (() => {
-  const m = new Map([[1, 'White'], [26, 'Black'], [40, 'Clear'], [44, 'TYellow']]);
+  const m = new Map(EXACT_FAMILIES);
   const seen = new Map();
   for (const g of MIXED_GROUPS) for (const id of g.members) seen.set(id, seen.has(id) && seen.get(id) !== g.name ? null : g.name);
   for (const [id, fam] of seen) if (fam && FAMILIES[fam] && !m.has(id)) m.set(id, fam);

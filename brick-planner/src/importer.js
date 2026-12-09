@@ -17,12 +17,18 @@
 // A name matching none of these is loaded as colour not set and reported.
 // Specialty items are kept in the file only; a line with "wheel" in its name
 // is read as wheel sets, unless the file gives "wheelSets" itself.
+//
+// An ownership file ("brick-vault-owned-inventory-v1") reads the same way:
+// its "bricks" are everything owned. Square thin baseplates the app knows
+// (16, 32, 48) are also read from "foundations.verifiedFoundations"; other
+// foundations are reported as kept in the file.
 
 import { BRICK_BY_ID, BASEPLATE_BY_SIZE, BASEPLATES, BRICKS, WHEEL_SET } from './bricks.js';
 import { LEGO_COLORS, COLOR_BY_ID } from './palette.js';
 import { ANY, MIXED_GROUPS, MAX_COUNT, cleanStock, sizeTotal } from './stock.js';
 
 export const FORMAT = 'brick-vault-inventory-v1';
+export const OWNED_FORMAT = 'brick-vault-owned-inventory-v1';
 
 const norm = (s) => String(s).toLowerCase().replace(/gray/g, 'grey').replace(/[^a-z0-9]+/g, ' ').trim();
 
@@ -35,7 +41,9 @@ for (const [name, id] of [['clear', 40], ['trans clear', 40], ['translucent', 40
   ['translucent yellow', 44], ['transparent yellow', 44], ['trans yellow', 44], ['translucent red', 41], ['translucent blue', 43],
   ['translucent green', 48], ['translucent orange', 182], ['light grey', 194], ['dark grey', 199], ['bright light orange', 191],
   ['earth green', 141], ['dark purple', 268], ['lime green', 119], ['reddish brown', 192], ['dark tan', 138], ['dark red', 154],
-  ['dark blue', 140], ['bright pink', 222], ['dark pink', 221], ['medium azure', 322], ['dark azure', 321]]) addName(name, String(id));
+  ['dark blue', 140], ['bright pink', 222], ['dark pink', 221], ['medium azure', 322], ['dark azure', 321],
+  ['translucent light blue', 42], ['trans light blue', 42], ['transparent light blue', 42],
+  ['translucent dark pink', 113], ['trans dark pink', 113], ['transparent dark pink', 113]]) addName(name, String(id));
 for (const n of ['unsorted', 'any', 'mixed', 'unknown', 'colour not set', 'color not set', 'not set', 'other']) addName(n, ANY);
 
 /** The colour key for a colour name in a file, or null if it means nothing to the app. */
@@ -71,7 +79,7 @@ export function parseInventory(text) {
   if (!data || typeof data !== 'object' || !data.bricks || typeof data.bricks !== 'object') {
     throw new Error('This is not an inventory file: it has no "bricks" section.');
   }
-  if (data.format && data.format !== FORMAT) throw new Error(`Unknown inventory format "${String(data.format).slice(0, 60)}".`);
+  if (data.format && data.format !== FORMAT && data.format !== OWNED_FORMAT) throw new Error(`Unknown inventory format "${String(data.format).slice(0, 60)}".`);
   const raw = {};
   const report = { bricks: 0, sizes: 0, unknownColors: [], skippedSizes: [], ignored: [], wheelsFrom: null, asOf: typeof data.asOf === 'string' ? data.asOf.slice(0, 40) : '' };
   for (const [sizeName, colors] of Object.entries(data.bricks)) {
@@ -102,6 +110,17 @@ export function parseInventory(text) {
       const plate = m && BASEPLATE_BY_SIZE[Number(m[1])];
       if (plate) parts[plate.id] = count(v);
       else if (count(v)) report.ignored.push([`${String(name).slice(0, 40)} baseplate`, count(v)]);
+    }
+  }
+  const found = data.foundations && Array.isArray(data.foundations.verifiedFoundations) ? data.foundations.verifiedFoundations : [];
+  if (!(data.baseplates && typeof data.baseplates === 'object')) {
+    for (const f of found) {
+      const n = count(f && f.count);
+      if (!n) continue;
+      const m = /^\s*(\d+)\s*[x×*]\s*(\d+)\s*$/.exec(String(f.size));
+      const plate = m && m[1] === m[2] && /baseplate/i.test(String(f.kind)) && BASEPLATE_BY_SIZE[Number(m[1])];
+      if (plate) parts[plate.id] += n;
+      else report.ignored.push([`${String(f.size).slice(0, 20)} ${String(f.kind || 'foundation').toLowerCase().slice(0, 30)}`, n]);
     }
   }
   if (data.wheelSets !== undefined) parts[WHEEL_SET.id] = count(data.wheelSets);
@@ -152,8 +171,8 @@ export function describeImport({ report, parts }) {
   const fmt = (n) => Number(n).toLocaleString();
   const out = [`Loaded ${fmt(report.bricks)} bricks in ${report.sizes} sizes`];
   const plates = BASEPLATES.reduce((a, p) => a + parts[p.id], 0);
-  if (parts[WHEEL_SET.id]) out.push(`${fmt(parts[WHEEL_SET.id])} wheel sets${report.wheelsFrom ? ` (read from "${report.wheelsFrom}")` : ''}`);
-  if (plates) out.push(`${fmt(plates)} baseplates`);
+  if (parts[WHEEL_SET.id]) out.push(`${fmt(parts[WHEEL_SET.id])} wheel set${parts[WHEEL_SET.id] === 1 ? '' : 's'}${report.wheelsFrom ? ` (read from "${report.wheelsFrom}")` : ''}`);
+  if (plates) out.push(`${fmt(plates)} baseplate${plates === 1 ? '' : 's'}`);
   let text = `${out.join(', ')}${report.asOf ? `, counted ${report.asOf}` : ''}.`;
   if (report.unknownColors.length) text += ` Colours not recognised, loaded as colour not set: ${report.unknownColors.map(([n, c]) => `${n} (${fmt(c)})`).join(', ')}.`;
   if (report.skippedSizes.length) text += ` Sizes the app doesn't have, left out: ${report.skippedSizes.map(([n, c]) => `${n} (${fmt(c)})`).join(', ')}.`;

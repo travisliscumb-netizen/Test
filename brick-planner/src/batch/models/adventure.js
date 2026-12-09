@@ -141,7 +141,7 @@ export const ADVENTURE = [
   }),
   model({
     id: 'b100-dragon-lair', name: 'Dragon\'s lair', category: 'adventure', size: 'big', difficulty: 'hard', who: 'together',
-    blurb: 'A grey rock mountain with a wide cave mouth, a mossy stepped top that lifts off, a hoard of gold inside, and a red dragon with orange wings and yellow eyes guarding the entrance.',
+    blurb: 'A grey rock mountain with a wide cave mouth, a mossy stepped top with a rocky peak that lifts off, a hoard of gold inside, and a red dragon with orange wings and yellow eyes guarding the entrance.',
     play: ['Sneak past the dragon', 'Lift the mountain top to find the gold'], fixed: ['The wings are fixed open.', 'The cave mouth is an opening.'],
   }, (c) => {
     const m = c.module('mountain', 'Mountain', 'main');
@@ -150,6 +150,7 @@ export const ADVENTURE = [
     m.room('lair', 2, 10, 0, 12, 8, 7, 'cave', 'Lair');
     const top = c.module('top', 'Mountain top', 'liftoff', [0, 8, 8]);
     top.box(0, 0, 0, 16, 12, 1, 'Grey').box(1, 1, 1, 14, 10, 1, 'Grey').box(2, 2, 2, 12, 8, 1, 'Grey').box(3, 3, 3, 10, 6, 1, 'Green');
+    top.box(4, 4, 4, 8, 4, 1, 'Green').box(5, 5, 5, 6, 2, 1, 'Grey');
     const gold = c.module('gold', 'Gold hoard', 'separate', [10, 15, 0]);
     gold.box(0, 0, 0, 2, 2, 1, 'Yellow').box(0, 0, 1, 2, 2, 1, 'TYellow');
     const d = c.module('dragon', 'Dragon', 'separate', [1, 0, 0]);

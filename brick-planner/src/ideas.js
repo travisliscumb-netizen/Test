@@ -129,12 +129,16 @@ function couldFit(build, params, inv, studs) {
  * @param opts.count      ideas wanted (default 12)
  * @param opts.tries      designs drawn at most (default 72)
  * @param opts.timeBudgetMs  stop drawing after this long, once one idea is found (default 2500)
+ * @param opts.drawBudgetMs  give up on a draw whose planning takes longer than this (default 1500):
+ *   a draw too big for the pile can otherwise take many seconds to fail.
+ *   Pass Infinity (with timeBudgetMs) for results that don't depend on the machine's speed.
  * @returns {{ ideas: object[], tried: number, exhausted: boolean }}
  *   Each idea is a buildable plan plus { key, title, details, share }.
- *   exhausted: the whole batch found nothing new.
+ *   exhausted: the whole batch found nothing new, and no draw ran out of time
+ *   (a draw that did might have fitted, so it can't be called exhausted).
  */
 export function ideaBatch(inventory, opts = {}) {
-  const { stock, seed = 1, batch = 0, count = 12, tries = 72, timeBudgetMs = 2500 } = opts;
+  const { stock, seed = 1, batch = 0, count = 12, tries = 72, timeBudgetMs = 2500, drawBudgetMs = 1500 } = opts;
   const seen = new Set(opts.seen || []);
   const inv = pileCounts(inventory, stock);
   const all = { ...inventory, ...inv };
@@ -149,7 +153,7 @@ export function ideaBatch(inventory, opts = {}) {
   const strikes = new Map();
   const ideas = [];
   const start = Date.now();
-  let tried = 0;
+  let tried = 0, timedOut = false;
   for (let i = 0; tried < tries && ideas.length < count; i++) {
     const live = order.filter((id) => (strikes.get(id) || 0) < 2);
     if (!live.length) break;
@@ -158,8 +162,11 @@ export function ideaBatch(inventory, opts = {}) {
     const params = randomParams(build, rand);
     tried++;
     let plan = null;
-    if (couldFit(build, params, all, studs)) plan = planIfBuildable(build.id, params, all, stock);
-    if (!plan) plan = fitLargest(build.id, params, all, { maxAttempts: 4, stock });
+    // Ideas must hold together as one piece: one that comes apart is not offered.
+    const deadline = Number.isFinite(drawBudgetMs) ? Date.now() + drawBudgetMs : undefined;
+    if (couldFit(build, params, all, studs)) plan = planIfBuildable(build.id, params, all, stock, { whole: true, deadline });
+    if (!plan) plan = fitLargest(build.id, params, all, { maxAttempts: 4, stock, whole: true, deadline });
+    if (!plan && deadline !== undefined && Date.now() > deadline) timedOut = true;
     if (!plan) { strikes.set(build.id, (strikes.get(build.id) || 0) + 1); continue; }
     const key = shapeKey(build.id, plan.params);
     if (seen.has(key)) continue;
@@ -168,5 +175,5 @@ export function ideaBatch(inventory, opts = {}) {
     ideas.push({ ...plan, key, title, details, group: build.group, share: plan.usedCount / total });
   }
   ideas.sort((p, q) => q.share - p.share || q.usedCount - p.usedCount);
-  return { ideas, tried, exhausted: ideas.length === 0 };
+  return { ideas, tried, exhausted: ideas.length === 0 && !timedOut };
 }

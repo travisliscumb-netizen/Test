@@ -50,6 +50,7 @@ const BOND_STRATEGIES = [
 const NODE_BUDGET_PER_LAYER = 6000;
 const BUY_PENALTY = 40;
 const HELD_PENALTY = 60; // a ground brick nothing sits on (see `above`)
+const RETILE_MAX = 4; // bricks `retileAcross` may lay over two bricks' cells
 
 /** Orientations of a brick type as [dx, dy] footprints (dx along x). */
 function orientations(brick) {
@@ -62,15 +63,19 @@ const TYPES = BRICKS.map((b) => ({ brick: b, orients: orientations(b) }));
  * Tile a shape.
  * @param {{layers: Map<number,string>[]}} shape
  * @param {Record<string, number>} inventory  count per brick id; missing ids are 0.
- * @param {{buy?: boolean, allowed?: string[]}} [opts]
+ * @param {{buy?: boolean, allowed?: string[], deadline?: number}} [opts]
  *   buy: allow using more than owned, recorded in `bought`.
  *   allowed: restrict to these brick ids (default: all).
+ *   deadline: a `Date.now()` time. Past it, no further layer, strategy or
+ *     repair round is started, and the best answer so far is returned (a
+ *     failure marked `timedOut` if there is none). Not used with `bestBond`.
  */
 export function tile(shape, inventory, opts = {}) {
   if (opts.bestBond) return tileBestBond(shape, inventory, opts);
   let last = null;
   let firstOk = null;
   for (const strategy of STRATEGIES) {
+    if (late(opts)) break;
     const result = tileWith(shape, inventory, opts, strategy);
     if (result.ok) {
       // Models that must hold together on their own (vehicles, anything not on
@@ -88,6 +93,7 @@ export function tile(shape, inventory, opts = {}) {
   // reach the layer above. Only shapes that came apart pay for this.
   if (firstOk && !shape.baseplate) {
     for (const strategy of STRATEGIES) {
+      if (late(opts)) break;
       const result = tileWith(shape, inventory, opts, { ...strategy, heldGround: true });
       if (!result.ok) continue;
       if (isConnected(shape, result.bricks)) return result;
@@ -95,8 +101,11 @@ export function tile(shape, inventory, opts = {}) {
       if (isConnected(shape, fixed.bricks)) return fixed;
     }
   }
-  return firstOk || last;
+  return firstOk || last || { ok: false, layer: 0, timedOut: true, bricks: [], used: {}, bought: {} };
 }
+
+/** Whether `opts.deadline` has passed. */
+const late = (opts) => opts.deadline !== undefined && Date.now() > opts.deadline;
 
 /**
  * `bestBond`: every strategy is tried, with and without held ground. Of the
@@ -409,6 +418,7 @@ function tileWith(shape, inventory, opts, w) {
 
   let below = null; // Map<cellKey, brickIndex> for the previous layer
   for (let z = 0; z < shape.layers.length; z++) {
+    if (late(opts)) return { ok: false, layer: z, timedOut: true, strategy: w.name, bricks, used, bought };
     const cells = shape.layers[z];
     if (cells.size === 0) { below = new Map(); continue; }
     const order = [...cells.keys()].sort(z % 2 === 0
@@ -634,12 +644,12 @@ function repairConnectivity(shape, result, inventory, opts) {
   const ownedMap = ownedSlots(shape, inventory, opts);
   const owned = (sk) => ownedMap[sk] || 0;
   const slot = slotFn(opts);
-  for (let round = 0; round < 60; round++) {
+  for (let round = 0; round < 60 && !late(opts); round++) {
     const { roots, layers } = componentRoots(shape, bricks);
     const pieces = new Set(roots).size;
     if (pieces <= 1) break;
     let improved = false;
-    for (let i = 0; i < bricks.length && !improved; i++) {
+    for (let i = 0; i < bricks.length && !improved && !late(opts); i++) {
       const a = bricks[i];
       const layer = layers[a.z];
       if (a.pinned) continue;
@@ -711,9 +721,10 @@ function repairConnectivity(shape, result, inventory, opts) {
 /**
  * The last resort of `repairConnectivity`: take a brick of a loose piece and
  * a neighbouring brick of the same colour in another piece, and lay their
- * cells again from scratch with at most three bricks (any arrangement, not
- * just a straight strip: an L of a 1 × 1 beside a 2 × 6 can become a 1 × 3
- * and a 2 × 4 and a 1 × 2). The first new arrangement that keeps every
+ * cells again from scratch with at most `RETILE_MAX` bricks (any arrangement,
+ * not just a straight strip: an L of a 1 × 1 beside a 2 × 6 can become a
+ * 1 × 3 and a 2 × 4 and a 1 × 2, or, with no 1 × 3 left, a 2 × 4, two 1 × 2
+ * and a 1 × 1). The first new arrangement that keeps every
  * brick supported and in stock and leaves fewer pieces is kept. Changes
  * `bricks` and `used` in place; returns whether it did.
  */
@@ -723,7 +734,7 @@ function retileAcross(shape, bricks, used, owned, allowed, opts, pieces, slot = 
   for (const r of roots) size.set(r, (size.get(r) || 0) + 1);
   const main = [...size.entries()].sort((p, q) => q[1] - p[1])[0][0];
   const kinds = TYPES.filter((t) => allowed.has(t.brick.id));
-  for (let i = 0; i < bricks.length; i++) {
+  for (let i = 0; i < bricks.length && !late(opts); i++) {
     if (roots[i] === main || bricks[i].pinned) continue;
     const a = bricks[i], layer = layers[a.z], under = layers[a.z - 1];
     const S = (id) => slot(id, a.role);
@@ -756,7 +767,7 @@ function retileAcross(shape, bricks, used, owned, allowed, opts, pieces, slot = 
           if (components(shape, trial) < pieces) found = { trial, delta };
           return;
         }
-        if (cover.length >= 3) return;
+        if (cover.length >= RETILE_MAX) return;
         const [ax, ay] = unkey(k);
         for (const t of kinds) for (const [dx, dy, rot] of t.orients) {
           let fits = true, held = a.z === 0;

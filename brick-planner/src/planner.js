@@ -143,15 +143,21 @@ export function planBuild(buildId, rawParams, inventoryIn, stockIn) {
   return { ok: true, buildable: plan.boughtCount === 0 && plateOk && wheelsOk, ...plan };
 }
 
-/** Strict tiling: only your bricks and plates. Returns the plan or null. */
-function tryStrict(build, params, inventory, stock) {
+/**
+ * Strict tiling: only your bricks and plates. Returns the plan or null.
+ * With `whole`, a free-standing plan that comes apart counts as not fitting.
+ * With `deadline` (a `Date.now()` time), tiling that runs past it counts as
+ * not fitting too.
+ */
+function tryStrict(build, params, inventory, stock, { whole = false, deadline } = {}) {
   const shape = build.build(params);
   if (shape.baseplate && count(inventory, BASEPLATE_BY_SIZE[shape.baseplate].id) === 0) return null;
   if (shape.wheels.length > count(inventory, WHEEL_SET.id)) return null;
-  const result = tile(shape, inventory, tileOpts(shape, { buy: false }));
+  const result = tile(shape, inventory, tileOpts(shape, { buy: false, deadline }));
   if (!result.ok) return null;
   if (validate(shape, result, inventory).length) return null;
-  return summarize(build, params, shape, result, inventory, stock);
+  const plan = summarize(build, params, shape, result, inventory, stock);
+  return whole && plan.pieces > 1 ? null : plan;
 }
 
 /**
@@ -162,8 +168,11 @@ function tryStrict(build, params, inventory, stock) {
  * so even a long ladder takes about log2(n) tiling attempts. Attempts left
  * over try the sizes just above the best one, in case a bigger size happens
  * to suit the pile better. At most `maxAttempts` real tiling attempts.
+ * With `whole`, only sizes that hold together as one piece count. With
+ * `deadline` (a `Date.now()` time), no attempt starts after it, and one that
+ * runs past it counts as not fitting.
  */
-export function fitLargest(buildId, rawParams, inventoryIn, { maxAttempts = 14, stock: stockIn } = {}) {
+export function fitLargest(buildId, rawParams, inventoryIn, { maxAttempts = 14, stock: stockIn, whole = false, deadline } = {}) {
   const build = BUILD_BY_ID[buildId];
   const { inv: inventory, stock } = pileOf(inventoryIn, stockIn);
   const params = sanitizeParams(build, rawParams);
@@ -177,27 +186,30 @@ export function fitLargest(buildId, rawParams, inventoryIn, { maxAttempts = 14, 
     .sort((a, b) => a.cells - b.cells);
   const tried = new Map();
   const attempt = (i) => {
-    if (!tried.has(i)) tried.set(i, tryStrict(build, sized[i].p, inventory, stock));
+    if (!tried.has(i)) tried.set(i, tryStrict(build, sized[i].p, inventory, stock, { whole, deadline }));
     return tried.get(i);
   };
+  const open = () => tried.size < maxAttempts && !(deadline !== undefined && Date.now() > deadline);
   let lo = 0, hi = sized.length - 1, best = -1;
-  while (lo <= hi && tried.size < maxAttempts) {
+  while (lo <= hi && open()) {
     const mid = (lo + hi) >> 1;
     if (attempt(mid)) { best = mid; lo = mid + 1; } else hi = mid - 1;
   }
-  for (let i = best + 1; i < sized.length && tried.size < maxAttempts; i++) if (!tried.has(i) && attempt(i)) best = i;
+  for (let i = best + 1; i < sized.length && open(); i++) if (!tried.has(i) && attempt(i)) best = i;
   return best >= 0 ? { ok: true, buildable: true, ...attempt(best) } : null;
 }
 
 /**
  * The plan for exactly these options if your bricks make it without buying
  * anything (baseplate and wheel sets included), else null. For the ideas feed.
+ * With `whole`, a plan that comes apart is null too; with `deadline` (a
+ * `Date.now()` time), so is one whose tiling runs past it.
  */
-export function planIfBuildable(buildId, rawParams, inventoryIn, stockIn) {
+export function planIfBuildable(buildId, rawParams, inventoryIn, stockIn, { whole = false, deadline } = {}) {
   const build = BUILD_BY_ID[buildId];
   const { inv: inventory, stock } = pileOf(inventoryIn, stockIn);
   const params = resolveParams(build, sanitizeParams(build, rawParams), inventory);
-  const plan = tryStrict(build, params, inventory, stock);
+  const plan = tryStrict(build, params, inventory, stock, { whole, deadline });
   return plan ? { ok: true, buildable: true, ...plan } : null;
 }
 

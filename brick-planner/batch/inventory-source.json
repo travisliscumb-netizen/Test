@@ -1,23 +1,3420 @@
 {
-  "format":"brick-vault-inventory-v1",
-  "asOf":"2026-12-06",
-  "notes":"Visible photo counts. An estimate, not a manufacturer part-ID census. Dark shades are grouped; specialty assemblies count as one item and are not included in the brick total.",
-  "bricks":{
-    "1x1":{"Pink":11,"Grey":10,"Green":10,"Brown":10,"Yellow":8,"White":7,"Black":6,"Purple":6,"Red":3,"Tan":1,"Orange":1},
-    "1x2":{"Grey":69,"Red":43,"Blue":33,"White":29,"Green":26,"Orange":15,"Yellow":13,"Brown":8,"Black":6,"Tan":5,"Pink":4,"Clear":2,"Purple":1},
-    "1x3":{"Tan":4,"Blue":3,"White":1,"Red":1,"Orange":1,"Yellow":1,"Black":1,"Grey":1},
-    "1x4":{"Grey":22,"Yellow":13,"Blue":10,"White":7,"Red":5,"Orange":4,"Brown":4,"Pink":3,"Green":2,"Purple":2,"Tan":1,"Black":1},
-    "1x6":{"Grey":6,"White":5,"Red":3,"Brown":3,"Black":2,"Tan":2,"Orange":1,"Yellow":1},
-    "1x8":{"Grey":4,"White":3,"Blue":2,"Black":1,"Red":1},
-    "1x10":{"Grey":4,"Black":1},
-    "1x12":{"Grey":2,"White":2,"Tan":1,"Yellow":1},
-    "1x16":{"Grey":1,"White":1},
-    "2x2":{"Red":77,"Blue":51,"Grey":47,"Yellow":45,"White":41,"Translucent yellow":31,"Green":29,"Clear":28,"Black":27,"Orange":23,"Brown":23,"Pink":14,"Purple":7,"Tan":2},
-    "2x3":{"Blue":27,"Grey":20,"Black":20,"Red":18,"White":16,"Green":14,"Yellow":14,"Brown":8,"Tan":1},
-    "2x4":{"Grey":75,"Blue":66,"Black":40,"Red":40,"White":35,"Green":33,"Yellow":30,"Orange":15,"Tan":15,"Purple":9,"Brown":5,"Pink":3},
-    "2x6":{"Grey":15,"Black":6,"Green":4,"Red":4,"Blue":3,"White":2,"Yellow":2,"Tan":1},
-    "2x8":{"Grey":3,"Blue":3,"Red":3,"White":1,"Yellow":1},
-    "2x10":{"Red":2,"Grey":1,"White":1}
+  "format": "brick-vault-inventory-v1",
+  "asOf": "2026-12-08",
+  "notes": "Top-level bricks and specialty are the ordinary Brick Vault import, excluding sealed gifts and separate foundation lots. Photo-derived bins are estimates. Owned does not mean available to build with. Unverified parts are never blockers or prerequisites.",
+  "bricks": {
+    "1x1": {
+      "Pink": 11,
+      "Grey": 10,
+      "Green": 10,
+      "Brown": 10,
+      "Yellow": 8,
+      "White": 7,
+      "Black": 6,
+      "Purple": 6,
+      "Red": 3,
+      "Tan": 1,
+      "Orange": 1
+    },
+    "1x2": {
+      "Grey": 69,
+      "Red": 43,
+      "Blue": 33,
+      "White": 29,
+      "Green": 26,
+      "Orange": 15,
+      "Yellow": 13,
+      "Brown": 8,
+      "Black": 6,
+      "Tan": 5,
+      "Pink": 4,
+      "Clear": 2,
+      "Purple": 1
+    },
+    "1x3": {
+      "Tan": 4,
+      "Blue": 3,
+      "White": 1,
+      "Red": 1,
+      "Orange": 1,
+      "Yellow": 1,
+      "Black": 1,
+      "Grey": 1
+    },
+    "1x4": {
+      "Grey": 22,
+      "Yellow": 13,
+      "Blue": 10,
+      "White": 7,
+      "Red": 5,
+      "Orange": 4,
+      "Brown": 4,
+      "Pink": 3,
+      "Green": 2,
+      "Purple": 2,
+      "Tan": 1,
+      "Black": 1
+    },
+    "1x6": {
+      "Grey": 6,
+      "White": 5,
+      "Red": 3,
+      "Brown": 3,
+      "Black": 2,
+      "Tan": 2,
+      "Orange": 1,
+      "Yellow": 1
+    },
+    "1x8": {
+      "Grey": 4,
+      "White": 3,
+      "Blue": 2,
+      "Black": 1,
+      "Red": 1
+    },
+    "1x10": {
+      "Grey": 4,
+      "Black": 1
+    },
+    "1x12": {
+      "Grey": 2,
+      "White": 2,
+      "Tan": 1,
+      "Yellow": 1
+    },
+    "1x16": {
+      "Grey": 1,
+      "White": 1
+    },
+    "2x2": {
+      "Red": 81,
+      "Blue": 51,
+      "Grey": 51,
+      "Yellow": 47,
+      "White": 44,
+      "Translucent yellow": 31,
+      "Green": 30,
+      "Clear": 28,
+      "Black": 27,
+      "Orange": 27,
+      "Brown": 23,
+      "Pink": 15,
+      "Purple": 7,
+      "Tan": 3
+    },
+    "2x3": {
+      "Blue": 27,
+      "Grey": 20,
+      "Black": 20,
+      "Red": 18,
+      "White": 16,
+      "Green": 14,
+      "Yellow": 14,
+      "Brown": 8,
+      "Tan": 1
+    },
+    "2x4": {
+      "Grey": 84,
+      "Blue": 71,
+      "Black": 41,
+      "Red": 44,
+      "White": 43,
+      "Green": 36,
+      "Yellow": 33,
+      "Orange": 18,
+      "Tan": 15,
+      "Purple": 10,
+      "Brown": 7,
+      "Pink": 4
+    },
+    "2x6": {
+      "Grey": 15,
+      "Black": 6,
+      "Green": 4,
+      "Red": 4,
+      "Blue": 3,
+      "White": 2,
+      "Yellow": 2,
+      "Tan": 1
+    },
+    "2x8": {
+      "Grey": 3,
+      "Blue": 3,
+      "Red": 3,
+      "White": 1,
+      "Yellow": 1
+    },
+    "2x10": {
+      "Red": 2,
+      "Grey": 1,
+      "White": 1
+    }
   },
-  "specialty":{"Windows, frames and panes":54,"Ladders and fence sections":20,"Barred and lattice pieces":17,"White arches":13,"Wheels and axle assemblies":10,"Doors":7,"Red canoes":2,"Brown treasure chests":2,"Tree":1,"Striped barriers":2,"Other accessories":7}
+  "specialty": {
+    "Windows, frames and panes": 54,
+    "Ladders and fence sections": 20,
+    "Barred and lattice pieces": 17,
+    "White arches": 13,
+    "Wheels and axle assemblies": 10,
+    "Doors": 7,
+    "Red canoes": 2,
+    "Brown treasure chests": 2,
+    "Tree": 1,
+    "Striped barriers": 2,
+    "Other accessories": 7
+  },
+  "ordinaryBatchIds": [
+    "2026-12-08-found-60"
+  ],
+  "revision": "2026-12-08 consolidated owner inventory",
+  "consumerGuide": [
+    "Use top-level bricks and specialty for builds available now. Use dimensions as stud width × length; these bins are full-height bricks. Colour aliases in the saved photo bins group nearby shades.",
+    "Two owned sealed gift boxes are nested with exact catalogued part/element IDs, quantities and LEGO colour labels. Do not add before 2026-12-25 00:00 America/Toronto or add them twice. ownedCatalogued.bricks and specialty already include both gifts, in addition to top-level ordinary stock.",
+    "Foundations and accessory lots are separate from top-level brick and specialty bins. Do not count the fixed tabletop as a loose piece or treat assemblies as their individual components.",
+    "Unknown quantities and dimensions are explicitly marked; do not infer exact compatibility, capacity, storage, or total physical count from the counts listed.",
+    "Build openings for the measured existing human doors have 5 full-clear brick courses (48 mm) with lintels on course 6. Windows are reported about 2 regular brick courses high; door/window widths, frames, inserts and hinges vary."
+  ],
+  "current": {
+    "regularBricks": 1522,
+    "specialtyItems": 135
+  },
+  "brokenOut2x4And2x2": {
+    "availableNow": {
+      "2x4": 406,
+      "2x2": 465
+    },
+    "ownedIncludingSealed": {
+      "2x4": 698,
+      "2x2": 667
+    }
+  },
+  "looseAdditions": [
+    {
+      "id": "2026-12-08-found-60",
+      "status": "Photo count; nearby shades grouped with the existing bins.",
+      "bricks": {
+        "2x4": {
+          "Grey": 9,
+          "White": 8,
+          "Blue": 5,
+          "Red": 4,
+          "Green": 3,
+          "Yellow": 3,
+          "Orange": 3,
+          "Brown": 2,
+          "Purple": 1,
+          "Pink": 1,
+          "Black": 1
+        },
+        "2x2": {
+          "Orange": 4,
+          "Red": 4,
+          "Grey": 4,
+          "White": 3,
+          "Yellow": 2,
+          "Green": 1,
+          "Pink": 1,
+          "Tan": 1
+        }
+      }
+    }
+  ],
+  "foundations": {
+    "verifiedFoundations": [
+      {
+        "size": "48 × 48",
+        "colour": "Grey",
+        "kind": "Thin baseplate",
+        "count": 1
+      },
+      {
+        "size": "12 × 24",
+        "colour": "Green",
+        "kind": "Full brick high",
+        "count": 2
+      },
+      {
+        "size": "8 × 16",
+        "colour": "Green",
+        "kind": "Full brick high",
+        "count": 1
+      },
+      {
+        "size": "8 × 8",
+        "colour": "Green",
+        "kind": "Full brick high",
+        "count": 1
+      },
+      {
+        "size": "4 × 12",
+        "colour": "Red",
+        "kind": "Full brick high",
+        "count": 1
+      },
+      {
+        "size": "4 × 6",
+        "colour": "Black",
+        "kind": "Full brick high",
+        "count": 1
+      },
+      {
+        "size": "4 × 6",
+        "colour": "Yellow",
+        "kind": "Full brick high",
+        "count": 1
+      }
+    ],
+    "thinPlateSurvey": [
+      {
+        "batch": 1,
+        "count": 52,
+        "checked": [
+          {
+            "colour": "White",
+            "size": "2 × 3",
+            "shape": "Rectangle"
+          },
+          {
+            "colour": "Black",
+            "size": "2 × 16",
+            "shape": "Rectangle"
+          }
+        ]
+      },
+      {
+        "batch": 2,
+        "count": 61,
+        "checked": [
+          {
+            "colour": "White",
+            "size": "3 × 6 at widest",
+            "shape": "Clipped corners"
+          },
+          {
+            "colour": "Black",
+            "size": null,
+            "shape": "Large rectangle; confirmed one piece"
+          }
+        ]
+      },
+      {
+        "batch": 3,
+        "count": 113,
+        "checked": []
+      }
+    ],
+    "looseCount": 234,
+    "tabletop": {
+      "size": "About 76 × 64",
+      "colour": "Red, green, blue and yellow",
+      "kind": "Fixed tabletop",
+      "count": 1
+    },
+    "notes": "One known mobile grey 48×48; tabletop approx. size only. Thin photo batches include rectangular, smooth and clipped items; do not treat all as structural plates."
+  },
+  "countedSpecialtyAdditions": {
+    "rockPieces": [
+      {
+        "item": "Wide moulded grey cliff section",
+        "qty": 3
+      },
+      {
+        "item": "Narrower moulded grey stepped rock section",
+        "qty": 3
+      }
+    ],
+    "sidePieces": [
+      {
+        "item": "White stud-edge wall panel",
+        "qty": 2
+      },
+      {
+        "item": "Tan stud-edge wall panel, butterfly decoration",
+        "qty": 1
+      },
+      {
+        "item": "Assembled minifigure (brands not verified)",
+        "qty": 4
+      },
+      {
+        "item": "Loose light-grey helmet",
+        "qty": 1
+      }
+    ],
+    "notes": "These grouped quantities were confirmed separately; footprints/mounts unverified."
+  },
+  "photoOnlyPending": [
+    {
+      "batch": "Mixed specialty 1",
+      "qty": null,
+      "observed": [
+        "roof slopes",
+        "curved arches, including matching-looking grey and black stepped arches",
+        "two black round columns with square ends",
+        "square grey frame with mounting geometry unverified",
+        "clips/hinges",
+        "transparent and printed pieces"
+      ],
+      "notes": "One overhead plus overlapping detail photos and a follow-up close-up; do not count repeated angles again."
+    },
+    {
+      "batch": "Mixed specialty 2",
+      "qty": null,
+      "observed": [
+        "slopes, curved arches and brackets",
+        "smooth and printed pieces",
+        "circular and square specialty pieces"
+      ],
+      "notes": "Includes partially stacked pieces; exact hidden count unknown."
+    },
+    {
+      "batch": "Mixed specialty 3",
+      "qty": null,
+      "observed": [
+        "one visible four-wheel chassis assembly",
+        "other paired wheel/axle assemblies",
+        "windscreens and transparent panels",
+        "arches, flags and wagon wheels"
+      ],
+      "notes": "A photographed assembly is not permission to infer every loose axle, wheel pin or mount."
+    },
+    {
+      "batch": "Mixed specialty 4",
+      "qty": null,
+      "observed": [
+        "dark and grey arches",
+        "lattice panels and window frames",
+        "flags, chains and Technic-style bars"
+      ],
+      "notes": "No guaranteed width or hinge pairing."
+    },
+    {
+      "batch": "Figures and accessories",
+      "qty": null,
+      "observed": [
+        "Ninja Turtle-style figures",
+        "skeleton",
+        "dragon creatures",
+        "crocodile per owner",
+        "hats, wings, shields, swords, spears and axes"
+      ],
+      "notes": "Owner reports some compatible knockoff figures are mixed in; count attached figures and loose body parts separately before reserving exact quantity."
+    }
+  ],
+  "sealedGifts": {
+    "availableNotBefore": "2026-12-25T00:00:00-05:00",
+    "setCount": 2,
+    "pieceCount": 1570,
+    "sets": [
+      {
+        "setNumber": "11045",
+        "title": "Creative Colorful Bricks",
+        "total": 820,
+        "source": "https://brickset.com/inventories/11045-1",
+        "parts": [
+          {
+            "element": "300126",
+            "quantity": 32,
+            "legoColour": "Black",
+            "colour": "Black",
+            "category": "Bricks",
+            "design": "3001",
+            "name": "BRICK 2X4",
+            "brickSize": "2x4"
+          },
+          {
+            "element": "300326",
+            "quantity": 20,
+            "legoColour": "Black",
+            "colour": "Black",
+            "category": "Bricks",
+            "design": "3003",
+            "name": "BRICK 2X2",
+            "brickSize": "2x2"
+          },
+          {
+            "element": "300426",
+            "quantity": 20,
+            "legoColour": "Black",
+            "colour": "Black",
+            "category": "Bricks",
+            "design": "3004",
+            "name": "BRICK 1X2",
+            "brickSize": "1x2"
+          },
+          {
+            "element": "300526",
+            "quantity": 14,
+            "legoColour": "Black",
+            "colour": "Black",
+            "category": "Bricks",
+            "design": "3005",
+            "name": "BRICK 1X1",
+            "brickSize": "1x1"
+          },
+          {
+            "element": "301026",
+            "quantity": 8,
+            "legoColour": "Black",
+            "colour": "Black",
+            "category": "Bricks",
+            "design": "3010",
+            "name": "BRICK 1X4",
+            "brickSize": "1x4"
+          },
+          {
+            "element": "4181144",
+            "quantity": 4,
+            "legoColour": "Black",
+            "colour": "Black",
+            "category": "Bricks",
+            "design": "44237",
+            "name": "BRICK 2X6",
+            "brickSize": "2x6"
+          },
+          {
+            "element": "4492224",
+            "quantity": 14,
+            "legoColour": "Bright Purple",
+            "colour": "Dark Pink",
+            "category": "Bricks",
+            "design": "3005",
+            "name": "BRICK 1X1",
+            "brickSize": "1x1"
+          },
+          {
+            "element": "4517992",
+            "quantity": 20,
+            "legoColour": "Bright Purple",
+            "colour": "Dark Pink",
+            "category": "Bricks",
+            "design": "3003",
+            "name": "BRICK 2X2",
+            "brickSize": "2x2"
+          },
+          {
+            "element": "4621542",
+            "quantity": 8,
+            "legoColour": "Bright Purple",
+            "colour": "Dark Pink",
+            "category": "Bricks",
+            "design": "3010",
+            "name": "BRICK 1X4",
+            "brickSize": "1x4"
+          },
+          {
+            "element": "4621545",
+            "quantity": 20,
+            "legoColour": "Bright Purple",
+            "colour": "Dark Pink",
+            "category": "Bricks",
+            "design": "3004",
+            "name": "BRICK 1X2",
+            "brickSize": "1x2"
+          },
+          {
+            "element": "6609903",
+            "quantity": 32,
+            "legoColour": "Bright Purple",
+            "colour": "Dark Pink",
+            "category": "Bricks",
+            "design": "3001",
+            "name": "BRICK 2X4",
+            "brickSize": "2x4"
+          },
+          {
+            "element": "6609905",
+            "quantity": 4,
+            "legoColour": "Bright Purple",
+            "colour": "Dark Pink",
+            "category": "Bricks",
+            "design": "44237",
+            "name": "BRICK 2X6",
+            "brickSize": "2x6"
+          },
+          {
+            "element": "300121",
+            "quantity": 32,
+            "legoColour": "Bright Red",
+            "colour": "Red",
+            "category": "Bricks",
+            "design": "3001",
+            "name": "BRICK 2X4",
+            "brickSize": "2x4"
+          },
+          {
+            "element": "300321",
+            "quantity": 20,
+            "legoColour": "Bright Red",
+            "colour": "Red",
+            "category": "Bricks",
+            "design": "3003",
+            "name": "BRICK 2X2",
+            "brickSize": "2x2"
+          },
+          {
+            "element": "300421",
+            "quantity": 20,
+            "legoColour": "Bright Red",
+            "colour": "Red",
+            "category": "Bricks",
+            "design": "3004",
+            "name": "BRICK 1X2",
+            "brickSize": "1x2"
+          },
+          {
+            "element": "300521",
+            "quantity": 14,
+            "legoColour": "Bright Red",
+            "colour": "Red",
+            "category": "Bricks",
+            "design": "3005",
+            "name": "BRICK 1X1",
+            "brickSize": "1x1"
+          },
+          {
+            "element": "301021",
+            "quantity": 8,
+            "legoColour": "Bright Red",
+            "colour": "Red",
+            "category": "Bricks",
+            "design": "3010",
+            "name": "BRICK 1X4",
+            "brickSize": "1x4"
+          },
+          {
+            "element": "4181138",
+            "quantity": 4,
+            "legoColour": "Bright Red",
+            "colour": "Red",
+            "category": "Bricks",
+            "design": "44237",
+            "name": "BRICK 2X6",
+            "brickSize": "2x6"
+          },
+          {
+            "element": "4164022",
+            "quantity": 20,
+            "legoColour": "Bright Yellowish Green",
+            "colour": "Lime",
+            "category": "Bricks",
+            "design": "3004",
+            "name": "BRICK 1X2",
+            "brickSize": "1x2"
+          },
+          {
+            "element": "4165967",
+            "quantity": 32,
+            "legoColour": "Bright Yellowish Green",
+            "colour": "Lime",
+            "category": "Bricks",
+            "design": "3001",
+            "name": "BRICK 2X4",
+            "brickSize": "2x4"
+          },
+          {
+            "element": "4220632",
+            "quantity": 20,
+            "legoColour": "Bright Yellowish Green",
+            "colour": "Lime",
+            "category": "Bricks",
+            "design": "3003",
+            "name": "BRICK 2X2",
+            "brickSize": "2x2"
+          },
+          {
+            "element": "4220634",
+            "quantity": 14,
+            "legoColour": "Bright Yellowish Green",
+            "colour": "Lime",
+            "category": "Bricks",
+            "design": "3005",
+            "name": "BRICK 1X1",
+            "brickSize": "1x1"
+          },
+          {
+            "element": "4234716",
+            "quantity": 8,
+            "legoColour": "Bright Yellowish Green",
+            "colour": "Lime",
+            "category": "Bricks",
+            "design": "3010",
+            "name": "BRICK 1X4",
+            "brickSize": "1x4"
+          },
+          {
+            "element": "6422924",
+            "quantity": 4,
+            "legoColour": "Bright Yellowish Green",
+            "colour": "Lime",
+            "category": "Bricks",
+            "design": "44237",
+            "name": "BRICK 2X6",
+            "brickSize": "2x6"
+          },
+          {
+            "element": "4655172",
+            "quantity": 32,
+            "legoColour": "Dark Azur",
+            "colour": "Dark Azure",
+            "category": "Bricks",
+            "design": "3001",
+            "name": "BRICK 2X4",
+            "brickSize": "2x4"
+          },
+          {
+            "element": "6004943",
+            "quantity": 20,
+            "legoColour": "Dark Azur",
+            "colour": "Dark Azure",
+            "category": "Bricks",
+            "design": "3004",
+            "name": "BRICK 1X2",
+            "brickSize": "1x2"
+          },
+          {
+            "element": "6213272",
+            "quantity": 8,
+            "legoColour": "Dark Azur",
+            "colour": "Dark Azure",
+            "category": "Bricks",
+            "design": "3010",
+            "name": "BRICK 1X4",
+            "brickSize": "1x4"
+          },
+          {
+            "element": "6225538",
+            "quantity": 14,
+            "legoColour": "Dark Azur",
+            "colour": "Dark Azure",
+            "category": "Bricks",
+            "design": "3005",
+            "name": "BRICK 1X1",
+            "brickSize": "1x1"
+          },
+          {
+            "element": "6609904",
+            "quantity": 20,
+            "legoColour": "Dark Azur",
+            "colour": "Dark Azure",
+            "category": "Bricks",
+            "design": "3003",
+            "name": "BRICK 2X2",
+            "brickSize": "2x2"
+          },
+          {
+            "element": "6609906",
+            "quantity": 4,
+            "legoColour": "Dark Azur",
+            "colour": "Dark Azure",
+            "category": "Bricks",
+            "design": "44237",
+            "name": "BRICK 2X6",
+            "brickSize": "2x6"
+          },
+          {
+            "element": "6003003",
+            "quantity": 20,
+            "legoColour": "Flame Yellowish Orange",
+            "colour": "Bright Light Orange",
+            "category": "Bricks",
+            "design": "3004",
+            "name": "BRICK 1X2",
+            "brickSize": "1x2"
+          },
+          {
+            "element": "6003004",
+            "quantity": 8,
+            "legoColour": "Flame Yellowish Orange",
+            "colour": "Bright Light Orange",
+            "category": "Bricks",
+            "design": "3010",
+            "name": "BRICK 1X4",
+            "brickSize": "1x4"
+          },
+          {
+            "element": "6061685",
+            "quantity": 14,
+            "legoColour": "Flame Yellowish Orange",
+            "colour": "Bright Light Orange",
+            "category": "Bricks",
+            "design": "3005",
+            "name": "BRICK 1X1",
+            "brickSize": "1x1"
+          },
+          {
+            "element": "6100027",
+            "quantity": 32,
+            "legoColour": "Flame Yellowish Orange",
+            "colour": "Bright Light Orange",
+            "category": "Bricks",
+            "design": "3001",
+            "name": "BRICK 2X4",
+            "brickSize": "2x4"
+          },
+          {
+            "element": "6295078",
+            "quantity": 20,
+            "legoColour": "Flame Yellowish Orange",
+            "colour": "Bright Light Orange",
+            "category": "Bricks",
+            "design": "3003",
+            "name": "BRICK 2X2",
+            "brickSize": "2x2"
+          },
+          {
+            "element": "6609907",
+            "quantity": 4,
+            "legoColour": "Flame Yellowish Orange",
+            "colour": "Bright Light Orange",
+            "category": "Bricks",
+            "design": "44237",
+            "name": "BRICK 2X6",
+            "brickSize": "2x6"
+          },
+          {
+            "element": "4569382",
+            "quantity": 20,
+            "legoColour": "Medium Nougat",
+            "colour": "Medium Nougat",
+            "category": "Bricks",
+            "design": "3004",
+            "name": "BRICK 1X2",
+            "brickSize": "1x2"
+          },
+          {
+            "element": "6057986",
+            "quantity": 14,
+            "legoColour": "Medium Nougat",
+            "colour": "Medium Nougat",
+            "category": "Bricks",
+            "design": "3005",
+            "name": "BRICK 1X1",
+            "brickSize": "1x1"
+          },
+          {
+            "element": "6058085",
+            "quantity": 20,
+            "legoColour": "Medium Nougat",
+            "colour": "Medium Nougat",
+            "category": "Bricks",
+            "design": "3003",
+            "name": "BRICK 2X2",
+            "brickSize": "2x2"
+          },
+          {
+            "element": "6135191",
+            "quantity": 32,
+            "legoColour": "Medium Nougat",
+            "colour": "Medium Nougat",
+            "category": "Bricks",
+            "design": "3001",
+            "name": "BRICK 2X4",
+            "brickSize": "2x4"
+          },
+          {
+            "element": "6223183",
+            "quantity": 8,
+            "legoColour": "Medium Nougat",
+            "colour": "Medium Nougat",
+            "category": "Bricks",
+            "design": "3010",
+            "name": "BRICK 1X4",
+            "brickSize": "1x4"
+          },
+          {
+            "element": "6350413",
+            "quantity": 4,
+            "legoColour": "Medium Nougat",
+            "colour": "Medium Nougat",
+            "category": "Bricks",
+            "design": "44237",
+            "name": "BRICK 2X6",
+            "brickSize": "2x6"
+          },
+          {
+            "element": "6514210",
+            "quantity": 6,
+            "legoColour": "Transparent Light Blue",
+            "colour": "Translucent light blue",
+            "category": "Bricks",
+            "design": "35382",
+            "name": "BRICK 1X1",
+            "brickSize": "1x1"
+          },
+          {
+            "element": "6514268",
+            "quantity": 6,
+            "legoColour": "Transparent Light Blue",
+            "colour": "Translucent light blue",
+            "category": "Bricks",
+            "design": "35743",
+            "name": "BRICK 1X2 W/O PIN",
+            "brickSize": null
+          },
+          {
+            "element": "6514211",
+            "quantity": 6,
+            "legoColour": "Transparent Medium Reddish Violet",
+            "colour": "Translucent dark pink",
+            "category": "Bricks",
+            "design": "35382",
+            "name": "BRICK 1X1",
+            "brickSize": "1x1"
+          },
+          {
+            "element": "6514270",
+            "quantity": 6,
+            "legoColour": "Transparent Medium Reddish Violet",
+            "colour": "Translucent dark pink",
+            "category": "Bricks",
+            "design": "35743",
+            "name": "BRICK 1X2 W/O PIN",
+            "brickSize": null
+          },
+          {
+            "element": "6514213",
+            "quantity": 6,
+            "legoColour": "Transparent Yellow",
+            "colour": "Translucent yellow",
+            "category": "Bricks",
+            "design": "35382",
+            "name": "BRICK 1X1",
+            "brickSize": "1x1"
+          },
+          {
+            "element": "6514265",
+            "quantity": 6,
+            "legoColour": "Transparent Yellow",
+            "colour": "Translucent yellow",
+            "category": "Bricks",
+            "design": "35743",
+            "name": "BRICK 1X2 W/O PIN",
+            "brickSize": null
+          },
+          {
+            "element": "300101",
+            "quantity": 32,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Bricks",
+            "design": "3001",
+            "name": "BRICK 2X4",
+            "brickSize": "2x4"
+          },
+          {
+            "element": "300301",
+            "quantity": 20,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Bricks",
+            "design": "3003",
+            "name": "BRICK 2X2",
+            "brickSize": "2x2"
+          },
+          {
+            "element": "300401",
+            "quantity": 20,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Bricks",
+            "design": "3004",
+            "name": "BRICK 1X2",
+            "brickSize": "1x2"
+          },
+          {
+            "element": "300501",
+            "quantity": 14,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Bricks",
+            "design": "3005",
+            "name": "BRICK 1X1",
+            "brickSize": "1x1"
+          },
+          {
+            "element": "301001",
+            "quantity": 8,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Bricks",
+            "design": "3010",
+            "name": "BRICK 1X4",
+            "brickSize": "1x4"
+          },
+          {
+            "element": "4181142",
+            "quantity": 4,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Bricks",
+            "design": "44237",
+            "name": "BRICK 2X6",
+            "brickSize": "2x6"
+          }
+        ]
+      },
+      {
+        "setNumber": "11044",
+        "title": "Creative Build-and-Play Box",
+        "total": 750,
+        "source": "https://brickset.com/inventories/11044-1",
+        "parts": [
+          {
+            "element": "300426",
+            "quantity": 4,
+            "legoColour": "Black",
+            "colour": "Black",
+            "category": "Bricks",
+            "design": "3004",
+            "name": "BRICK 1X2",
+            "brickSize": "1x2"
+          },
+          {
+            "element": "300526",
+            "quantity": 4,
+            "legoColour": "Black",
+            "colour": "Black",
+            "category": "Bricks",
+            "design": "3005",
+            "name": "BRICK 1X1",
+            "brickSize": "1x1"
+          },
+          {
+            "element": "301026",
+            "quantity": 2,
+            "legoColour": "Black",
+            "colour": "Black",
+            "category": "Bricks",
+            "design": "3010",
+            "name": "BRICK 1X4",
+            "brickSize": "1x4"
+          },
+          {
+            "element": "306926",
+            "quantity": 4,
+            "legoColour": "Black",
+            "colour": "Black",
+            "category": "Plates",
+            "design": "3069",
+            "name": "FLAT TILE 1X2",
+            "brickSize": null
+          },
+          {
+            "element": "371026",
+            "quantity": 2,
+            "legoColour": "Black",
+            "colour": "Black",
+            "category": "Plates",
+            "design": "3710",
+            "name": "PLATE 1X4",
+            "brickSize": null
+          },
+          {
+            "element": "614126",
+            "quantity": 4,
+            "legoColour": "Black",
+            "colour": "Black",
+            "category": "Plates",
+            "design": "6141",
+            "name": "ROUND PLATE 1X1",
+            "brickSize": null
+          },
+          {
+            "element": "4121966",
+            "quantity": 4,
+            "legoColour": "Black",
+            "colour": "Black",
+            "category": "Bricks",
+            "design": "3040",
+            "name": "ROOF TILE 1X2/45Â°",
+            "brickSize": null
+          },
+          {
+            "element": "4504382",
+            "quantity": 2,
+            "legoColour": "Black",
+            "colour": "Black",
+            "category": "Bricks",
+            "design": "54200",
+            "name": "ROOF TILE 1X1X2/3, ABS",
+            "brickSize": null
+          },
+          {
+            "element": "4508215",
+            "quantity": 6,
+            "legoColour": "Black",
+            "colour": "Black",
+            "category": "Vehicles & Transportation",
+            "design": "30028",
+            "name": "TYRE NORMAL WIDE Ã˜14.6X9",
+            "brickSize": null
+          },
+          {
+            "element": "4516843",
+            "quantity": 6,
+            "legoColour": "Black",
+            "colour": "Black",
+            "category": "Vehicles & Transportation",
+            "design": "59895",
+            "name": "TYRE D8, SEBS",
+            "brickSize": null
+          },
+          {
+            "element": "4529236",
+            "quantity": 4,
+            "legoColour": "Black",
+            "colour": "Black",
+            "category": "Bricks",
+            "design": "59900",
+            "name": "NOSE CONE SMALL 1X1",
+            "brickSize": null
+          },
+          {
+            "element": "4539128",
+            "quantity": 2,
+            "legoColour": "Black",
+            "colour": "Black",
+            "category": "Buildings & Furniture",
+            "design": "60032",
+            "name": "WALL ELEMENT 1X2X2 W. WINDOW",
+            "brickSize": null
+          },
+          {
+            "element": "4548180",
+            "quantity": 2,
+            "legoColour": "Black",
+            "colour": "Black",
+            "category": "Bricks",
+            "design": "85984",
+            "name": "ROOF TILE 1 X 2 X 2/3, ABS",
+            "brickSize": null
+          },
+          {
+            "element": "6024730",
+            "quantity": 4,
+            "legoColour": "Black",
+            "colour": "Black",
+            "category": "Bricks",
+            "design": "92947",
+            "name": "PROFILE BRICK Ã˜15.83 W. CROSS",
+            "brickSize": null
+          },
+          {
+            "element": "6138173",
+            "quantity": 2,
+            "legoColour": "Black",
+            "colour": "Black",
+            "category": "Bricks",
+            "design": "11211",
+            "name": "BRICK 1X2 W. 2 KNOBS",
+            "brickSize": null
+          },
+          {
+            "element": "6154860",
+            "quantity": 2,
+            "legoColour": "Black",
+            "colour": "Black",
+            "category": "Bricks",
+            "design": "18653",
+            "name": "Brick 1x3x2 w. inside bow",
+            "brickSize": null
+          },
+          {
+            "element": "6275732",
+            "quantity": 4,
+            "legoColour": "Black",
+            "colour": "Black",
+            "category": "Bricks",
+            "design": "37352",
+            "name": "BRICK 1X2, OUTSIDE HALF BOW",
+            "brickSize": null
+          },
+          {
+            "element": "6284072",
+            "quantity": 2,
+            "legoColour": "Black",
+            "colour": "Black",
+            "category": "Plates",
+            "design": "47182",
+            "name": "FLAT TILE 1X1, ROUND, NO. 107",
+            "brickSize": null
+          },
+          {
+            "element": "6288175",
+            "quantity": 6,
+            "legoColour": "Black",
+            "colour": "Black",
+            "category": "Vehicles & Transportation",
+            "design": "11208",
+            "name": "RIM NARROW Ã˜14,6X9,9 HOLE Ã˜ 3,2",
+            "brickSize": null
+          },
+          {
+            "element": "6313191",
+            "quantity": 2,
+            "legoColour": "Black",
+            "colour": "Black",
+            "category": "Plates",
+            "design": "49153",
+            "name": "PLATE 2X2 W. VERTICAL SNAP",
+            "brickSize": null
+          },
+          {
+            "element": "4666579",
+            "quantity": 2,
+            "legoColour": "Brick Yellow",
+            "colour": "Tan",
+            "category": "Connectors",
+            "design": "6562",
+            "name": "CONNECTOR PEG/CROSS AXLE",
+            "brickSize": null
+          },
+          {
+            "element": "6254100",
+            "quantity": 1,
+            "legoColour": "Bright Bluish Green",
+            "colour": "Bright Bluish Green",
+            "category": "Miscellaneous",
+            "design": "31510",
+            "name": "ELEMENT SEPARATOR",
+            "brickSize": null
+          },
+          {
+            "element": "241221",
+            "quantity": 4,
+            "legoColour": "Bright Red",
+            "colour": "Red",
+            "category": "Plates",
+            "design": "2412",
+            "name": "RADIATOR GRILLE 1X2",
+            "brickSize": null
+          },
+          {
+            "element": "243121",
+            "quantity": 2,
+            "legoColour": "Bright Red",
+            "colour": "Red",
+            "category": "Plates",
+            "design": "2431",
+            "name": "FLAT TILE 1X4",
+            "brickSize": null
+          },
+          {
+            "element": "300121",
+            "quantity": 4,
+            "legoColour": "Bright Red",
+            "colour": "Red",
+            "category": "Bricks",
+            "design": "3001",
+            "name": "BRICK 2X4",
+            "brickSize": "2x4"
+          },
+          {
+            "element": "300321",
+            "quantity": 6,
+            "legoColour": "Bright Red",
+            "colour": "Red",
+            "category": "Bricks",
+            "design": "3003",
+            "name": "BRICK 2X2",
+            "brickSize": "2x2"
+          },
+          {
+            "element": "300421",
+            "quantity": 8,
+            "legoColour": "Bright Red",
+            "colour": "Red",
+            "category": "Bricks",
+            "design": "3004",
+            "name": "BRICK 1X2",
+            "brickSize": "1x2"
+          },
+          {
+            "element": "300521",
+            "quantity": 4,
+            "legoColour": "Bright Red",
+            "colour": "Red",
+            "category": "Bricks",
+            "design": "3005",
+            "name": "BRICK 1X1",
+            "brickSize": "1x1"
+          },
+          {
+            "element": "301021",
+            "quantity": 2,
+            "legoColour": "Bright Red",
+            "colour": "Red",
+            "category": "Bricks",
+            "design": "3010",
+            "name": "BRICK 1X4",
+            "brickSize": "1x4"
+          },
+          {
+            "element": "302021",
+            "quantity": 2,
+            "legoColour": "Bright Red",
+            "colour": "Red",
+            "category": "Plates",
+            "design": "3020",
+            "name": "PLATE 2X4",
+            "brickSize": null
+          },
+          {
+            "element": "306221",
+            "quantity": 4,
+            "legoColour": "Bright Red",
+            "colour": "Red",
+            "category": "Bricks",
+            "design": "3062",
+            "name": "ROUND BRICK 1X1",
+            "brickSize": null
+          },
+          {
+            "element": "306921",
+            "quantity": 6,
+            "legoColour": "Bright Red",
+            "colour": "Red",
+            "category": "Plates",
+            "design": "3069",
+            "name": "FLAT TILE 1X2",
+            "brickSize": null
+          },
+          {
+            "element": "362321",
+            "quantity": 2,
+            "legoColour": "Bright Red",
+            "colour": "Red",
+            "category": "Plates",
+            "design": "3623",
+            "name": "PLATE 1X3",
+            "brickSize": null
+          },
+          {
+            "element": "370021",
+            "quantity": 2,
+            "legoColour": "Bright Red",
+            "colour": "Red",
+            "category": "Bricks",
+            "design": "3700",
+            "name": "TECHNIC BRICK 1X2, Ã˜4.9",
+            "brickSize": null
+          },
+          {
+            "element": "4121934",
+            "quantity": 4,
+            "legoColour": "Bright Red",
+            "colour": "Red",
+            "category": "Bricks",
+            "design": "3040",
+            "name": "ROOF TILE 1X2/45Â°",
+            "brickSize": null
+          },
+          {
+            "element": "4144302",
+            "quantity": 2,
+            "legoColour": "Bright Red",
+            "colour": "Red",
+            "category": "Plates",
+            "design": "3958",
+            "name": "PLATE 6X6",
+            "brickSize": null
+          },
+          {
+            "element": "4558886",
+            "quantity": 4,
+            "legoColour": "Bright Red",
+            "colour": "Red",
+            "category": "Bricks",
+            "design": "87087",
+            "name": "BRICK 1X1 W. 1 KNOB",
+            "brickSize": null
+          },
+          {
+            "element": "4610843",
+            "quantity": 2,
+            "legoColour": "Bright Red",
+            "colour": "Red",
+            "category": "Bricks",
+            "design": "87081",
+            "name": "BRICK 4X4 ROUND W. Ã˜4.9 W/ CLICK",
+            "brickSize": null
+          },
+          {
+            "element": "4650646",
+            "quantity": 4,
+            "legoColour": "Bright Red",
+            "colour": "Red",
+            "category": "Bricks",
+            "design": "92947",
+            "name": "PROFILE BRICK Ã˜15.83 W. CROSS",
+            "brickSize": null
+          },
+          {
+            "element": "4651524",
+            "quantity": 2,
+            "legoColour": "Bright Red",
+            "colour": "Red",
+            "category": "Bricks",
+            "design": "85984",
+            "name": "ROOF TILE 1 X 2 X 2/3, ABS",
+            "brickSize": null
+          },
+          {
+            "element": "6036408",
+            "quantity": 2,
+            "legoColour": "Bright Red",
+            "colour": "Red",
+            "category": "Bricks",
+            "design": "93888",
+            "name": "BRICK 2X8",
+            "brickSize": "2x8"
+          },
+          {
+            "element": "6206148",
+            "quantity": 4,
+            "legoColour": "Bright Red",
+            "colour": "Red",
+            "category": "Animals & Nature",
+            "design": "24866",
+            "name": "FLOWER 1X1",
+            "brickSize": null
+          },
+          {
+            "element": "6289870",
+            "quantity": 2,
+            "legoColour": "Bright Red",
+            "colour": "Red",
+            "category": "Bricks",
+            "design": "33243",
+            "name": "BOW BRICK 1X3X2",
+            "brickSize": null
+          },
+          {
+            "element": "6347308",
+            "quantity": 2,
+            "legoColour": "Bright Red",
+            "colour": "Red",
+            "category": "Plates",
+            "design": "44861",
+            "name": "PLATE 1X2 W. VERTICAL GRIP",
+            "brickSize": null
+          },
+          {
+            "element": "6544439",
+            "quantity": 2,
+            "legoColour": "Bright Red",
+            "colour": "Red",
+            "category": "Bricks",
+            "design": "5841",
+            "name": "BRICK, 1X2X1, BOW, W/ CUTOUT",
+            "brickSize": null
+          },
+          {
+            "element": "300124",
+            "quantity": 4,
+            "legoColour": "Bright Yellow",
+            "colour": "Yellow",
+            "category": "Bricks",
+            "design": "3001",
+            "name": "BRICK 2X4",
+            "brickSize": "2x4"
+          },
+          {
+            "element": "300324",
+            "quantity": 6,
+            "legoColour": "Bright Yellow",
+            "colour": "Yellow",
+            "category": "Bricks",
+            "design": "3003",
+            "name": "BRICK 2X2",
+            "brickSize": "2x2"
+          },
+          {
+            "element": "300424",
+            "quantity": 8,
+            "legoColour": "Bright Yellow",
+            "colour": "Yellow",
+            "category": "Bricks",
+            "design": "3004",
+            "name": "BRICK 1X2",
+            "brickSize": "1x2"
+          },
+          {
+            "element": "300524",
+            "quantity": 4,
+            "legoColour": "Bright Yellow",
+            "colour": "Yellow",
+            "category": "Bricks",
+            "design": "3005",
+            "name": "BRICK 1X1",
+            "brickSize": "1x1"
+          },
+          {
+            "element": "301024",
+            "quantity": 2,
+            "legoColour": "Bright Yellow",
+            "colour": "Yellow",
+            "category": "Bricks",
+            "design": "3010",
+            "name": "BRICK 1X4",
+            "brickSize": "1x4"
+          },
+          {
+            "element": "302024",
+            "quantity": 2,
+            "legoColour": "Bright Yellow",
+            "colour": "Yellow",
+            "category": "Plates",
+            "design": "3020",
+            "name": "PLATE 2X4",
+            "brickSize": null
+          },
+          {
+            "element": "302224",
+            "quantity": 2,
+            "legoColour": "Bright Yellow",
+            "colour": "Yellow",
+            "category": "Plates",
+            "design": "3022",
+            "name": "PLATE 2X2",
+            "brickSize": null
+          },
+          {
+            "element": "306224",
+            "quantity": 4,
+            "legoColour": "Bright Yellow",
+            "colour": "Yellow",
+            "category": "Bricks",
+            "design": "3062",
+            "name": "ROUND BRICK 1X1",
+            "brickSize": null
+          },
+          {
+            "element": "306924",
+            "quantity": 2,
+            "legoColour": "Bright Yellow",
+            "colour": "Yellow",
+            "category": "Plates",
+            "design": "3069",
+            "name": "FLAT TILE 1X2",
+            "brickSize": null
+          },
+          {
+            "element": "329824",
+            "quantity": 2,
+            "legoColour": "Bright Yellow",
+            "colour": "Yellow",
+            "category": "Bricks",
+            "design": "3298",
+            "name": "ROOF TILE 2X3/25Â°",
+            "brickSize": null
+          },
+          {
+            "element": "366024",
+            "quantity": 4,
+            "legoColour": "Bright Yellow",
+            "colour": "Yellow",
+            "category": "Bricks",
+            "design": "3660",
+            "name": "ROOF TILE 2X2/45 INV.",
+            "brickSize": null
+          },
+          {
+            "element": "379524",
+            "quantity": 2,
+            "legoColour": "Bright Yellow",
+            "colour": "Yellow",
+            "category": "Plates",
+            "design": "3795",
+            "name": "PLATE 2X6",
+            "brickSize": null
+          },
+          {
+            "element": "621524",
+            "quantity": 2,
+            "legoColour": "Bright Yellow",
+            "colour": "Yellow",
+            "category": "Bricks",
+            "design": "6215",
+            "name": "BRICK 2X3 W. ARCH",
+            "brickSize": null
+          },
+          {
+            "element": "4121965",
+            "quantity": 4,
+            "legoColour": "Bright Yellow",
+            "colour": "Yellow",
+            "category": "Bricks",
+            "design": "3040",
+            "name": "ROOF TILE 1X2/45Â°",
+            "brickSize": null
+          },
+          {
+            "element": "4501232",
+            "quantity": 2,
+            "legoColour": "Bright Yellow",
+            "colour": "Yellow",
+            "category": "Plates",
+            "design": "48336",
+            "name": "PLATE 1X2 W. STICK 3.18",
+            "brickSize": null
+          },
+          {
+            "element": "4550348",
+            "quantity": 2,
+            "legoColour": "Bright Yellow",
+            "colour": "Yellow",
+            "category": "Bricks",
+            "design": "85984",
+            "name": "ROOF TILE 1 X 2 X 2/3, ABS",
+            "brickSize": null
+          },
+          {
+            "element": "4624985",
+            "quantity": 4,
+            "legoColour": "Bright Yellow",
+            "colour": "Yellow",
+            "category": "Bricks",
+            "design": "87087",
+            "name": "BRICK 1X1 W. 1 KNOB",
+            "brickSize": null
+          },
+          {
+            "element": "6064227",
+            "quantity": 6,
+            "legoColour": "Bright Yellow",
+            "colour": "Yellow",
+            "category": "Bricks",
+            "design": "85080",
+            "name": "BRICK 2X2W.INSIDE AND OUTS.BOW",
+            "brickSize": null
+          },
+          {
+            "element": "6248971",
+            "quantity": 6,
+            "legoColour": "Bright Yellow",
+            "colour": "Yellow",
+            "category": "Plates",
+            "design": "35480",
+            "name": "PLATE 1X2, ROUNDED, NO. 1",
+            "brickSize": null
+          },
+          {
+            "element": "6284577",
+            "quantity": 2,
+            "legoColour": "Bright Yellow",
+            "colour": "Yellow",
+            "category": "Plates",
+            "design": "35381",
+            "name": "FLAT TILE 1X1, ROUND",
+            "brickSize": null
+          },
+          {
+            "element": "6297284",
+            "quantity": 4,
+            "legoColour": "Bright Yellow",
+            "colour": "Yellow",
+            "category": "Bricks",
+            "design": "37352",
+            "name": "BRICK 1X2, OUTSIDE HALF BOW",
+            "brickSize": null
+          },
+          {
+            "element": "6299813",
+            "quantity": 4,
+            "legoColour": "Bright Yellow",
+            "colour": "Yellow",
+            "category": "Animals & Nature",
+            "design": "24866",
+            "name": "FLOWER 1X1",
+            "brickSize": null
+          },
+          {
+            "element": "6388484",
+            "quantity": 2,
+            "legoColour": "Bright Yellow",
+            "colour": "Yellow",
+            "category": "Bricks",
+            "design": "67810",
+            "name": "BRICK W/ BOW 2X2X1 1/3",
+            "brickSize": null
+          },
+          {
+            "element": "6441088",
+            "quantity": 2,
+            "legoColour": "Bright Yellow",
+            "colour": "Yellow",
+            "category": "Bricks",
+            "design": "60481",
+            "name": "ROOF TILE 2X1X2",
+            "brickSize": null
+          },
+          {
+            "element": "6544438",
+            "quantity": 2,
+            "legoColour": "Bright Yellow",
+            "colour": "Yellow",
+            "category": "Bricks",
+            "design": "5841",
+            "name": "BRICK, 1X2X1, BOW, W/ CUTOUT",
+            "brickSize": null
+          },
+          {
+            "element": "6546606",
+            "quantity": 2,
+            "legoColour": "Bright Yellow",
+            "colour": "Yellow",
+            "category": "Bricks",
+            "design": "113556",
+            "name": "BRICK 1X2, NO. 134",
+            "brickSize": null
+          },
+          {
+            "element": "4164022",
+            "quantity": 8,
+            "legoColour": "Bright Yellowish Green",
+            "colour": "Lime",
+            "category": "Bricks",
+            "design": "3004",
+            "name": "BRICK 1X2",
+            "brickSize": "1x2"
+          },
+          {
+            "element": "4165967",
+            "quantity": 4,
+            "legoColour": "Bright Yellowish Green",
+            "colour": "Lime",
+            "category": "Bricks",
+            "design": "3001",
+            "name": "BRICK 2X4",
+            "brickSize": "2x4"
+          },
+          {
+            "element": "4187743",
+            "quantity": 2,
+            "legoColour": "Bright Yellowish Green",
+            "colour": "Lime",
+            "category": "Plates",
+            "design": "3710",
+            "name": "PLATE 1X4",
+            "brickSize": null
+          },
+          {
+            "element": "4212454",
+            "quantity": 4,
+            "legoColour": "Bright Yellowish Green",
+            "colour": "Lime",
+            "category": "Bricks",
+            "design": "3062",
+            "name": "ROUND BRICK 1X1",
+            "brickSize": null
+          },
+          {
+            "element": "4220632",
+            "quantity": 6,
+            "legoColour": "Bright Yellowish Green",
+            "colour": "Lime",
+            "category": "Bricks",
+            "design": "3003",
+            "name": "BRICK 2X2",
+            "brickSize": "2x2"
+          },
+          {
+            "element": "4220634",
+            "quantity": 4,
+            "legoColour": "Bright Yellowish Green",
+            "colour": "Lime",
+            "category": "Bricks",
+            "design": "3005",
+            "name": "BRICK 1X1",
+            "brickSize": "1x1"
+          },
+          {
+            "element": "4234716",
+            "quantity": 2,
+            "legoColour": "Bright Yellowish Green",
+            "colour": "Lime",
+            "category": "Bricks",
+            "design": "3010",
+            "name": "BRICK 1X4",
+            "brickSize": "1x4"
+          },
+          {
+            "element": "4504850",
+            "quantity": 2,
+            "legoColour": "Bright Yellowish Green",
+            "colour": "Lime",
+            "category": "Plates",
+            "design": "3031",
+            "name": "PLATE 4X4",
+            "brickSize": null
+          },
+          {
+            "element": "4537936",
+            "quantity": 2,
+            "legoColour": "Bright Yellowish Green",
+            "colour": "Lime",
+            "category": "Plates",
+            "design": "3020",
+            "name": "PLATE 2X4",
+            "brickSize": null
+          },
+          {
+            "element": "4537937",
+            "quantity": 2,
+            "legoColour": "Bright Yellowish Green",
+            "colour": "Lime",
+            "category": "Plates",
+            "design": "3022",
+            "name": "PLATE 2X2",
+            "brickSize": null
+          },
+          {
+            "element": "4617069",
+            "quantity": 2,
+            "legoColour": "Bright Yellowish Green",
+            "colour": "Lime",
+            "category": "Bricks",
+            "design": "93273",
+            "name": "PLATE W. BOW 1X4X2/3",
+            "brickSize": null
+          },
+          {
+            "element": "4621548",
+            "quantity": 2,
+            "legoColour": "Bright Yellowish Green",
+            "colour": "Lime",
+            "category": "Plates",
+            "design": "3795",
+            "name": "PLATE 2X6",
+            "brickSize": null
+          },
+          {
+            "element": "4650630",
+            "quantity": 4,
+            "legoColour": "Bright Yellowish Green",
+            "colour": "Lime",
+            "category": "Bricks",
+            "design": "3039",
+            "name": "ROOF TILE 2X2/45Â°",
+            "brickSize": null
+          },
+          {
+            "element": "6025026",
+            "quantity": 2,
+            "legoColour": "Bright Yellowish Green",
+            "colour": "Lime",
+            "category": "Bricks",
+            "design": "85984",
+            "name": "ROOF TILE 1 X 2 X 2/3, ABS",
+            "brickSize": null
+          },
+          {
+            "element": "6056291",
+            "quantity": 2,
+            "legoColour": "Bright Yellowish Green",
+            "colour": "Lime",
+            "category": "Plates",
+            "design": "87580",
+            "name": "PLATE 2X2 W 1 KNOB",
+            "brickSize": null
+          },
+          {
+            "element": "6073026",
+            "quantity": 4,
+            "legoColour": "Bright Yellowish Green",
+            "colour": "Lime",
+            "category": "Bricks",
+            "design": "87087",
+            "name": "BRICK 1X1 W. 1 KNOB",
+            "brickSize": null
+          },
+          {
+            "element": "6208291",
+            "quantity": 2,
+            "legoColour": "Bright Yellowish Green",
+            "colour": "Lime",
+            "category": "Bricks",
+            "design": "11211",
+            "name": "BRICK 1X2 W. 2 KNOBS",
+            "brickSize": null
+          },
+          {
+            "element": "6250319",
+            "quantity": 2,
+            "legoColour": "Bright Yellowish Green",
+            "colour": "Lime",
+            "category": "Bricks",
+            "design": "30165",
+            "name": "BRICK 2X2 W. BOW AND KNOBS",
+            "brickSize": null
+          },
+          {
+            "element": "6286831",
+            "quantity": 4,
+            "legoColour": "Bright Yellowish Green",
+            "colour": "Lime",
+            "category": "Animals & Nature",
+            "design": "32607",
+            "name": "PLANT, W/ PLATE 1X1, NO. 1",
+            "brickSize": null
+          },
+          {
+            "element": "6310290",
+            "quantity": 4,
+            "legoColour": "Bright Yellowish Green",
+            "colour": "Lime",
+            "category": "Bricks",
+            "design": "37352",
+            "name": "BRICK 1X2, OUTSIDE HALF BOW",
+            "brickSize": null
+          },
+          {
+            "element": "6312452",
+            "quantity": 6,
+            "legoColour": "Bright Yellowish Green",
+            "colour": "Lime",
+            "category": "Bricks",
+            "design": "49307",
+            "name": "PLATE 1X1X2/3, OUTSIDE BOW",
+            "brickSize": null
+          },
+          {
+            "element": "6396466",
+            "quantity": 1,
+            "legoColour": "Bright Yellowish Green",
+            "colour": "Lime",
+            "category": "Plates",
+            "design": "91405",
+            "name": "PLATE 16X16",
+            "brickSize": null
+          },
+          {
+            "element": "6429057",
+            "quantity": 2,
+            "legoColour": "Bright Yellowish Green",
+            "colour": "Lime",
+            "category": "Bricks",
+            "design": "3262",
+            "name": "FINAL BRICK 2X2",
+            "brickSize": null
+          },
+          {
+            "element": "6522218",
+            "quantity": 2,
+            "legoColour": "Bright Yellowish Green",
+            "colour": "Lime",
+            "category": "Bricks",
+            "design": "5174",
+            "name": "BRICK 2X4, INVERTED, OUTSIDE BOW",
+            "brickSize": null
+          },
+          {
+            "element": "4619513",
+            "quantity": 2,
+            "legoColour": "Medium Azur",
+            "colour": "Medium Azure",
+            "category": "Plates",
+            "design": "3021",
+            "name": "PLATE 2X3",
+            "brickSize": null
+          },
+          {
+            "element": "4619652",
+            "quantity": 4,
+            "legoColour": "Medium Azur",
+            "colour": "Medium Azure",
+            "category": "Bricks",
+            "design": "3005",
+            "name": "BRICK 1X1",
+            "brickSize": "1x1"
+          },
+          {
+            "element": "4619655",
+            "quantity": 4,
+            "legoColour": "Medium Azur",
+            "colour": "Medium Azure",
+            "category": "Bricks",
+            "design": "3040",
+            "name": "ROOF TILE 1X2/45Â°",
+            "brickSize": null
+          },
+          {
+            "element": "4620909",
+            "quantity": 4,
+            "legoColour": "Medium Azur",
+            "colour": "Medium Azure",
+            "category": "Bricks",
+            "design": "3062",
+            "name": "ROUND BRICK 1X1",
+            "brickSize": null
+          },
+          {
+            "element": "4625629",
+            "quantity": 8,
+            "legoColour": "Medium Azur",
+            "colour": "Medium Azure",
+            "category": "Bricks",
+            "design": "3001",
+            "name": "BRICK 2X4",
+            "brickSize": "2x4"
+          },
+          {
+            "element": "4649741",
+            "quantity": 2,
+            "legoColour": "Medium Azur",
+            "colour": "Medium Azure",
+            "category": "Plates",
+            "design": "3069",
+            "name": "FLAT TILE 1X2",
+            "brickSize": null
+          },
+          {
+            "element": "4653970",
+            "quantity": 6,
+            "legoColour": "Medium Azur",
+            "colour": "Medium Azure",
+            "category": "Bricks",
+            "design": "3003",
+            "name": "BRICK 2X2",
+            "brickSize": "2x2"
+          },
+          {
+            "element": "6022011",
+            "quantity": 1,
+            "legoColour": "Medium Azur",
+            "colour": "Medium Azure",
+            "category": "Plates",
+            "design": "91405",
+            "name": "PLATE 16X16",
+            "brickSize": null
+          },
+          {
+            "element": "6036238",
+            "quantity": 6,
+            "legoColour": "Medium Azur",
+            "colour": "Medium Azure",
+            "category": "Bricks",
+            "design": "3010",
+            "name": "BRICK 1X4",
+            "brickSize": "1x4"
+          },
+          {
+            "element": "6070756",
+            "quantity": 4,
+            "legoColour": "Medium Azur",
+            "colour": "Medium Azure",
+            "category": "Bricks",
+            "design": "3660",
+            "name": "ROOF TILE 2X2/45 INV.",
+            "brickSize": null
+          },
+          {
+            "element": "6092674",
+            "quantity": 8,
+            "legoColour": "Medium Azur",
+            "colour": "Medium Azure",
+            "category": "Bricks",
+            "design": "3004",
+            "name": "BRICK 1X2",
+            "brickSize": "1x2"
+          },
+          {
+            "element": "6097444",
+            "quantity": 2,
+            "legoColour": "Medium Azur",
+            "colour": "Medium Azure",
+            "category": "Bricks",
+            "design": "85984",
+            "name": "ROOF TILE 1 X 2 X 2/3, ABS",
+            "brickSize": null
+          },
+          {
+            "element": "6102828",
+            "quantity": 2,
+            "legoColour": "Medium Azur",
+            "colour": "Medium Azure",
+            "category": "Plates",
+            "design": "60474",
+            "name": "PLATE 4X4 ROUND W. SNAP",
+            "brickSize": null
+          },
+          {
+            "element": "6126090",
+            "quantity": 2,
+            "legoColour": "Medium Azur",
+            "colour": "Medium Azure",
+            "category": "Plates",
+            "design": "23893",
+            "name": "PLATE 2X2 W 1 KNOB",
+            "brickSize": null
+          },
+          {
+            "element": "6146926",
+            "quantity": 2,
+            "legoColour": "Medium Azur",
+            "colour": "Medium Azure",
+            "category": "Plates",
+            "design": "3795",
+            "name": "PLATE 2X6",
+            "brickSize": null
+          },
+          {
+            "element": "6236578",
+            "quantity": 4,
+            "legoColour": "Medium Azur",
+            "colour": "Medium Azure",
+            "category": "Bricks",
+            "design": "37352",
+            "name": "BRICK 1X2, OUTSIDE HALF BOW",
+            "brickSize": null
+          },
+          {
+            "element": "6348142",
+            "quantity": 2,
+            "legoColour": "Medium Azur",
+            "colour": "Medium Azure",
+            "category": "Bricks",
+            "design": "11211",
+            "name": "BRICK 1X2 W. 2 KNOBS",
+            "brickSize": null
+          },
+          {
+            "element": "6354660",
+            "quantity": 2,
+            "legoColour": "Medium Azur",
+            "colour": "Medium Azure",
+            "category": "Plates",
+            "design": "42923",
+            "name": "PLATE 2X1 W/HOLDER,VERTICAL",
+            "brickSize": null
+          },
+          {
+            "element": "6423262",
+            "quantity": 2,
+            "legoColour": "Medium Azur",
+            "colour": "Medium Azure",
+            "category": "Plates",
+            "design": "3030",
+            "name": "PLATE 4X10",
+            "brickSize": null
+          },
+          {
+            "element": "6544437",
+            "quantity": 2,
+            "legoColour": "Medium Azur",
+            "colour": "Medium Azure",
+            "category": "Bricks",
+            "design": "5841",
+            "name": "BRICK, 1X2X1, BOW, W/ CUTOUT",
+            "brickSize": null
+          },
+          {
+            "element": "4619516",
+            "quantity": 2,
+            "legoColour": "Medium Lavender",
+            "colour": "Medium Lavender",
+            "category": "Plates",
+            "design": "3020",
+            "name": "PLATE 2X4",
+            "brickSize": null
+          },
+          {
+            "element": "4623598",
+            "quantity": 8,
+            "legoColour": "Medium Lavender",
+            "colour": "Medium Lavender",
+            "category": "Bricks",
+            "design": "3004",
+            "name": "BRICK 1X2",
+            "brickSize": "1x2"
+          },
+          {
+            "element": "4651903",
+            "quantity": 4,
+            "legoColour": "Medium Lavender",
+            "colour": "Medium Lavender",
+            "category": "Bricks",
+            "design": "3005",
+            "name": "BRICK 1X1",
+            "brickSize": "1x1"
+          },
+          {
+            "element": "4655173",
+            "quantity": 8,
+            "legoColour": "Medium Lavender",
+            "colour": "Medium Lavender",
+            "category": "Bricks",
+            "design": "3001",
+            "name": "BRICK 2X4",
+            "brickSize": "2x4"
+          },
+          {
+            "element": "6022023",
+            "quantity": 10,
+            "legoColour": "Medium Lavender",
+            "colour": "Medium Lavender",
+            "category": "Bricks",
+            "design": "3039",
+            "name": "ROOF TILE 2X2/45Â°",
+            "brickSize": null
+          },
+          {
+            "element": "6107188",
+            "quantity": 2,
+            "legoColour": "Medium Lavender",
+            "colour": "Medium Lavender",
+            "category": "Bricks",
+            "design": "3010",
+            "name": "BRICK 1X4",
+            "brickSize": "1x4"
+          },
+          {
+            "element": "6125776",
+            "quantity": 4,
+            "legoColour": "Medium Lavender",
+            "colour": "Medium Lavender",
+            "category": "Bricks",
+            "design": "87087",
+            "name": "BRICK 1X1 W. 1 KNOB",
+            "brickSize": null
+          },
+          {
+            "element": "6152645",
+            "quantity": 2,
+            "legoColour": "Medium Lavender",
+            "colour": "Medium Lavender",
+            "category": "Plates",
+            "design": "3069",
+            "name": "FLAT TILE 1X2",
+            "brickSize": null
+          },
+          {
+            "element": "6177195",
+            "quantity": 2,
+            "legoColour": "Medium Lavender",
+            "colour": "Medium Lavender",
+            "category": "Plates",
+            "design": "87580",
+            "name": "PLATE 2X2 W 1 KNOB",
+            "brickSize": null
+          },
+          {
+            "element": "6209684",
+            "quantity": 4,
+            "legoColour": "Medium Lavender",
+            "colour": "Medium Lavender",
+            "category": "Animals & Nature",
+            "design": "24866",
+            "name": "FLOWER 1X1",
+            "brickSize": null
+          },
+          {
+            "element": "6210460",
+            "quantity": 4,
+            "legoColour": "Medium Lavender",
+            "colour": "Medium Lavender",
+            "category": "Animals & Nature",
+            "design": "32607",
+            "name": "PLANT, W/ PLATE 1X1, NO. 1",
+            "brickSize": null
+          },
+          {
+            "element": "6212388",
+            "quantity": 2,
+            "legoColour": "Medium Lavender",
+            "colour": "Medium Lavender",
+            "category": "Bricks",
+            "design": "6215",
+            "name": "BRICK 2X3 W. ARCH",
+            "brickSize": null
+          },
+          {
+            "element": "6335182",
+            "quantity": 2,
+            "legoColour": "Medium Lavender",
+            "colour": "Medium Lavender",
+            "category": "Bricks",
+            "design": "85984",
+            "name": "ROOF TILE 1 X 2 X 2/3, ABS",
+            "brickSize": null
+          },
+          {
+            "element": "6482110",
+            "quantity": 4,
+            "legoColour": "Medium Lavender",
+            "colour": "Medium Lavender",
+            "category": "Bricks",
+            "design": "59900",
+            "name": "NOSE CONE SMALL 1X1",
+            "brickSize": null
+          },
+          {
+            "element": "6537998",
+            "quantity": 4,
+            "legoColour": "Medium Lavender",
+            "colour": "Medium Lavender",
+            "category": "Bricks",
+            "design": "86876",
+            "name": "BRICK 1X2 W/ 1 KNOB",
+            "brickSize": null
+          },
+          {
+            "element": "6537999",
+            "quantity": 6,
+            "legoColour": "Medium Lavender",
+            "colour": "Medium Lavender",
+            "category": "Bricks",
+            "design": "30165",
+            "name": "BRICK 2X2 W. BOW AND KNOBS",
+            "brickSize": null
+          },
+          {
+            "element": "6544440",
+            "quantity": 2,
+            "legoColour": "Medium Lavender",
+            "colour": "Medium Lavender",
+            "category": "Bricks",
+            "design": "5841",
+            "name": "BRICK, 1X2X1, BOW, W/ CUTOUT",
+            "brickSize": null
+          },
+          {
+            "element": "6545844",
+            "quantity": 6,
+            "legoColour": "Medium Lavender",
+            "colour": "Medium Lavender",
+            "category": "Bricks",
+            "design": "3003",
+            "name": "BRICK 2X2",
+            "brickSize": "2x2"
+          },
+          {
+            "element": "6546605",
+            "quantity": 2,
+            "legoColour": "Medium Lavender",
+            "colour": "Medium Lavender",
+            "category": "Bricks",
+            "design": "113555",
+            "name": "BRICK 1X2, NO. 133",
+            "brickSize": null
+          },
+          {
+            "element": "4651231",
+            "quantity": 8,
+            "legoColour": "Medium Nougat",
+            "colour": "Medium Nougat",
+            "category": "Bricks",
+            "design": "30136",
+            "name": "PALISADE BRICK 1X2",
+            "brickSize": null
+          },
+          {
+            "element": "6057986",
+            "quantity": 4,
+            "legoColour": "Medium Nougat",
+            "colour": "Medium Nougat",
+            "category": "Bricks",
+            "design": "3005",
+            "name": "BRICK 1X1",
+            "brickSize": "1x1"
+          },
+          {
+            "element": "6058085",
+            "quantity": 6,
+            "legoColour": "Medium Nougat",
+            "colour": "Medium Nougat",
+            "category": "Bricks",
+            "design": "3003",
+            "name": "BRICK 2X2",
+            "brickSize": "2x2"
+          },
+          {
+            "element": "6135191",
+            "quantity": 4,
+            "legoColour": "Medium Nougat",
+            "colour": "Medium Nougat",
+            "category": "Bricks",
+            "design": "3001",
+            "name": "BRICK 2X4",
+            "brickSize": "2x4"
+          },
+          {
+            "element": "6167641",
+            "quantity": 6,
+            "legoColour": "Medium Nougat",
+            "colour": "Medium Nougat",
+            "category": "Plates",
+            "design": "6141",
+            "name": "PLATE 1X1 ROUND",
+            "brickSize": null
+          },
+          {
+            "element": "6167690",
+            "quantity": 2,
+            "legoColour": "Medium Nougat",
+            "colour": "Medium Nougat",
+            "category": "Bricks",
+            "design": "54200",
+            "name": "ROOF TILE 1X1X2/3, ABS",
+            "brickSize": null
+          },
+          {
+            "element": "6218358",
+            "quantity": 2,
+            "legoColour": "Medium Nougat",
+            "colour": "Medium Nougat",
+            "category": "Bricks",
+            "design": "85984",
+            "name": "ROOF TILE 1 X 2 X 2/3, ABS",
+            "brickSize": null
+          },
+          {
+            "element": "6218360",
+            "quantity": 6,
+            "legoColour": "Medium Nougat",
+            "colour": "Medium Nougat",
+            "category": "Plates",
+            "design": "3023",
+            "name": "PLATE 1X2",
+            "brickSize": null
+          },
+          {
+            "element": "6223183",
+            "quantity": 2,
+            "legoColour": "Medium Nougat",
+            "colour": "Medium Nougat",
+            "category": "Bricks",
+            "design": "3010",
+            "name": "BRICK 1X4",
+            "brickSize": "1x4"
+          },
+          {
+            "element": "6300103",
+            "quantity": 4,
+            "legoColour": "Medium Nougat",
+            "colour": "Medium Nougat",
+            "category": "Bricks",
+            "design": "3062",
+            "name": "ROUND BRICK 1X1",
+            "brickSize": null
+          },
+          {
+            "element": "6313600",
+            "quantity": 2,
+            "legoColour": "Medium Nougat",
+            "colour": "Medium Nougat",
+            "category": "Plates",
+            "design": "3795",
+            "name": "PLATE 2X6",
+            "brickSize": null
+          },
+          {
+            "element": "6334102",
+            "quantity": 4,
+            "legoColour": "Medium Nougat",
+            "colour": "Medium Nougat",
+            "category": "Bricks",
+            "design": "37352",
+            "name": "BRICK 1X2, OUTSIDE HALF BOW",
+            "brickSize": null
+          },
+          {
+            "element": "6356566",
+            "quantity": 2,
+            "legoColour": "Medium Nougat",
+            "colour": "Medium Nougat",
+            "category": "Bricks",
+            "design": "11477",
+            "name": "PLATE W. BOW 1X2X2/3",
+            "brickSize": null
+          },
+          {
+            "element": "6401015",
+            "quantity": 6,
+            "legoColour": "Medium Nougat",
+            "colour": "Medium Nougat",
+            "category": "Bricks",
+            "design": "86876",
+            "name": "BRICK 1X2 W/ 1 KNOB",
+            "brickSize": null
+          },
+          {
+            "element": "6468852",
+            "quantity": 2,
+            "legoColour": "Medium Nougat",
+            "colour": "Medium Nougat",
+            "category": "Bricks",
+            "design": "5174",
+            "name": "BRICK 2X4, INVERTED, OUTSIDE BOW",
+            "brickSize": null
+          },
+          {
+            "element": "6473652",
+            "quantity": 2,
+            "legoColour": "Medium Nougat",
+            "colour": "Medium Nougat",
+            "category": "Animals & Nature",
+            "design": "80497",
+            "name": "ELEPHANT TRUNK",
+            "brickSize": null
+          },
+          {
+            "element": "6481373",
+            "quantity": 4,
+            "legoColour": "Medium Nougat",
+            "colour": "Medium Nougat",
+            "category": "Bricks",
+            "design": "92947",
+            "name": "PROFILE BRICK Ã˜15.83 W. CROSS",
+            "brickSize": null
+          },
+          {
+            "element": "6499713",
+            "quantity": 4,
+            "legoColour": "Medium Nougat",
+            "colour": "Medium Nougat",
+            "category": "Bricks",
+            "design": "78666",
+            "name": "BRICK 1X2, OUTSIDE HALF ARCH, NO. 1",
+            "brickSize": null
+          },
+          {
+            "element": "6327402",
+            "quantity": 2,
+            "legoColour": "Multicombination",
+            "colour": "Multicombination",
+            "category": "Cables, Hoses & Strings",
+            "design": "72375",
+            "name": "SPIRAL TUBE W/ TUBE STUD",
+            "brickSize": null
+          },
+          {
+            "element": "6482959",
+            "quantity": 2,
+            "legoColour": "Multicombination",
+            "colour": "Multicombination",
+            "category": "Vehicles & Transportation",
+            "design": "67688",
+            "name": "BEARING ELEMENT 2X2, SINGLE",
+            "brickSize": null
+          },
+          {
+            "element": "6482961",
+            "quantity": 8,
+            "legoColour": "Multicombination",
+            "colour": "Multicombination",
+            "category": "Vehicles & Transportation",
+            "design": "67687",
+            "name": "BEARING ELEMENT 2X2, DOUBLE",
+            "brickSize": null
+          },
+          {
+            "element": "6004345",
+            "quantity": 2,
+            "legoColour": "Silver Metallic",
+            "colour": "Silver Metallic",
+            "category": "Minifigure Accessories",
+            "design": "10187",
+            "name": "CLAWS",
+            "brickSize": null
+          },
+          {
+            "element": "6514052",
+            "quantity": 4,
+            "legoColour": "Transparent",
+            "colour": "Clear",
+            "category": "Plates",
+            "design": "34823",
+            "name": "PLATE 1X1 ROUND",
+            "brickSize": null
+          },
+          {
+            "element": "6514262",
+            "quantity": 2,
+            "legoColour": "Transparent",
+            "colour": "Clear",
+            "category": "Bricks",
+            "design": "35743",
+            "name": "BRICK 1X2 W/O PIN",
+            "brickSize": null
+          },
+          {
+            "element": "6514053",
+            "quantity": 2,
+            "legoColour": "Transparent Bright Green",
+            "colour": "Transparent Bright Green",
+            "category": "Plates",
+            "design": "34823",
+            "name": "PLATE 1X1 ROUND",
+            "brickSize": null
+          },
+          {
+            "element": "6167741",
+            "quantity": 2,
+            "legoColour": "Transparent Bright Orange",
+            "colour": "Transparent Bright Orange",
+            "category": "Minifigure Accessories",
+            "design": "28618",
+            "name": "DRAGON'S FIRE",
+            "brickSize": null
+          },
+          {
+            "element": "6167739",
+            "quantity": 2,
+            "legoColour": "Transparent Light Blue",
+            "colour": "Translucent light blue",
+            "category": "Minifigure Accessories",
+            "design": "28618",
+            "name": "DRAGON'S FIRE",
+            "brickSize": null
+          },
+          {
+            "element": "6514027",
+            "quantity": 2,
+            "legoColour": "Transparent Light Blue",
+            "colour": "Translucent light blue",
+            "category": "Bricks",
+            "design": "28701",
+            "name": "NOSE CONE SMALL 1X1",
+            "brickSize": null
+          },
+          {
+            "element": "6514058",
+            "quantity": 4,
+            "legoColour": "Transparent Light Blue",
+            "colour": "Translucent light blue",
+            "category": "Plates",
+            "design": "34823",
+            "name": "PLATE 1X1 ROUND",
+            "brickSize": null
+          },
+          {
+            "element": "6514261",
+            "quantity": 2,
+            "legoColour": "Transparent Light Blue",
+            "colour": "Translucent light blue",
+            "category": "Plates",
+            "design": "35403",
+            "name": "FLAT TILE 1X1",
+            "brickSize": null
+          },
+          {
+            "element": "6514051",
+            "quantity": 2,
+            "legoColour": "Transparent Red",
+            "colour": "Transparent Red",
+            "category": "Plates",
+            "design": "34823",
+            "name": "PLATE 1X1 ROUND",
+            "brickSize": null
+          },
+          {
+            "element": "6581817",
+            "quantity": 2,
+            "legoColour": "Transparent Red",
+            "colour": "Transparent Red",
+            "category": "Plates",
+            "design": "35403",
+            "name": "FLAT TILE 1X1",
+            "brickSize": null
+          },
+          {
+            "element": "6514056",
+            "quantity": 2,
+            "legoColour": "Transparent Yellow",
+            "colour": "Translucent yellow",
+            "category": "Plates",
+            "design": "34823",
+            "name": "PLATE 1X1 ROUND",
+            "brickSize": null
+          },
+          {
+            "element": "241201",
+            "quantity": 8,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "2412",
+            "name": "RADIATOR GRILLE 1X2",
+            "brickSize": null
+          },
+          {
+            "element": "244501",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "2445",
+            "name": "PLATE 2X12",
+            "brickSize": null
+          },
+          {
+            "element": "287701",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Bricks",
+            "design": "2877",
+            "name": "PROFILE BRICK 1X2",
+            "brickSize": null
+          },
+          {
+            "element": "300101",
+            "quantity": 4,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Bricks",
+            "design": "3001",
+            "name": "BRICK 2X4",
+            "brickSize": "2x4"
+          },
+          {
+            "element": "300301",
+            "quantity": 6,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Bricks",
+            "design": "3003",
+            "name": "BRICK 2X2",
+            "brickSize": "2x2"
+          },
+          {
+            "element": "300401",
+            "quantity": 4,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Bricks",
+            "design": "3004",
+            "name": "BRICK 1X2",
+            "brickSize": "1x2"
+          },
+          {
+            "element": "302301",
+            "quantity": 4,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "3023",
+            "name": "PLATE 1X2",
+            "brickSize": null
+          },
+          {
+            "element": "303401",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "3034",
+            "name": "PLATE 2X8",
+            "brickSize": null
+          },
+          {
+            "element": "303501",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "3035",
+            "name": "PLATE 4X8",
+            "brickSize": null
+          },
+          {
+            "element": "306201",
+            "quantity": 6,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Bricks",
+            "design": "3062",
+            "name": "ROUND BRICK 1X1",
+            "brickSize": null
+          },
+          {
+            "element": "346001",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "3460",
+            "name": "PLATE 1X8",
+            "brickSize": null
+          },
+          {
+            "element": "362301",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "3623",
+            "name": "PLATE 1X3",
+            "brickSize": null
+          },
+          {
+            "element": "366601",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "3666",
+            "name": "PLATE 1X6",
+            "brickSize": null
+          },
+          {
+            "element": "379501",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "3795",
+            "name": "PLATE 2X6",
+            "brickSize": null
+          },
+          {
+            "element": "403201",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "4032",
+            "name": "PLATE 2X2 ROUND",
+            "brickSize": null
+          },
+          {
+            "element": "446001",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Bricks",
+            "design": "4460",
+            "name": "ROOF TILE 1X2X3/73Â°",
+            "brickSize": null
+          },
+          {
+            "element": "621501",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Bricks",
+            "design": "6215",
+            "name": "BRICK 2X3 W. ARCH",
+            "brickSize": null
+          },
+          {
+            "element": "4121932",
+            "quantity": 4,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Bricks",
+            "design": "3040",
+            "name": "ROOF TILE 1X2/45Â°",
+            "brickSize": null
+          },
+          {
+            "element": "4222017",
+            "quantity": 4,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "48336",
+            "name": "PLATE 1X2 W. STICK 3.18",
+            "brickSize": null
+          },
+          {
+            "element": "4515347",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "60474",
+            "name": "PLATE 4X4 ROUND W. SNAP",
+            "brickSize": null
+          },
+          {
+            "element": "4558952",
+            "quantity": 4,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Bricks",
+            "design": "87087",
+            "name": "BRICK 1X1 W. 1 KNOB",
+            "brickSize": null
+          },
+          {
+            "element": "4560178",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "87079",
+            "name": "FLAT TILE 2X4",
+            "brickSize": null
+          },
+          {
+            "element": "4618526",
+            "quantity": 1,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "91405",
+            "name": "PLATE 16X16",
+            "brickSize": null
+          },
+          {
+            "element": "4626882",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Bricks",
+            "design": "47905",
+            "name": "BRICK 1X1 W. 2 KNOBS",
+            "brickSize": null
+          },
+          {
+            "element": "6011380",
+            "quantity": 6,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Vehicles & Transportation",
+            "design": "74967",
+            "name": "RIM WIDE W. HOLE Ã˜8.1X9",
+            "brickSize": null
+          },
+          {
+            "element": "6046381",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Miscellaneous",
+            "design": "15208",
+            "name": "1X2 PLATE WITH 3 TEETH",
+            "brickSize": null
+          },
+          {
+            "element": "6047220",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Bricks",
+            "design": "15068",
+            "name": "PLATE W. BOW  2X2X2/3",
+            "brickSize": null
+          },
+          {
+            "element": "6051511",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "15573",
+            "name": "PLATE 1X2, W/ 1 KNOB",
+            "brickSize": null
+          },
+          {
+            "element": "6055541",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Bricks",
+            "design": "14716",
+            "name": "BRICK 1X1X3",
+            "brickSize": null
+          },
+          {
+            "element": "6058177",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Bricks",
+            "design": "11211",
+            "name": "BRICK 1X2 W. 2 KNOBS",
+            "brickSize": null
+          },
+          {
+            "element": "6168618",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "28802",
+            "name": "ANGLE PLATE 1X2/1X4",
+            "brickSize": null
+          },
+          {
+            "element": "6168642",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "28626",
+            "name": "PL.ROUND 1X1 W. THROUGHG. HOLE",
+            "brickSize": null
+          },
+          {
+            "element": "6194809",
+            "quantity": 6,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Vehicles & Transportation",
+            "design": "34337",
+            "name": "RIM, NARROW, W/ 8.0 HOLE",
+            "brickSize": null
+          },
+          {
+            "element": "6218822",
+            "quantity": 8,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "33909",
+            "name": "PLATE 2X2, W/ REDUCED KNOBS",
+            "brickSize": null
+          },
+          {
+            "element": "6248827",
+            "quantity": 12,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Bricks",
+            "design": "37352",
+            "name": "BRICK 1X2, OUTSIDE HALF BOW",
+            "brickSize": null
+          },
+          {
+            "element": "6250591",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "35399",
+            "name": "FLAT TILE 1X1, 1/2 CIRCLE",
+            "brickSize": null
+          },
+          {
+            "element": "6258135",
+            "quantity": 6,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Bricks",
+            "design": "49307",
+            "name": "PLATE 1X1X2/3, OUTSIDE BOW",
+            "brickSize": null
+          },
+          {
+            "element": "6284572",
+            "quantity": 12,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "35381",
+            "name": "FLAT TILE 1X1, ROUND",
+            "brickSize": null
+          },
+          {
+            "element": "6284599",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "13360",
+            "name": "FLAT TILE 1X1 - ROUND 'NO. 8'",
+            "brickSize": null
+          },
+          {
+            "element": "6347293",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "52738",
+            "name": "PLATE 1X1 W/HOLDER VERTICAL",
+            "brickSize": null
+          },
+          {
+            "element": "6347309",
+            "quantity": 6,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "44861",
+            "name": "PLATE 1X2 W. VERTICAL GRIP",
+            "brickSize": null
+          },
+          {
+            "element": "6382045",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Buildings & Furniture",
+            "design": "79128",
+            "name": "FRAME 1X2X2",
+            "brickSize": null
+          },
+          {
+            "element": "6431715",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "102576",
+            "name": "FLAT TILE 1X1, ROUND, NO. 224",
+            "brickSize": null
+          },
+          {
+            "element": "6431716",
+            "quantity": 4,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "102577",
+            "name": "FLAT TILE 1X1, ROUND, NO. 223",
+            "brickSize": null
+          },
+          {
+            "element": "6432105",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "102702",
+            "name": "FLAT TILE 1X1, ROUND, NO. 225",
+            "brickSize": null
+          },
+          {
+            "element": "6433501",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "102763",
+            "name": "FLAT TILE 1X1, ROUND, NO. 226",
+            "brickSize": null
+          },
+          {
+            "element": "6433502",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "102764",
+            "name": "FLAT TILE 1X1, ROUND, NO. 227",
+            "brickSize": null
+          },
+          {
+            "element": "6438901",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Minifigure Accessories",
+            "design": "3441",
+            "name": "1X1 DECORATION TOP, NO. 2",
+            "brickSize": null
+          },
+          {
+            "element": "6442360",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Bricks",
+            "design": "1871",
+            "name": "1/4 SPHERE 1X1X1 1/3",
+            "brickSize": null
+          },
+          {
+            "element": "6461062",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Bricks",
+            "design": "5174",
+            "name": "BRICK 2X4, INVERTED, OUTSIDE BOW",
+            "brickSize": null
+          },
+          {
+            "element": "6477130",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Buildings & Furniture",
+            "design": "3273",
+            "name": "BARS FOR FRAME 1X2X2",
+            "brickSize": null
+          },
+          {
+            "element": "6507793",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "1126",
+            "name": "TILE 1X2, 1/2 CIRCLE",
+            "brickSize": null
+          },
+          {
+            "element": "6522844",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "110720",
+            "name": "FLAT TILE 2X2, ROUND, NO. 1326",
+            "brickSize": null
+          },
+          {
+            "element": "6545236",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "113420",
+            "name": "FLAT TILE 2X2, ROUND, NO. 1116",
+            "brickSize": null
+          },
+          {
+            "element": "6545267",
+            "quantity": 2,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Plates",
+            "design": "113422",
+            "name": "ROUND TILE 2X2, NO. 1003",
+            "brickSize": null
+          },
+          {
+            "element": "6556066",
+            "quantity": 6,
+            "legoColour": "White",
+            "colour": "White",
+            "category": "Bricks",
+            "design": "6826",
+            "name": "BRICK 2X2, INVERTED BOW",
+            "brickSize": null
+          }
+        ]
+      }
+    ]
+  },
+  "ownedCatalogued": {
+    "regularBricks": 2498,
+    "specialtyItems": 729,
+    "bricks": {
+      "1x1": {
+        "Pink": 11,
+        "Grey": 10,
+        "Green": 10,
+        "Brown": 10,
+        "Yellow": 12,
+        "White": 21,
+        "Black": 24,
+        "Purple": 6,
+        "Red": 21,
+        "Tan": 1,
+        "Orange": 1,
+        "Dark Pink": 14,
+        "Lime": 18,
+        "Dark Azure": 14,
+        "Bright Light Orange": 14,
+        "Medium Nougat": 18,
+        "Translucent light blue": 6,
+        "Translucent dark pink": 6,
+        "Translucent yellow": 6,
+        "Medium Azure": 4,
+        "Medium Lavender": 4
+      },
+      "1x2": {
+        "Grey": 69,
+        "Red": 71,
+        "Blue": 33,
+        "White": 53,
+        "Green": 26,
+        "Orange": 15,
+        "Yellow": 21,
+        "Brown": 8,
+        "Black": 30,
+        "Tan": 5,
+        "Pink": 4,
+        "Clear": 2,
+        "Purple": 1,
+        "Dark Pink": 20,
+        "Lime": 28,
+        "Dark Azure": 20,
+        "Bright Light Orange": 20,
+        "Medium Nougat": 20,
+        "Medium Azure": 8,
+        "Medium Lavender": 8
+      },
+      "1x3": {
+        "Tan": 4,
+        "Blue": 3,
+        "White": 1,
+        "Red": 1,
+        "Orange": 1,
+        "Yellow": 1,
+        "Black": 1,
+        "Grey": 1
+      },
+      "1x4": {
+        "Grey": 22,
+        "Yellow": 15,
+        "Blue": 10,
+        "White": 15,
+        "Red": 15,
+        "Orange": 4,
+        "Brown": 4,
+        "Pink": 3,
+        "Green": 2,
+        "Purple": 2,
+        "Tan": 1,
+        "Black": 11,
+        "Dark Pink": 8,
+        "Lime": 10,
+        "Dark Azure": 8,
+        "Bright Light Orange": 8,
+        "Medium Nougat": 10,
+        "Medium Azure": 6,
+        "Medium Lavender": 2
+      },
+      "1x6": {
+        "Grey": 6,
+        "White": 5,
+        "Red": 3,
+        "Brown": 3,
+        "Black": 2,
+        "Tan": 2,
+        "Orange": 1,
+        "Yellow": 1
+      },
+      "1x8": {
+        "Grey": 4,
+        "White": 3,
+        "Blue": 2,
+        "Black": 1,
+        "Red": 1
+      },
+      "1x10": {
+        "Grey": 4,
+        "Black": 1
+      },
+      "1x12": {
+        "Grey": 2,
+        "White": 2,
+        "Tan": 1,
+        "Yellow": 1
+      },
+      "1x16": {
+        "Grey": 1,
+        "White": 1
+      },
+      "2x2": {
+        "Red": 107,
+        "Blue": 51,
+        "Grey": 51,
+        "Yellow": 53,
+        "White": 70,
+        "Translucent yellow": 31,
+        "Green": 30,
+        "Clear": 28,
+        "Black": 47,
+        "Orange": 27,
+        "Brown": 23,
+        "Pink": 15,
+        "Purple": 7,
+        "Tan": 3,
+        "Dark Pink": 20,
+        "Lime": 26,
+        "Dark Azure": 20,
+        "Bright Light Orange": 20,
+        "Medium Nougat": 26,
+        "Medium Azure": 6,
+        "Medium Lavender": 6
+      },
+      "2x3": {
+        "Blue": 27,
+        "Grey": 20,
+        "Black": 20,
+        "Red": 18,
+        "White": 16,
+        "Green": 14,
+        "Yellow": 14,
+        "Brown": 8,
+        "Tan": 1
+      },
+      "2x4": {
+        "Grey": 84,
+        "Blue": 71,
+        "Black": 73,
+        "Red": 80,
+        "White": 79,
+        "Green": 36,
+        "Yellow": 37,
+        "Orange": 18,
+        "Tan": 15,
+        "Purple": 10,
+        "Brown": 7,
+        "Pink": 4,
+        "Dark Pink": 32,
+        "Lime": 36,
+        "Dark Azure": 32,
+        "Bright Light Orange": 32,
+        "Medium Nougat": 36,
+        "Medium Azure": 8,
+        "Medium Lavender": 8
+      },
+      "2x6": {
+        "Grey": 15,
+        "Black": 10,
+        "Green": 4,
+        "Red": 8,
+        "Blue": 3,
+        "White": 6,
+        "Yellow": 2,
+        "Tan": 1,
+        "Dark Pink": 4,
+        "Lime": 4,
+        "Dark Azure": 4,
+        "Bright Light Orange": 4,
+        "Medium Nougat": 4
+      },
+      "2x8": {
+        "Grey": 3,
+        "Blue": 3,
+        "Red": 5,
+        "White": 1,
+        "Yellow": 1
+      },
+      "2x10": {
+        "Red": 2,
+        "Grey": 1,
+        "White": 1
+      }
+    },
+    "specialty": {
+      "Windows, frames and panes": 54,
+      "Ladders and fence sections": 20,
+      "Barred and lattice pieces": 17,
+      "White arches": 13,
+      "Wheels and axle assemblies": 10,
+      "Doors": 7,
+      "Red canoes": 2,
+      "Brown treasure chests": 2,
+      "Tree": 1,
+      "Striped barriers": 2,
+      "Other accessories": 7,
+      "Set 11045 · Specialty bricks": 18,
+      "Set 11044 · Plates": 213,
+      "Set 11044 · Specialty bricks": 280,
+      "Set 11044 · Vehicles & Transportation": 40,
+      "Set 11044 · Buildings & Furniture": 6,
+      "Set 11044 · Connectors": 2,
+      "Set 11044 · Miscellaneous": 3,
+      "Set 11044 · Animals & Nature": 22,
+      "Set 11044 · Cables, Hoses & Strings": 2,
+      "Set 11044 · Minifigure Accessories": 8
+    }
+  },
+  "subtotals": {
+    "availableNowLoggedItemsExcludingUncountedLots": 1905,
+    "ownedIncludingSealedLoggedItemsExcludingUncountedLots": 3475,
+    "notAFullPhysicalPieceCount": true
+  }
 }

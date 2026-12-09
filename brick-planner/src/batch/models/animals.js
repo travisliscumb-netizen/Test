@@ -140,7 +140,7 @@ export const ANIMALS = [
 
   model({
     id: 'b100-octopus', name: 'Octopus', category: 'animals', size: 'medium', difficulty: 'medium', who: 'solo',
-    blurb: 'A big red octopus with a round head and eight curling arms spread out on the sea floor.',
+    blurb: 'A big red octopus with a round head and eight curling arms spread out on the sea floor, and a little brown treasure chest with a gold lid to hide under them.',
     play: ['Hide treasure under its arms'], fixed: [],
   }, (c) => {
     const m = c.module('octo', 'Octopus', 'main');
@@ -152,6 +152,8 @@ export const ANIMALS = [
     m.box(3, 3, 4, 6, 6, 1, 'Red').box(4, 4, 5, 4, 4, 1, 'Red');
     m.paint(4, 2, 3, 1, 1, 1, 'White').paint(7, 2, 3, 1, 1, 1, 'White');
     m.paint(4, 2, 2, 1, 1, 1, 'Black').paint(7, 2, 2, 1, 1, 1, 'Black');
+    const chest = c.module('chest', 'Treasure chest', 'separate', [13, 5, 0]);
+    chest.box(0, 0, 0, 4, 2, 2, 'Brown').paint(1, 0, 1, 2, 1, 1, 'Yellow').box(0, 0, 2, 4, 2, 1, 'Yellow');
   }),
   model({
     id: 'b100-zoo', name: 'Little zoo', category: 'animals', size: 'big', difficulty: 'hard', who: 'together',

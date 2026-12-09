@@ -8,7 +8,7 @@ import { lathe, disc } from '../src/geometry.js';
 import { ideaBatch, ideaTitle, shapeKey, seededRandom, randomParams } from '../src/ideas.js';
 import { runPlannerJob } from '../src/jobs.js';
 import { tile, validate, key, components, stackedJoints, improveBond, isConnected } from '../src/tiler.js';
-import { planBuild, fitLargest, buildIdeas, buildGallery, GALLERY, GROUPS, inventoryStuds, inventoryCount } from '../src/planner.js';
+import { planBuild, fitLargest, planIfBuildable, buildIdeas, buildGallery, GALLERY, GROUPS, inventoryStuds, inventoryCount } from '../src/planner.js';
 import { colorFor, ROLE_COLORS, ROLE_LABELS, ROLE_LEGO, SWATCHES, WHITE, BASEPLATE_COLOR, DEFAULT_SOLID, isTrans, colorLabel, nearestSolid } from '../src/colors.js';
 import { LEGO_COLORS, COLOR_BY_ID, SOLID_COLORS } from '../src/palette.js';
 import { TYPE_COLORS, TYPE_LEGO } from '../src/bricks.js';
@@ -692,17 +692,39 @@ test('gallery with the colour collection: same designs ready as with sizes alone
 
 // ---------------------------------------------------------------- inventory files
 group('inventory files');
-test('my collection: 1,464 bricks in 15 sizes, 368 2 × 4 from the photo, 10 wheel sets', () => {
+test('my collection: everything the 8 December file owns, gift boxes included: 2,498 bricks in 15 sizes, 10 wheel sets, a 48 × 48 baseplate', () => {
   const t = stockTotals(COLL.stock);
-  assert.equal(brickCount(COLL.stock), 1464);
+  assert.equal(brickCount(COLL.stock), 2498);
   assert.equal(COLL.report.sizes, 15);
-  assert.deepEqual(t, { '1x1': 73, '1x2': 254, '1x3': 13, '1x4': 74, '1x6': 23, '1x8': 11, '1x10': 5, '1x12': 6, '1x16': 2, '2x2': 445, '2x3': 138, '2x4': 368, '2x6': 37, '2x8': 11, '2x10': 4 });
-  assert.equal(COLL.stock['2x4']['26'], 50);
-  assert.equal(COLL.stock['2x4']['199'], 42);
-  assert.equal(COLL.stock['2x4']['mix-yellow'], 2);
+  assert.deepEqual(t, { '1x1': 231, '1x2': 462, '1x3': 13, '1x4': 156, '1x6': 23, '1x8': 11, '1x10': 5, '1x12': 6, '1x16': 2, '2x2': 667, '2x3': 138, '2x4': 698, '2x6': 69, '2x8': 13, '2x10': 4 });
+  // Everyday bricks by family as the file counts them, gift-box bricks exact.
+  assert.equal(COLL.stock['2x4']['mix-grey'], 84);
+  assert.equal(COLL.stock['2x4']['26'], 41 + 32, 'Black: 41 everyday + 32 from set 11045');
+  assert.equal(COLL.stock['2x4']['119'], 36, 'Lime, from the gift boxes');
+  assert.equal(COLL.stock['1x1']['113'], 6, 'Translucent dark pink');
+  assert.equal(COLL.stock['1x1']['42'], 6, 'Translucent light blue');
   assert.equal(COLL.parts.wheels, 10);
+  assert.equal(COLL.parts.bp48, 1);
   assert.equal(COLL.report.wheelsFrom, 'Wheels and axle assemblies');
   assert.deepEqual(COLL.report.unknownColors, []);
+});
+test('my collection is generated from the inventory file: same bricks by size and colour family as the file\'s owned total', () => {
+  const file = JSON.parse(readFileSync(new URL('../batch/inventory-source.json', import.meta.url), 'utf8'));
+  assert.deepEqual(poolsFromStock(COLL.stock).pools, poolsFromFile(file, { owned: true }).pools);
+  assert.equal(poolsFromStock(COLL.stock).unknown, 0);
+  // Without the gift boxes, the file's top level: the everyday bricks only.
+  const everyday = Object.values(poolsFromFile(file).pools).reduce((a, n) => a + n, 0);
+  assert.equal(everyday, 1522);
+});
+test('ownership files load too, and their square baseplates; other foundations are reported, not guessed', () => {
+  const r = parseInventory({ format: 'brick-vault-owned-inventory-v1', bricks: { '2x4': { 'Dark Pink': 2, 'Translucent light blue': 1 } },
+    foundations: { verifiedFoundations: [{ size: '48 × 48', kind: 'Thin baseplate', count: 1 }, { size: '12 × 24', kind: 'Full brick high', count: 2 }] } });
+  assert.equal(r.stock['2x4']['221'], 2);
+  assert.equal(r.stock['2x4']['42'], 1);
+  assert.equal(r.parts.bp48, 1);
+  assert.deepEqual(r.report.ignored, [['12 × 24 full brick high', 2]]);
+  assert.match(describeImport(r), /1 baseplate\b/);
+  assert.throws(() => parseInventory({ format: 'something-else', bricks: {} }), /Unknown inventory format/);
 });
 test('file colour names: families are mixed piles; exact names, numbers and everyday names are exact', () => {
   assert.equal(colorKeyFor('Grey'), 'mix-grey');
@@ -758,12 +780,15 @@ test('lathe: a course wider than the one below is laid square; shrinking courses
   assert.equal(tile(round, UNLIMITED, { connected: true }).ok, false);
 });
 test('fitLargest finds a size low on a long ladder within the gallery\'s attempt limit', () => {
-  // The 28-stud liner needs more 1 × 1 bricks than the pile has; the ship's
-  // ladder has 13 lengths, and the gallery allows 6 attempts.
-  assert.equal(planBuild('ship', { kind: 'liner', length: 28, width: 8 }, MINE, COLL.stock).buildable, false);
-  const f = fitLargest('ship', { kind: 'liner', length: 28, width: 8 }, MINE, { maxAttempts: 6, stock: COLL.stock });
-  assert.ok(f && f.buildable && f.boughtCount === 0, 'a smaller liner fits');
-  assert.ok(f.params.length < 28);
+  // The full gallery office tower needs about 190 more 1 × 1 bricks than the
+  // pile has; the skyscraper ladder has 22 sizes, and the gallery allows 6
+  // attempts.
+  const office = GALLERY.find((g) => g.key === 'office');
+  assert.equal(planBuild(office.buildId, office.params, MINE, COLL.stock).buildable, false);
+  assert.ok(BUILD_BY_ID[office.buildId].ladder(office.params).length >= 20, 'a long ladder');
+  const f = fitLargest(office.buildId, office.params, MINE, { maxAttempts: 6, stock: COLL.stock });
+  assert.ok(f && f.buildable && f.boughtCount === 0, 'a smaller tower fits');
+  assert.ok(f.params.tierHeight < office.params.tierHeight);
 });
 test('every new design can be built from my collection in some size, in one piece', () => {
   const NEW_GROUPS = new Set(['town', 'space', 'animals']);
@@ -781,7 +806,7 @@ test('every new design can be built from my collection in some size, in one piec
 
 group('ideas feed');
 test('feed: every idea is buildable from my bricks with nothing to buy, in one piece, ranked by share', () => {
-  const { ideas, exhausted } = ideaBatch(MINE, { stock: COLL.stock, seed: 7, batch: 0, timeBudgetMs: Infinity });
+  const { ideas, exhausted } = ideaBatch(MINE, { stock: COLL.stock, seed: 7, batch: 0, timeBudgetMs: Infinity, drawBudgetMs: Infinity });
   assert.equal(exhausted, false);
   assert.equal(ideas.length, 12);
   for (const x of ideas) {
@@ -795,7 +820,7 @@ test('feed: every idea is buildable from my bricks with nothing to buy, in one p
   assert.ok(new Set(ideas.map((x) => x.buildId)).size >= 6, 'a batch mixes kinds of design');
 });
 test('feed: the same seed and batch give the same ideas; batches never repeat a model', () => {
-  const opts = { stock: COLL.stock, seed: 99, timeBudgetMs: Infinity };
+  const opts = { stock: COLL.stock, seed: 99, timeBudgetMs: Infinity, drawBudgetMs: Infinity };
   const a = ideaBatch(MINE, { ...opts, batch: 0 }).ideas.map((x) => x.key);
   assert.deepEqual(ideaBatch(MINE, { ...opts, batch: 0 }).ideas.map((x) => x.key), a);
   const seen = [];
@@ -803,13 +828,40 @@ test('feed: the same seed and batch give the same ideas; batches never repeat a 
   assert.equal(new Set(seen).size, seen.length, 'no repeats');
   assert.ok(seen.length >= 90, `${seen.length} ideas in 8 batches`);
 });
+test('feed: an idea that comes apart is never offered; the gallery still shows it with a note', () => {
+  // With only 1 × 1 bricks, no two bricks side by side are joined: stairs
+  // come apart into columns.
+  const ones = { '1x1': 300 };
+  const stairs = { steps: 6, width: 4 };
+  const loose = planIfBuildable('stairs', stairs, ones);
+  assert.ok(loose && loose.pieces > 1, 'the plan exists, in pieces');
+  assert.equal(planIfBuildable('stairs', stairs, ones, undefined, { whole: true }), null);
+  assert.equal(fitLargest('stairs', stairs, ones, { maxAttempts: 6, whole: true }), null);
+  const { ideas } = ideaBatch(ones, { seed: 1, batch: 0, timeBudgetMs: Infinity, drawBudgetMs: Infinity });
+  assert.ok(ideas.every((x) => x.pieces === 1), ideas.filter((x) => x.pieces > 1).map((x) => x.title).join(', '));
+});
+test('a deadline stops planning: past it, tiling gives up marked timedOut, and the feed\'s planners return nothing', () => {
+  const shape = BUILD_BY_ID.tower.build(sanitizeParams(BUILD_BY_ID.tower, {}));
+  const done = tile(shape, MINE, { connected: true });
+  assert.ok(done.ok, 'fits with no deadline');
+  const r = tile(shape, MINE, { connected: true, deadline: 0 });
+  assert.equal(r.ok, false);
+  assert.equal(r.timedOut, true);
+  assert.equal(planIfBuildable('tower', {}, MINE, COLL.stock, { deadline: 0 }), null);
+  assert.equal(fitLargest('tower', {}, MINE, { stock: COLL.stock, deadline: 0 }), null);
+  assert.ok(planIfBuildable('tower', {}, MINE, COLL.stock, { deadline: Date.now() + 60000 }), 'a deadline far off changes nothing');
+  // A feed batch whose draws all run out of time is empty but not exhausted:
+  // they might have fitted.
+  const r2 = ideaBatch(MINE, { stock: COLL.stock, seed: 5, batch: 0, tries: 6, timeBudgetMs: Infinity, drawBudgetMs: -1 });
+  assert.deepEqual([r2.ideas.length, r2.exhausted], [0, false]);
+});
 test('feed: no bricks, no ideas; a tiny pile runs out without failing', () => {
   assert.deepEqual(ideaBatch({}, {}), { ideas: [], tried: 0, exhausted: true });
   const tiny = { '1x2': 3 };
   const seen = [];
   let r;
   for (let b = 0; b < 6; b++) {
-    r = ideaBatch(tiny, { seed: 3, batch: b, seen: [...seen], timeBudgetMs: Infinity });
+    r = ideaBatch(tiny, { seed: 3, batch: b, seen: [...seen], timeBudgetMs: Infinity, drawBudgetMs: Infinity });
     for (const x of r.ideas) { assert.ok(x.buildable); assert.ok(x.usedCount <= 3); seen.push(x.key); }
     if (r.exhausted) break;
   }
@@ -930,7 +982,7 @@ group('model pack (batch/brick-batch-100.json)');
 const PACK = JSON.parse(readFileSync(new URL('../batch/brick-batch-100.json', import.meta.url), 'utf8'));
 // The planning pile, worked out here independently of tools/pile.mjs: the
 // inventory file, capped by the app's My collection, size and colour family.
-const FILE_POOLS = poolsFromFile(JSON.parse(readFileSync(new URL('../batch/inventory-source.json', import.meta.url), 'utf8'))).pools;
+const FILE_POOLS = poolsFromFile(JSON.parse(readFileSync(new URL('../batch/inventory-source.json', import.meta.url), 'utf8')), { owned: true }).pools;
 const MY_FAMILY_POOLS = poolsFromStock(parseInventory(MY_COLLECTION).stock).pools;
 const cellsOfBrick = (b) => { const out = []; for (let j = 0; j < b.dy; j++) for (let k = 0; k < b.dx; k++) out.push(`${b.x + k},${b.y + j},${b.z}`); return out; };
 
@@ -1070,10 +1122,12 @@ test('turning a plan to face a side is a rotation: cells kept, four quarter turn
   assert.equal(turnPlan(plan, 'front'), plan);
 });
 
-test('your pile by colour family: mixed piles and exact colours counted, colour not set and two-family colours left out', () => {
-  const { pools, unknown } = poolsFromStock({ '2x4': { 'mix-grey': 5, 1: 2, 199: 3, 191: 4, any: 6 }, '1x1': { 40: 2, 44: 1, 26: 7 }, bogus: { 1: 9 } });
-  assert.deepEqual(pools, { 'Grey|2x4': 8, 'White|2x4': 2, 'Clear|1x1': 2, 'TYellow|1x1': 1, 'Black|1x1': 7 });
-  assert.equal(unknown, 10);
+test('your pile by colour family: mixed piles and exact colours counted, colour not set and colours of no family left out', () => {
+  // 191 sits in both the yellow and the orange mixed groups: it counts only
+  // in its own family. Aqua (323) belongs to no family the packs use.
+  const { pools, unknown } = poolsFromStock({ '2x4': { 'mix-grey': 5, 1: 2, 199: 3, 191: 4, 323: 3, any: 6 }, '1x1': { 40: 2, 44: 1, 26: 7 }, bogus: { 1: 9 } });
+  assert.deepEqual(pools, { 'Grey|2x4': 8, 'White|2x4': 2, 'LightOrange|2x4': 4, 'Clear|1x1': 2, 'TYellow|1x1': 1, 'Black|1x1': 7 });
+  assert.equal(unknown, 9);
   assert.deepEqual(shortfall({ 'Grey|2x4': 10, 'White|2x4': 1, 'Red|1x2': 2 }, pools), [{ fam: 'Red', type: '1x2', need: 2, have: 0 }, { fam: 'Grey', type: '2x4', need: 10, have: 8 }], 'biggest gap first, then by size');
 });
 

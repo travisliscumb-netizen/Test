@@ -23,7 +23,9 @@ await new Promise((resolve, reject) => {
 const problems = [];
 let browser;
 let step = 0;
-const check = async (name, fn) => { step++; await fn(); console.log(`  ok   ${step}. ${name}`); };
+// `step` is the number of the check running (or the last one started).
+let current = '';
+const check = async (name, fn) => { step++; current = name; await fn(); console.log(`  ok   ${step}. ${name}`); };
 
 /** Count distinct colours in an element screenshot: a blank canvas has ~1. */
 async function distinctColors(page, selector) {
@@ -96,12 +98,12 @@ try {
     assert.equal(await page.inputValue(`${line('2x4', 'mix-grey')} input`), '4');
   });
 
-  await check('load my collection: 1,464 bricks in 15 sizes with colours, 10 wheel sets', async () => {
+  await check('load my collection: 2,498 bricks in 15 sizes with colours, 10 wheel sets, a baseplate', async () => {
     await page.click('#btn-my-collection');
     await page.click('#confirm-ok');
-    await page.waitForFunction(() => /Loaded 1,464 bricks in 15 sizes/.test(document.querySelector('#import-status').textContent));
-    assert.match(await page.locator('#pile-summary').innerText(), /1,464 bricks/);
-    assert.equal(await total('2x4'), '368');
+    await page.waitForFunction(() => /Loaded 2,498 bricks in 15 sizes/.test(document.querySelector('#import-status').textContent));
+    assert.match(await page.locator('#pile-summary').innerText(), /2,498 bricks/);
+    assert.equal(await total('2x4'), '698');
     assert.equal(await total('1x16'), '2');
     assert.equal(await page.inputValue('.inv-row[data-id="wheels"] input'), '10');
     assert.match(await page.locator('#import-status').innerText(), /Wheels and axle assemblies/);
@@ -112,16 +114,16 @@ try {
     const path = await download.path();
     const { readFile } = await import('node:fs/promises');
     const text = await readFile(path, 'utf8');
-    assert.match(text, /"Black \(26\)": 50/);
+    assert.match(text, /"Black \(26\)": 73/);
     await page.click('[data-preset="clear"]');
     await page.click('#confirm-ok');
     assert.match(await page.locator('#pile-summary').innerText(), /No bricks/);
     await page.setInputFiles('#import-file', { name: 'inv.json', mimeType: 'application/json', buffer: Buffer.from(text) });
-    await page.waitForFunction(() => /Loaded 1,464 bricks/.test(document.querySelector('#import-status').textContent));
-    assert.equal(await total('2x4'), '368');
+    await page.waitForFunction(() => /Loaded 2,498 bricks/.test(document.querySelector('#import-status').textContent));
+    assert.equal(await total('2x4'), '698');
     await page.setInputFiles('#import-file', { name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{oops') });
     await page.waitForFunction(() => /not valid JSON/.test(document.querySelector('#import-status').textContent));
-    assert.equal(await total('2x4'), '368', 'a bad file changes nothing');
+    assert.equal(await total('2x4'), '698', 'a bad file changes nothing');
   });
 
   await check('a plan from the collection: colours matched to your bricks, stand-ins listed, Multicolour shows them', async () => {
@@ -135,9 +137,20 @@ try {
   });
 
   await check('ideas feed: buildable ideas from the collection, more on scroll and on the button, shuffle, open', async () => {
+    // Each wait says what it was waiting for and how the feed stood, if it times out.
+    const feedState = () => page.evaluate(() => ({
+      ideas: document.querySelectorAll('#feed .idea').length,
+      status: document.querySelector('#feed-status')?.textContent.trim(),
+      moreDisabled: document.querySelector('#feed-more')?.disabled,
+    }));
+    const waitFeed = async (what, fn, arg) => {
+      try { await page.waitForFunction(fn, arg, { timeout: 30000 }); } catch (e) { throw new Error(`${what}: ${e.message.split('\n')[0]}; feed ${JSON.stringify(await feedState())}`); }
+    };
+    // A batch holds up to 12 ideas, fewer when its time budget runs out (a
+    // slow machine), so wait for a batch to finish, not for a count.
+    const batchDone = () => document.querySelectorAll('#feed .idea').length >= 1 && !document.querySelector('#feed-more').disabled;
     await page.click('.tabs a[data-tab="ideas"]');
-    await page.waitForSelector('#feed .idea', { timeout: 30000 });
-    await page.waitForFunction(() => document.querySelectorAll('#feed .idea').length >= 12, null, { timeout: 30000 });
+    await waitFeed('the first batch', batchDone);
     const first = await page.locator('#feed .idea').count();
     assert.equal(await page.locator('#feed .idea .badge.ready').count(), first, 'every idea is ready to build');
     assert.equal(await page.locator('#feed .badge.short').count(), 0);
@@ -147,17 +160,22 @@ try {
     await page.screenshot({ path: `${ROOT}.shots/0-ideas.png`, fullPage: false });
     // Scrolling to the end loads another batch.
     await page.locator('#feed-sentinel').scrollIntoViewIfNeeded();
-    await page.waitForFunction((n) => document.querySelectorAll('#feed .idea').length > n, first, { timeout: 30000 });
+    await waitFeed('a batch on scrolling to the end', (n) => document.querySelectorAll('#feed .idea').length > n, first);
     // So does the button.
-    await page.waitForFunction(() => !document.querySelector('#feed-more').disabled, null, { timeout: 30000 });
+    await waitFeed('More ideas enabled', () => !document.querySelector('#feed-more').disabled);
     const before = await page.locator('#feed .idea').count();
     await page.click('#feed-more');
-    await page.waitForFunction((n) => document.querySelectorAll('#feed .idea').length > n, before, { timeout: 30000 });
+    await waitFeed('a batch from More ideas', (n) => document.querySelectorAll('#feed .idea').length > n, before);
     assert.match(await page.locator('#feed-status').innerText(), /ideas so far, every one buildable/);
     // Shuffle starts a fresh feed.
     await page.evaluate(() => window.scrollTo(0, 0));
+    // Tag the old cards: the fresh feed is there when none is left and a
+    // new batch has finished.
+    await page.evaluate(() => document.querySelectorAll('#feed .idea').forEach((el) => { el.dataset.old = '1'; }));
     await page.click('#feed-shuffle');
-    await page.waitForFunction(() => { const n = document.querySelectorAll('#feed .idea').length; return n >= 12 && n < 40; }, null, { timeout: 30000 });
+    await waitFeed('a fresh feed after Shuffle', () => !document.querySelector('#feed .idea[data-old]')
+      && document.querySelectorAll('#feed .idea').length >= 1 && !document.querySelector('#feed-more').disabled);
+    assert.match(await page.locator('#feed-status').innerText(), /ideas? so far, every one buildable/);
     // Opening an idea shows its plan, ready to build.
     const title = (await page.locator('#feed .idea h3').first().innerText()).trim();
     await page.locator('#feed .idea .actions [data-feed]').first().click();
@@ -569,7 +587,7 @@ try {
   assert.deepEqual(problems, [], 'console errors, page errors or CSP violations');
   console.log(`\nsmoke: ${step} checks passed, no console errors`);
 } catch (err) {
-  console.error(`\nFAIL at step ${step + 1}: ${err.message}`);
+  console.error(`\nFAIL at step ${step} (${current}): ${err.message}`);
   if (problems.length) console.error(problems.join('\n'));
   process.exitCode = 1;
 } finally {

@@ -155,7 +155,7 @@ export const SHOPS = [
   }),
   model({
     id: 'b100-supermarket', name: 'Supermarket', category: 'shops', size: 'big', difficulty: 'hard', who: 'together',
-    blurb: 'A wide green supermarket on a grey base with two big shop windows, double doors, two aisles of shelves, a freezer along the back wall, a checkout and two trolleys, under a flat grey roof with a red-and-yellow sign that lifts off.',
+    blurb: 'A wide green supermarket on a grey base with two big shop windows, double doors, two aisles of shelves, a freezer along the back wall, a checkout and two trolleys, under a flat grey roof with a red-and-yellow sign and a white air-conditioning unit that lifts off.',
     play: ['Do the weekly shop', 'Scan the shopping at the checkout'], fixed: ['The doors are an opening: they do not slide.'],
   }, (c) => {
     const W = 24, D = 12;
@@ -184,5 +184,6 @@ export const SHOPS = [
     roof.box(0, 0, 0, W, D, 2, 'Grey');
     roof.box(8, 0, 2, 8, 2, 2, 'Red');
     roof.paint(9, 0, 3, 6, 1, 1, 'Yellow');
+    roof.box(18, 6, 2, 4, 4, 2, 'White').box(19, 7, 4, 2, 2, 1, 'Black');
   }),
 ];

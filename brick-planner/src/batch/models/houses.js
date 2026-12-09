@@ -7,7 +7,7 @@ import { model } from '../kit.js';
 export const HOUSES = [
   model({
     id: 'b100-family-house', name: 'Family house with furniture', category: 'houses', size: 'big', difficulty: 'hard', who: 'together',
-    blurb: 'A white house on a grey base, with four walls, a front door, six window openings and a red gable roof that lifts off. Inside there is room for the bed, table and sofa that come with it.',
+    blurb: 'A white house on a grey base, with four walls, a front door, six window openings and a red gable roof with a grey chimney that lifts off. Inside, a grey fireplace stands against the back wall under the chimney, with room for the bed, table and sofa that come with it.',
     play: ['Lift the roof off to play inside', 'Move the bed, table and sofa around'],
     fixed: ['The door is an opening: there is no door part to open and close.'],
   }, (c) => {
@@ -21,9 +21,15 @@ export const HOUSES = [
     m.window('w-right', 18, 6, 2, 2, 2, 'y', 2);
     m.window('w-back-l', 4, 12, 2, 2, 2, 'x', 2);
     m.window('w-back-r', 14, 12, 2, 2, 2, 'x', 2);
-    m.room('inside', 2, 2, 0, 16, 10, 6, 'front-door', 'One big room');
+    // Fireplace against the back wall, joined to it through the grey base.
+    m.box(9, 10, 0, 4, 2, 3, 'Grey').paint(10, 10, 0, 2, 1, 1, 'Black');
+    m.room('inside', 2, 2, 0, 16, 8, 6, 'front-door', 'One big room');
     const roof = c.module('roof', 'Roof', 'liftoff', [0, 0, 7]);
     roof.gable(0, 0, 0, 20, 14, 'Red', 'x', 'Red');
+    // Chimney: rises from the back slope on its fifth course, where the two
+    // slopes' bricks meet, to two bricks above the ridge. (Any lower, it
+    // would cut the course in front of it off from the bricks that hold it.)
+    roof.box(10, 8, 5, 2, 2, 4, 'Grey');
     const bed = c.module('bed', 'Bed', 'addon', [14, 7, 0]);
     bed.box(0, 0, 0, 2, 4, 1, 'Blue').box(0, 0, 1, 2, 3, 1, 'Blue').box(0, 3, 1, 2, 1, 1, 'White').box(0, 3, 2, 2, 1, 1, 'Blue');
     const table = c.module('table', 'Table and stools', 'addon', [4, 8, 0]);
