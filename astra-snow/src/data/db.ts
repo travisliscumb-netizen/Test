@@ -23,6 +23,8 @@ export interface PingRow {
 
 export interface Store {
   readonly durable: boolean;
+  /** Times the database connection was re-opened after the OS dropped it. */
+  readonly reconnects?: number;
   getKV<T>(key: string): Promise<T | undefined>;
   setKV(key: string, value: unknown): Promise<void>;
   delKV(key: string): Promise<void>;
@@ -50,88 +52,174 @@ function done(tx: IDBTransaction): Promise<void> {
   });
 }
 
+/**
+ * True for the errors Safari throws when the connection to its IndexedDB
+ * process has gone away under us — typically after the phone was locked or the
+ * app sat in the background ("Connection to Indexed Database server lost.
+ * Refresh the page to try again"). The data is intact; only this connection is
+ * dead, so the fix is to open a new one and repeat the operation.
+ */
+export function isConnectionLost(err: unknown): boolean {
+  const e = err as { name?: string; message?: string } | null;
+  const name = e?.name ?? '';
+  const msg = (e?.message ?? '').toLowerCase();
+  if (name === 'InvalidStateError' || name === 'UnknownError' || name === 'TransactionInactiveError') return true;
+  return /connection.*(lost|clos)|database.*clos|server lost/.test(msg);
+}
+
+/**
+ * Run an operation; if the connection was lost, reconnect once and repeat it.
+ * Every operation here is idempotent (puts are keyed, reads are reads), so a
+ * repeat after a write that did land is harmless.
+ */
+export async function withReconnect<T>(op: () => Promise<T>, reconnect: () => Promise<void>): Promise<T> {
+  try {
+    return await op();
+  } catch (err) {
+    if (!isConnectionLost(err)) throw err;
+    await reconnect();
+    return op();
+  }
+}
+
+function openDb(): Promise<IDBDatabase> {
+  return new Promise<IDBDatabase>((res, rej) => {
+    const r = indexedDB.open(DB_NAME, VERSION);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv');
+      if (!d.objectStoreNames.contains('events')) d.createObjectStore('events', { keyPath: 'id' }).createIndex('shift', 'shift');
+      if (!d.objectStoreNames.contains('service')) d.createObjectStore('service', { keyPath: ['seg', 't'] }).createIndex('t', 't');
+      if (!d.objectStoreNames.contains('pings')) d.createObjectStore('pings', { keyPath: ['vehicle', 't'] }).createIndex('t', 't');
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+    r.onblocked = () => rej(new Error('database blocked by another tab'));
+  });
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 export async function openStore(): Promise<Store> {
   if (typeof indexedDB === 'undefined') return new MemoryStore();
-  try {
-    const db = await new Promise<IDBDatabase>((res, rej) => {
-      const r = indexedDB.open(DB_NAME, VERSION);
-      r.onupgradeneeded = () => {
-        const d = r.result;
-        if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv');
-        if (!d.objectStoreNames.contains('events')) d.createObjectStore('events', { keyPath: 'id' }).createIndex('shift', 'shift');
-        if (!d.objectStoreNames.contains('service')) d.createObjectStore('service', { keyPath: ['seg', 't'] }).createIndex('t', 't');
-        if (!d.objectStoreNames.contains('pings')) d.createObjectStore('pings', { keyPath: ['vehicle', 't'] }).createIndex('t', 't');
-      };
-      r.onsuccess = () => res(r.result);
-      r.onerror = () => rej(r.error);
-      r.onblocked = () => rej(new Error('database blocked by another tab'));
-    });
-    // Probe a write: Safari can open a database it then refuses to write.
-    const s = new IdbStore(db);
-    await s.setKV('probe', Date.now());
-    return s;
-  } catch {
-    return new MemoryStore();
+  // Safari occasionally fails the first open right after a cold launch or a
+  // wake from the background. Falling back to memory would silently stop
+  // saving for the whole night, so try three times before giving up.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const s = new IdbStore(await openDb());
+      // Probe a write: Safari can open a database it then refuses to write.
+      await s.setKV('probe', Date.now());
+      return s;
+    } catch {
+      if (attempt < 2) await sleep(400 * (attempt + 1));
+    }
   }
+  return new MemoryStore();
 }
 
 class IdbStore implements Store {
   readonly durable = true;
   private db: IDBDatabase;
+  private reopening: Promise<void> | null = null;
+  /** How many times the connection had to be re-opened (shown in SYSTEM). */
+  reconnects = 0;
   constructor(db: IDBDatabase) {
     this.db = db;
+    this.watch(db);
   }
 
-  async getKV<T>(key: string): Promise<T | undefined> {
-    return req(this.db.transaction('kv').objectStore('kv').get(key)) as Promise<T | undefined>;
+  private watch(db: IDBDatabase): void {
+    // Another tab upgrading, or the browser closing us: let go cleanly so the
+    // next operation reconnects instead of failing.
+    db.onversionchange = () => db.close();
   }
-  async setKV(key: string, value: unknown): Promise<void> {
-    const tx = this.db.transaction('kv', 'readwrite');
-    tx.objectStore('kv').put(value, key);
-    await done(tx);
+
+  private reconnect = (): Promise<void> => {
+    if (!this.reopening) {
+      this.reopening = (async () => {
+        try {
+          this.db.close();
+        } catch {
+          /* already dead */
+        }
+        this.db = await openDb();
+        this.watch(this.db);
+        this.reconnects++;
+      })().finally(() => (this.reopening = null));
+    }
+    return this.reopening;
+  };
+
+  private run<T>(op: () => Promise<T>): Promise<T> {
+    return withReconnect(op, this.reconnect);
   }
-  async delKV(key: string): Promise<void> {
-    const tx = this.db.transaction('kv', 'readwrite');
-    tx.objectStore('kv').delete(key);
-    await done(tx);
+
+  getKV<T>(key: string): Promise<T | undefined> {
+    return this.run(() => req(this.db.transaction('kv').objectStore('kv').get(key)) as Promise<T | undefined>);
   }
-  async addEvent(e: ShiftEvent): Promise<void> {
-    const tx = this.db.transaction('events', 'readwrite');
-    tx.objectStore('events').put(e);
-    await done(tx);
+  setKV(key: string, value: unknown): Promise<void> {
+    return this.run(async () => {
+      const tx = this.db.transaction('kv', 'readwrite');
+      tx.objectStore('kv').put(value, key);
+      await done(tx);
+    });
   }
-  async events(shift?: string): Promise<ShiftEvent[]> {
-    const os = this.db.transaction('events').objectStore('events');
-    return req(shift ? os.index('shift').getAll(shift) : os.getAll()) as Promise<ShiftEvent[]>;
+  delKV(key: string): Promise<void> {
+    return this.run(async () => {
+      const tx = this.db.transaction('kv', 'readwrite');
+      tx.objectStore('kv').delete(key);
+      await done(tx);
+    });
   }
-  async addService(rows: ServiceRow[]): Promise<number> {
-    if (!rows.length) return 0;
+  addEvent(e: ShiftEvent): Promise<void> {
+    // Keyed by event id: repeating a put after a lost connection is harmless.
+    return this.run(async () => {
+      const tx = this.db.transaction('events', 'readwrite');
+      tx.objectStore('events').put(e);
+      await done(tx);
+    });
+  }
+  events(shift?: string): Promise<ShiftEvent[]> {
+    return this.run(() => {
+      const os = this.db.transaction('events').objectStore('events');
+      return req(shift ? os.index('shift').getAll(shift) : os.getAll()) as Promise<ShiftEvent[]>;
+    });
+  }
+  addService(rows: ServiceRow[]): Promise<number> {
+    if (!rows.length) return Promise.resolve(0);
     // Keyed by (seg, t): put is idempotent, and no await inside the
     // transaction (older Safari auto-commits across promise boundaries).
-    const tx = this.db.transaction('service', 'readwrite');
-    const os = tx.objectStore('service');
-    for (const r of rows) os.put(r);
-    await done(tx);
-    return rows.length;
+    return this.run(async () => {
+      const tx = this.db.transaction('service', 'readwrite');
+      const os = tx.objectStore('service');
+      for (const r of rows) os.put(r);
+      await done(tx);
+      return rows.length;
+    });
   }
-  async service(sinceMs = 0): Promise<ServiceRow[]> {
-    return req(this.db.transaction('service').objectStore('service').index('t').getAll(IDBKeyRange.lowerBound(sinceMs))) as Promise<ServiceRow[]>;
+  service(sinceMs = 0): Promise<ServiceRow[]> {
+    return this.run(() => req(this.db.transaction('service').objectStore('service').index('t').getAll(IDBKeyRange.lowerBound(sinceMs))) as Promise<ServiceRow[]>);
   }
-  async addPings(rows: PingRow[]): Promise<number> {
-    if (!rows.length) return 0;
-    const tx = this.db.transaction('pings', 'readwrite');
-    const os = tx.objectStore('pings');
-    for (const r of rows) os.put(r);
-    await done(tx);
-    return rows.length;
+  addPings(rows: PingRow[]): Promise<number> {
+    if (!rows.length) return Promise.resolve(0);
+    return this.run(async () => {
+      const tx = this.db.transaction('pings', 'readwrite');
+      const os = tx.objectStore('pings');
+      for (const r of rows) os.put(r);
+      await done(tx);
+      return rows.length;
+    });
   }
-  async pings(sinceMs = 0): Promise<PingRow[]> {
-    return req(this.db.transaction('pings').objectStore('pings').index('t').getAll(IDBKeyRange.lowerBound(sinceMs))) as Promise<PingRow[]>;
+  pings(sinceMs = 0): Promise<PingRow[]> {
+    return this.run(() => req(this.db.transaction('pings').objectStore('pings').index('t').getAll(IDBKeyRange.lowerBound(sinceMs))) as Promise<PingRow[]>);
   }
-  async clearShiftData(): Promise<void> {
-    const tx = this.db.transaction('events', 'readwrite');
-    tx.objectStore('events').clear();
-    await done(tx);
+  clearShiftData(): Promise<void> {
+    return this.run(async () => {
+      const tx = this.db.transaction('events', 'readwrite');
+      tx.objectStore('events').clear();
+      await done(tx);
+    });
   }
 }
 

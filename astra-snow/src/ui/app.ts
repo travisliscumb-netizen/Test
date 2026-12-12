@@ -4,7 +4,7 @@
 import type { RoadsDoc, RouteDoc, SealedDoc, Stop } from '../data/schema.ts';
 import { unseal, isKeyString, UnsealError, sha256Hex, unwrapKeyWithPin } from '../core/crypto.ts';
 import { openStore, requestPersistence, type Store, type PingRow } from '../data/db.ts';
-import { reduce, nextStop, upcoming, revisitQueue, skippedBehind, eventId, type ShiftEvent, type ShiftState, type EventInput, type StreetState, type BlockReason } from '../data/events.ts';
+import { reduce, nextStop, upcoming, revisitQueue, skippedBehind, eventId, nextEventTime, isShiftEvent, openShift, type ShiftEvent, type ShiftState, type EventInput, type StreetState, type BlockReason } from '../data/events.ts';
 import { GpsFilter, type Track } from '../core/kalman.ts';
 import { buildGraph, locate, distanceMatrix, path, treeFrom, areaAround, type Graph, type Located } from '../core/graph.ts';
 import { dist, type LngLat } from '../core/geo.ts';
@@ -45,6 +45,8 @@ const SEALED_URL = '/data/route.sealed.json';
 const ROADS_URL = '/data/roads.json';
 const KEY_KV = 'route-key';
 export const DONE_DEBOUNCE_MS = 700;
+/** With no GPS fix for this long while the app is on screen, restart the watch. */
+export const GPS_STALL_MS = 20_000;
 
 export class App {
   screen: Screen = 'boot';
@@ -75,6 +77,10 @@ export class App {
   gpsError: string | null = null;
   gpsPermission: 'unknown' | 'granted' | 'denied' = 'unknown';
   private watchId: number | null = null;
+  /** device time of the last position callback (not the fix's own timestamp) */
+  lastFixAt = 0;
+  private gpsStartedAt = 0;
+  gpsRestarts = 0;
   odometer = 0;
   private lastOdo: LngLat | null = null;
 
@@ -307,7 +313,7 @@ export class App {
    */
   private async commit(input: EventInput): Promise<ShiftEvent | null> {
     if (!this.shiftId) return null;
-    const now = Date.now();
+    const now = nextEventTime(Date.now(), this.events);
     const e = { ...input, id: eventId(now), t: now, shift: this.shiftId } as ShiftEvent;
     this.events.push(e);
     this.apply();
@@ -360,7 +366,11 @@ export class App {
   }
 
   async endShift(): Promise<void> {
-    await this.commit({ type: 'shift-end' });
+    // Only close the shift on this phone once the end is actually saved;
+    // otherwise a failed write would leave the night half-closed.
+    const e = await this.commit({ type: 'shift-end' });
+    if (!e) return;
+    await this.store.setKV('odometer', this.odometer);
     await this.store.delKV('shift');
     this.go('debrief');
   }
@@ -494,12 +504,14 @@ export class App {
 
   // ------------------------------------------------------------------ GPS
   startGps(): void {
+    this.gpsStartedAt = Date.now();
     if (this.watchId !== null || !('geolocation' in navigator)) {
       if (!('geolocation' in navigator)) this.gpsError = 'This browser has no GPS access';
       return;
     }
     this.watchId = navigator.geolocation.watchPosition(
       (p) => {
+        this.lastFixAt = Date.now();
         this.gpsPermission = 'granted';
         this.gpsError = null;
         this.onFix({ lng: p.coords.longitude, lat: p.coords.latitude, accuracy: p.coords.accuracy, t: p.timestamp || Date.now(), speed: p.coords.speed, heading: p.coords.heading });
@@ -513,6 +525,28 @@ export class App {
       },
       { enableHighAccuracy: true, maximumAge: 0, timeout: 25_000 },
     );
+  }
+
+  /**
+   * iOS can stop delivering positions to a web app after it comes back from
+   * the background or the screen was locked, without reporting an error. If
+   * nothing has arrived for GPS_STALL_MS while ASTRA is on screen, drop the
+   * watch and start a new one. Never while permission is denied.
+   */
+  checkGpsStall(now = Date.now()): boolean {
+    if (this.watchId === null || this.gpsPermission === 'denied') return false;
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return false;
+    const since = Math.max(this.lastFixAt, this.gpsStartedAt);
+    if (now - since < GPS_STALL_MS) return false;
+    try {
+      navigator.geolocation.clearWatch(this.watchId);
+    } catch {
+      /* already gone */
+    }
+    this.watchId = null;
+    this.gpsRestarts++;
+    this.startGps();
+    return true;
   }
 
   onFix(fix: { lng: number; lat: number; accuracy: number; t: number; speed?: number | null; heading?: number | null }): void {
@@ -602,7 +636,16 @@ export class App {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         void this.pollCity();
-        if (this.screen === 'drive' || this.screen === 'park') void this.requestWake();
+        this.fb.wake();
+        if (this.screen === 'drive' || this.screen === 'park') {
+          void this.requestWake();
+          // Give iOS a moment to resume the existing watch before replacing it.
+          this.gpsStartedAt = Math.max(this.gpsStartedAt, Date.now() - GPS_STALL_MS + 5000);
+        }
+      } else {
+        // Leaving the screen (lock, app switch): save the odometer now; the
+        // OS may kill a background web app without warning.
+        void this.store.setKV('odometer', this.odometer).catch(() => undefined);
       }
     });
     window.addEventListener('online', () => void this.pollCity());
@@ -613,6 +656,7 @@ export class App {
     if (this.toast && now > this.toast.until) this.toast = null;
     if (this.lastUndo && now > this.lastUndo.until) this.lastUndo = null;
     if (this.prompt && (now > this.prompt.until || this.state.stops.get(this.prompt.seq)?.status === 'done')) this.prompt = null;
+    if ((this.screen === 'drive' || this.screen === 'park') && this.checkGpsStall(now)) this.flash('GPS went quiet, restarting it', 'warn', 4000);
     this.emit();
   }
 
@@ -900,6 +944,47 @@ export class App {
     return [...fixed, ...plan];
   }
 
+  /** Opened from the Home Screen icon (not a Safari tab). */
+  get standalone(): boolean {
+    if (typeof window === 'undefined') return false;
+    const nav = navigator as Navigator & { standalone?: boolean };
+    return nav.standalone === true || !!window.matchMedia?.('(display-mode: standalone)').matches;
+  }
+
+  /**
+   * Save a backup file. On iPhone the Share sheet is the reliable way out of a
+   * Home Screen app (Save to Files, Dropbox, AirDrop, Mail); a plain download
+   * link there can do nothing, or open a viewer with no way back. Falls back to
+   * a download where sharing files is not supported.
+   */
+  async saveBackup(): Promise<string> {
+    const blob = await this.exportBackup();
+    const name = `astra-backup-${new Date().toISOString().slice(0, 16).replace(':', '')}.json`;
+    const file = typeof File !== 'undefined' ? new File([blob], name, { type: 'application/json' }) : null;
+    const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+    if (file && nav.share && nav.canShare?.({ files: [file] })) {
+      try {
+        await nav.share({ files: [file], title: 'ASTRA backup' });
+        await this.store.setKV('last-backup', Date.now());
+        return 'Backup handed to the Share sheet. Pick Save to Files or Dropbox.';
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') return 'Backup not saved (Share sheet closed).';
+        // Sharing refused (for example, the tap expired): fall through to a download.
+      }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    await this.store.setKV('last-backup', Date.now());
+    return `Backup downloaded as ${name}.`;
+  }
+
   async exportBackup(): Promise<Blob> {
     const body = {
       schema: 'astra.backup/1',
@@ -932,16 +1017,29 @@ export class App {
     }
     if (doc.schema !== 'astra.backup/1') return 'That file is not an ASTRA backup or City history file.';
     if (doc.route?.id !== this.route.id) return `That backup is for route ${doc.route?.id ?? 'unknown'}, not ${this.route.id}.`;
-    const evs = (doc.events ?? []).filter((e) => e && typeof e.id === 'string' && typeof e.t === 'number' && typeof e.shift === 'string');
+    const evs = (doc.events ?? []).filter(isShiftEvent);
     for (const e of evs) await this.store.addEvent(e);
     await this.store.addService((doc.service ?? []).filter((r) => Number.isFinite(r.seg) && Number.isFinite(r.t)).map((r) => ({ seg: r.seg, t: r.t, seenAt: r.seenAt ?? r.t })));
     await this.loadHistory();
-    if (this.shiftId) {
+    // A phone that lost its data (or a new phone) has no shift open. If the
+    // backup holds a shift that was never ended, pick it back up so the night
+    // continues where it stopped instead of starting from zero.
+    let resumed = '';
+    if (!this.shiftId) {
+      const open = openShift(await this.store.events(), (doc as { shift?: string | null }).shift ?? null);
+      if (open) {
+        await this.store.setKV('shift', open);
+        await this.loadShift();
+        resumed = ` Shift picked back up at ${this.state.doneCount}/${this.original.length}.`;
+        if (this.screen !== 'drive') this.go('preflight');
+      }
+    } else {
       this.events = await this.store.events(this.shiftId);
       this.state = reduce(this.original, this.events);
+      this.syncChip();
     }
     this.emit();
-    return `Restored ${evs.length} events and ${(doc.service ?? []).length} City service records.`;
+    return `Restored ${evs.length} events and ${(doc.service ?? []).length} City service records.${resumed}`;
   }
 
   async forgetKey(): Promise<void> {

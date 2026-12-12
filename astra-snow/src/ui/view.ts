@@ -541,9 +541,12 @@ export class View {
         kpi('STORAGE', a.store.durable ? (a.persisted ? 'saved · protected' : 'saved · not protected') : 'NOT SAVING', a.store.durable ? (a.persisted ? 'ok' : 'warn') : 'bad'),
         kpi('SCREEN AWAKE', a.wakeLock ? 'held' : 'not held', a.wakeLock ? 'ok' : 'warn'),
         kpi('EVENTS THIS SHIFT', String(a.state.events)),
+        kpi('STORAGE RECONNECTS', String(a.store.reconnects ?? 0), a.store.reconnects ? 'warn' : ''),
+        kpi('GPS RESTARTS', String(a.gpsRestarts), a.gpsRestarts ? 'warn' : ''),
+        kpi('OPENED FROM', a.standalone ? 'Home Screen icon' : 'Safari tab', a.standalone ? 'ok' : 'warn'),
         kpi('VERSION', VERSION),
       ),
-      h('button', { class: 'wide', onclick: async () => { const b = await a.exportBackup(); const u = URL.createObjectURL(b); const l = h('a', { href: u, download: `astra-backup-${new Date().toISOString().slice(0, 16).replace(':', '')}.json` }); l.click(); setTimeout(() => URL.revokeObjectURL(u), 2000); } }, 'EXPORT BACKUP'),
+      h('button', { class: 'wide', onclick: async () => a.flash(await a.saveBackup().catch((e: Error) => `Backup failed: ${e.message}`), 'ok', 6000) }, 'EXPORT BACKUP'),
       h('button', { class: 'wide', onclick: () => file.click() }, 'RESTORE BACKUP / IMPORT CITY HISTORY…'),
       file,
       h('button', { class: 'wide bad', onclick: () => { if (confirm('Remove the route key from this phone? You will need the unlock link again.')) void a.forgetKey(); } }, 'FORGET ROUTE KEY'),
@@ -749,6 +752,9 @@ export class View {
       ['City feed', a.city.checkedAt ? `${a.city.serviced?.size ?? 0} streets with service times · ${ago(a.city.checkedAt, now)}` : a.city.error ?? 'connecting…', a.city.checkedAt ? (a.cityFreshness(now) === 'live' ? 'ok' : 'warn') : a.city.error ? 'warn' : 'wait'],
       ['Radar', a.radar ? `${describeRate(a.radar.cmPerHour)} · scan ${clock(a.radar.scanAt)}` : a.radarError ? 'unavailable' : 'connecting…', a.radar ? 'ok' : a.radarError ? 'warn' : 'wait'],
       ['Voice & sound', a.fb.isUnlocked ? 'ready' : 'arms on first tap', a.fb.isUnlocked ? 'ok' : 'wait'],
+      // Safari can erase a website's saved data after 7 days without a visit;
+      // Home Screen apps are exempt. It also keeps GPS and the screen steadier.
+      ['Opened from', a.standalone ? 'Home Screen icon' : 'a Safari tab: open ASTRA from its Home Screen icon so progress is never erased', a.standalone ? 'ok' : 'warn'],
     ];
     const resuming = !!a.shiftId && !a.state.endedAt;
     const op = a.operation(now);
@@ -777,6 +783,7 @@ export class View {
         kpi('WINDROW WATCH', String(a.windrows().length), a.windrows().length ? 'warn' : 'ok'),
       ),
       h('p', { class: 'fine' }, 'Tonight’s timings now feed the finish-time model for the next storm.'),
+      h('button', { class: 'wide', onclick: async () => a.flash(await a.saveBackup().catch((e: Error) => `Backup failed: ${e.message}`), 'ok', 6000) }, 'SAVE A BACKUP OF TONIGHT'),
       h('button', { class: 'wide go big', onclick: () => void a.newShiftFromDebrief() }, 'DONE'),
     );
   }

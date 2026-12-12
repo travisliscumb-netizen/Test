@@ -221,6 +221,45 @@ export function skippedBehind(s: ShiftState): number[] {
   return s.order.slice(0, Math.max(0, lastDoneIdx)).filter((seq) => s.stops.get(seq)?.status === 'pending');
 }
 
+/**
+ * Timestamp for a new event: the device clock, but never at or before the
+ * newest event already recorded. Events are folded in time order and an undo
+ * only cancels an earlier event, so a clock that steps backwards mid-shift
+ * (network time correction, a manual change, a time-zone hop) must not be able
+ * to reorder taps or make an UNDO silently do nothing.
+ */
+export function nextEventTime(now: number, events: readonly { t: number }[]): number {
+  let newest = -Infinity;
+  for (const e of events) if (e.t > newest) newest = e.t;
+  return Math.max(now, newest + 1);
+}
+
+const EVENT_TYPES = new Set(['shift-start', 'shift-end', 'done', 'undo', 'defer', 'blocked', 'reopen', 'street', 'plan', 'driveway', 'note', 'focus']);
+
+/** Structural check for an event read from a backup file. */
+export function isShiftEvent(e: unknown): e is ShiftEvent {
+  const x = e as Partial<ShiftEvent> | null;
+  return !!x && typeof x.id === 'string' && x.id.length > 0 && typeof x.t === 'number' && Number.isFinite(x.t) && typeof x.shift === 'string' && x.shift.length > 0 && typeof x.type === 'string' && EVENT_TYPES.has(x.type);
+}
+
+/**
+ * The shift in a set of events that is still open: started and never ended.
+ * Used to resume work after restoring a backup onto a phone that lost its data.
+ */
+export function openShift(events: readonly ShiftEvent[], preferred: string | null): string | null {
+  const started = new Map<string, number>();
+  const ended = new Set<string>();
+  for (const e of events) {
+    if (e.type === 'shift-start') started.set(e.shift, Math.min(started.get(e.shift) ?? Infinity, e.t));
+    if (e.type === 'shift-end') ended.add(e.shift);
+  }
+  if (preferred && started.has(preferred) && !ended.has(preferred)) return preferred;
+  let best: string | null = null;
+  let bestT = -Infinity;
+  for (const [id, t] of started) if (!ended.has(id) && t > bestT) (best = id), (bestT = t);
+  return best;
+}
+
 let counter = 0;
 export function eventId(now: number): string {
   counter = (counter + 1) % 1_000_000;

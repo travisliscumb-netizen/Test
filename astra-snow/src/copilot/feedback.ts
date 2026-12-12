@@ -52,6 +52,8 @@ export class Feedback {
   private unlocked = false;
   private hapticEl: HTMLLabelElement | null = null;
   private speakingPriority = 0;
+  private speakingSince = 0;
+  private current: SpeechSynthesisUtterance | null = null;
 
   /** Call from inside the first user tap. Idempotent. */
   unlock(): void {
@@ -97,6 +99,24 @@ export class Feedback {
     this.hapticEl = label;
   }
 
+  /**
+   * Call when the app comes back on screen. iOS parks Web Audio in an
+   * "interrupted" state after a lock, a call or Siri, and it stays silent until
+   * resumed; speech can also be left stuck "speaking" with nothing coming out.
+   */
+  wake(): void {
+    try {
+      if (this.ctx && this.ctx.state !== 'running') void this.ctx.resume();
+    } catch {
+      /* ignore */
+    }
+    try {
+      if ('speechSynthesis' in window && speechSynthesis.paused) speechSynthesis.resume();
+    } catch {
+      /* ignore */
+    }
+  }
+
   get isUnlocked(): boolean {
     return this.unlocked;
   }
@@ -119,7 +139,8 @@ export class Feedback {
   tone(kind: 'done' | 'approach' | 'alert' | 'undo' | 'start' | 'complete'): void {
     if (!this.soundOn || !this.ctx) return;
     const c = this.ctx;
-    if (c.state === 'suspended') void c.resume();
+    // 'suspended' everywhere, or iOS's own 'interrupted' after a lock or call.
+    if (c.state !== 'running') void c.resume();
     const seq: Record<typeof kind, [number, number, number][]> = {
       // [frequency Hz, start s, duration s]
       done: [[660, 0, 0.09], [990, 0.08, 0.16]],
@@ -148,6 +169,10 @@ export class Feedback {
   say(text: string, priority = 1): void {
     if (!this.voiceOn || !('speechSynthesis' in window) || !text) return;
     const s = window.speechSynthesis;
+    // Safari does not always fire onend (cancel, interruption, screen lock).
+    // A priority left over from an utterance that ended silently would mute
+    // every lower-priority cue for the rest of the night, so let it expire.
+    if (this.speakingPriority && (!s.speaking || Date.now() - this.speakingSince > 15_000)) this.speakingPriority = 0;
     if (s.speaking && priority > this.speakingPriority) s.cancel();
     else if (s.speaking && priority < this.speakingPriority) return;
     const u = new SpeechSynthesisUtterance(text);
@@ -156,7 +181,18 @@ export class Feedback {
     u.rate = 1.04;
     u.pitch = 1;
     this.speakingPriority = priority;
-    u.onend = () => (this.speakingPriority = 0);
+    this.speakingSince = Date.now();
+    // Only the utterance currently speaking may clear the priority: the one we
+    // just cancelled reports its end late and must not unguard this one.
+    this.current = u;
+    const clear = () => {
+      if (this.current === u) {
+        this.current = null;
+        this.speakingPriority = 0;
+      }
+    };
+    u.onend = clear;
+    u.onerror = clear;
     s.speak(u);
   }
 }

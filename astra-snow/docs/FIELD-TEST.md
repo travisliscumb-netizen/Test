@@ -11,9 +11,22 @@ as the fallback for the first nights.
    not ask for the PIN again).
 2. Preflight must show: Route 162/162, Storage "saving · protected".
    If it says "NOT SAVING", Safari is in private mode — leave it.
-3. SYSTEM → **EXPORT BACKUP** once, to prove the download works.
+3. SYSTEM → **EXPORT BACKUP** once, to prove the Share sheet saves it to Files.
 
 Pass: preflight all green except GPS/City (fine indoors).
+
+## 1b. Version 1.0.1 hardening checks (10 minutes, at home)
+
+These cover the fixes in 1.0.1. SYSTEM shows the version and two new counters.
+
+| Check | Pass |
+|---|---|
+| Preflight "Opened from" row | says Home Screen app; a Safari tab shows a warning |
+| Mark 2 stops DONE, lock the phone 10 minutes, unlock, mark a 3rd | saves with no "NOT SAVED" banner; SYSTEM → STORAGE RECONNECTS may go up, that is fine |
+| Same, while driving: lock 2 minutes, unlock | GPS dot moving again within ~25 s; "GPS went quiet, restarting it" may flash once |
+| Voice cue after unlocking | the next stop is announced, not silent |
+| SYSTEM → EXPORT BACKUP | Share sheet opens; save to Files works; closing the sheet says "Backup not saved" |
+| Restore: delete ASTRA from the Home Screen, reinstall, IMPORT BACKUP | the shift comes back at the same stop count |
 
 ## 1. Daytime dry run (30–45 minutes, no snow)
 
